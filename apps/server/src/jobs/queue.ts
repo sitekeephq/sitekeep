@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { splitExtension, type IfcSummary } from "@sitekeep/shared";
 import type { Db } from "../db/index.js";
 import { fileVersions, files, jobs } from "../db/schema.js";
@@ -22,6 +22,23 @@ const errorTexts = { ifcReader: t("jobs:queue.ifcReaderError"), unknown: t("jobs
 
 export type JobRow = typeof jobs.$inferSelect;
 export type JobHandler = (job: JobRow) => Promise<void>;
+
+/**
+ * Which line a job kind waits in (docs/server/jobs.md#lanes). "interactive": short work a person is
+ * waiting for (Forma sync, an Autodesk file import, an element index); "bulk" (default): long work
+ * that comes in heaps (previews of large drawings, sheet and text extraction, conversions, exports).
+ * Each lane runs one job at a time, so an interactive job never waits behind a bulk one and the bulk
+ * lane still moves while interactive jobs come in; at most two jobs run at once (2 vCPU / 4 GB VM).
+ */
+export type JobLane = "interactive" | "bulk";
+
+export interface JobKindOptions {
+  /** Default "bulk". */
+  lane?: JobLane;
+}
+
+/** Core kinds in the interactive lane; modules declare theirs with register(kind, handler, { lane }). */
+const CORE_INTERACTIVE_KINDS = ["ifc_index"];
 type Handler = JobHandler;
 /**
  * Called after an IFC version's element index was written (ok) or could not be built (not ok), by
@@ -63,12 +80,13 @@ export interface JobQueueOptions {
 }
 
 /**
- * A small database-backed job queue (one job at a time). Jobs survive restarts: anything
+ * A small database-backed job queue: two lanes (interactive, bulk), one job at a time in each. Jobs survive restarts: anything
  * left "running" after a crash is queued again on start.
  */
 export class JobQueue {
   private timer: NodeJS.Timeout | null = null;
-  private busy = false;
+  private readonly busy: Record<JobLane, boolean> = { interactive: false, bulk: false };
+  private readonly lanes = new Map<string, JobLane>(CORE_INTERACTIVE_KINDS.map((k) => [k, "interactive"]));
   private stopped = true;
   private readonly handlers = new Map<string, Handler>();
   private readonly indexListeners: IndexListener[] = [];
@@ -94,9 +112,22 @@ export class JobQueue {
     });
   }
 
-  /** Adds a job kind (feature modules register their handlers, e.g. "clash_test"). */
-  register(kind: string, handler: Handler): void {
+  /**
+   * Adds a job kind (feature modules register their handlers, e.g. "clash_test"). `options.lane`:
+   * "interactive" for short work a person waits for (SDK 0.22.0); default "bulk".
+   */
+  register(kind: string, handler: Handler, options: JobKindOptions = {}): void {
     this.handlers.set(kind, handler);
+    if (options.lane) this.lanes.set(kind, options.lane);
+  }
+
+  /** The lane of a job kind (unknown kinds: bulk). */
+  laneOf(kind: string): JobLane {
+    return this.lanes.get(kind) ?? "bulk";
+  }
+
+  private interactiveKinds(): string[] {
+    return [...this.lanes].filter(([, lane]) => lane === "interactive").map(([kind]) => kind);
   }
 
   /** Runs after every element index (e.g. parameter change re-checks). Errors are logged, never fail the job. */
@@ -145,31 +176,44 @@ export class JobQueue {
     this.timer = null;
   }
 
-  /** Runs queued jobs until none are left (used by tests and the CLI). */
+  /** Runs queued jobs until none are left, interactive ones first (used by tests and the CLI). */
   async drain(): Promise<void> {
-    while (await this.runNext()) {
+    while ((await this.runNext("interactive")) || (await this.runNext("bulk"))) {
       /* keep going */
     }
   }
 
+  /** Both lanes, each on its own: a long bulk job does not hold the interactive lane. */
   private async tick(): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
+    await Promise.all([this.runLane("interactive"), this.runLane("bulk")]);
+  }
+
+  private async runLane(lane: JobLane): Promise<void> {
+    if (this.busy[lane]) return;
+    this.busy[lane] = true;
     try {
-      while (!this.stopped && (await this.runNext())) {
+      while (!this.stopped && (await this.runNext(lane))) {
         /* keep going */
       }
     } finally {
-      this.busy = false;
+      this.busy[lane] = false;
     }
   }
 
-  private async runNext(): Promise<boolean> {
+  private async runNext(lane: JobLane): Promise<boolean> {
+    const interactive = this.interactiveKinds();
+    if (lane === "interactive" && !interactive.length) return false;
     const [job] = await this.db
       .select()
       .from(jobs)
       // A job waiting for its retry (runAfter) is skipped until then.
-      .where(and(eq(jobs.status, "queued"), or(isNull(jobs.runAfter), lte(jobs.runAfter, new Date()))))
+      .where(
+        and(
+          eq(jobs.status, "queued"),
+          or(isNull(jobs.runAfter), lte(jobs.runAfter, new Date())),
+          lane === "interactive" ? inArray(jobs.kind, interactive) : interactive.length ? notInArray(jobs.kind, interactive) : undefined,
+        ),
+      )
       // Jobs queued in bulk at start-up (payload.background: model backfill and reconversion after a
       // converter update) wait while anything a person started is queued: a new upload does not sit
       // behind hundreds of reconversions (#158). Within each group, oldest first.

@@ -56,6 +56,9 @@ function syncRun(state: "none" | "running" | "cancelled") {
     kind,
     state: i < 2 ? "done" : i === 2 ? (state === "running" ? "running" : "cancelled") : state === "running" ? "waiting" : "cancelled",
     count: i < 2 ? 5 : null,
+    // Connect 0.6.0: what the run wrote vs. what was already up to date.
+    changed: i < 2 ? 1 : null,
+    unchanged: i < 2 ? 4 : null,
   }));
   return {
     id: "run-1",
@@ -156,7 +159,7 @@ test("Hepsini Getir brings every record kind step by step and can be cancelled",
   await expect(page.getByText("Sürüyor", { exact: true })).toBeVisible();
   expect(brought).toEqual([{ kinds: KINDS }]);
   await expect(page.getByRole("progressbar", { name: "Kayıtlar" })).toHaveAttribute("aria-valuenow", "25");
-  await expect(page.getByRole("listitem").filter({ hasText: "Sorunlar" }).getByText("5 kayıt", { exact: true })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Sorunlar" }).getByText("5 kayıt · 1 güncellendi, 4 değişmedi", { exact: true })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Formlar" }).getByText("alınıyor…", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "İptal", exact: true }).click();
@@ -204,4 +207,49 @@ test("Seçerek Getir browses Autodesk Docs, queues the selected files and lists 
   const row = page.getByRole("row").filter({ hasText: "Kesit_AA.pdf" });
   await expect(row.getByText("Yeni", { exact: true })).toBeVisible();
   await expect(row.getByText("01-WIP", { exact: true })).toBeVisible();
+});
+
+test("a connection that lost its Autodesk sign-in is red, says why and offers Yeniden Bağlan", async ({ page }) => {
+  const { project } = await runState();
+  await fakeAutodesk(page, project.id);
+  const lost = { ...connection(project.id), status: "needs_reauth", reauthReason: "client_changed", clientMatches: false, region: "EMEA", regionSource: "detected" };
+  await page.route(`**/api/v1/projects/${project.id}/integrations/autodesk`, (route) =>
+    json(route, { configured: true, callbackUrl: "https://cde.test/cb", clientId: "client-1", defaultRegion: "US", browseSignedIn: false, connections: [lost] }),
+  );
+  let reconnected = false;
+  await page.route(`**/api/v1/projects/${project.id}/integrations/autodesk/c-1/reconnect`, (route) => {
+    reconnected = true;
+    return json(route, { authorizeUrl: `/projects/${project.id}/forma-esitleme?autodesk=reconnected` });
+  });
+  await page.goto(`/projects/${project.id}/forma-esitleme`);
+  await expect(page.getByText("Yeniden Oturum Gerekli", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "farklı bir uygulamayla açılmış" })).toBeVisible();
+  await expect(page.getByText("Bölge: EMEA (hub'dan algılandı)", { exact: true })).toBeVisible();
+  // Nothing to bring until the sign-in is back.
+  await expect(page.getByRole("button", { name: "Hepsini Getir", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Yeniden Bağlan", exact: true }).click();
+  await expect(page).toHaveURL(/autodesk=reconnected/);
+  expect(reconnected).toBe(true);
+});
+
+test("Yönetim → Forma Eşitleme shows the APS app, the setup steps and the real (empty) connection list", async ({ page }) => {
+  await page.goto("/administration");
+  await page.getByRole("button", { name: "Forma Eşitleme", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "APS Uygulaması", exact: true })).toBeVisible();
+  await expect(page.getByText("Tanımlı değil", { exact: true })).toBeVisible();
+  await expect(page.getByText("Örnek Metro Hattı", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Henüz hiçbir proje bir ACC projesine bağlanmadı/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2. ACC → Account Admin → Custom Integrations", exact: true })).toBeVisible();
+  const callback = page.getByRole("textbox", { name: "Callback adresi" }).first();
+  await expect(callback).toHaveValue(/\/api\/v1\/integrations\/autodesk\/callback$/);
+
+  await page.getByRole("textbox", { name: "Client ID", exact: true }).fill("e2e-aps-client-0001");
+  await page.getByLabel("Client secret").fill("e2e-secret");
+  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(page.getByText("APS uygulaması kaydedildi.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Kaynak: Yönetim ekranı", { exact: true })).toBeVisible();
+  await expect(page.getByText("Kayıtlı (gösterilmez)", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Client ID", exact: true }).first()).toHaveValue("e2e-aps-client-0001");
+  // Back to "not set up" for the other specs.
+  expect((await page.request.delete("/api/v1/admin/forma-sync/settings")).ok()).toBe(true);
 });

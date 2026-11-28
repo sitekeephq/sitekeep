@@ -44,10 +44,12 @@ if Field is missing, they are skipped.
 | `server/index.ts` | Module: migrations, routes, `rootRoutes` (`/wopi`), `start` (sync scheduler, interrupted imports), `tables` |
 | `server/autodesk/` | APS client, OAuth (PKCE), document browsing, file import, record sync and projection, routes |
 | `server/office/` | WOPI host (`/wopi/files/...`), locks, file editor endpoints (`/files/:id/office`, `/office/session`, `/office/lock`) |
-| `server/forma-sync.ts` | `GET /admin/forma-sync` (Administration → Forma Sync sample screen) |
+| `server/autodesk/settings.ts`, `admin-routes.ts` | APS app settings (saved settings win over `AUTODESK_*`), `GET /admin/forma-sync`, settings and Test Connection (0.6.0) |
+| `server/forma-sync.ts` | Folder-mapping sample screen, only with `CONNECT_FORMA_DEMO=1` |
 | `server/schema-tables.ts` | `autodesk_connections`, `external_entities`, `external_entity_links`, `integration_sync_runs`, `autodesk_file_imports` |
 | `web/` | Forma Sync page and Administration section, editor page, "Edit" button, lock note (`connect.ui`) |
 | `migrations/0000_connect` | Own journal `drizzle.__drizzle_migrations_connect`; idempotent, from the core's 0031, 0040, 0041 |
+| `migrations/0001_connect_reauth_region_sync` | `reauth_reason`, `reauth_notified_at`, `authorized_by`, `region`, `region_source`; sync runs: `kinds`, `full` (0.6.0) |
 
 ## Revit models
 

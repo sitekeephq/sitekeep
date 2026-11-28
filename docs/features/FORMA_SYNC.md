@@ -30,7 +30,7 @@ individual records does not.
 A CDE project has a single ACC project: the most recently signed-in one (`authorized_at`). When
 Change connects to another project, automatic sync of the earlier ones stops; records and
 files already brought in stay where they are.
-| Administration (system) → Forma Sync | sample mapping screen | no; fixed sample (`admin/forma-sync.ts`) |
+| Administration (system) → Forma Sync | APS app (Client ID, secret, callback, default region), setup steps, Test Connection, every project's connection with its real state (status, reason, region, last/next sync, who signed in); empty state when none | yes (Connect 0.6.0). The folder-mapping sample screen only with the developer flag `CONNECT_FORMA_DEMO=1` |
 
 ### How Bring from Autodesk works
 
@@ -101,29 +101,98 @@ queue; a large download holds up IFC conversions.
 
 ### Setup (once)
 
+Administration → Forma Sync shows the same steps with the values to copy.
+
 1. **APS application** (aps.autodesk.com → My Apps). Both types work:
    - "Desktop, Mobile, Single-Page App": PKCE only, no secret.
-   - "Traditional Web App": PKCE + secret; `AUTODESK_CLIENT_SECRET` is set, and token
-     requests use Basic authentication.
-2. The **callback** must be registered in the application exactly:
-   `https://<sunucu>/api/v1/integrations/autodesk/callback` (local:
-   `http://localhost:5173/api/v1/integrations/autodesk/callback`).
-3. **ACC Custom Integration.** The account administrator adds the Client ID under ACC → Account Admin → Custom
-   Integrations. On an account where it is not added, sign-in works but the project
-   returns 403. Check: `GET /project/v1/hubs` with the app token must
-   list the account.
-4. **Server:** `AUTODESK_CLIENT_ID`, `AUTODESK_CALLBACK_URL`, and if needed
-   `AUTODESK_CLIENT_SECRET` (in production `app.env` + `FORCE=1` deploy).
-5. **Connect:** Forma Sync → ACC Project → pick the ACC project from the list → Connect with
-   Autodesk. The list comes with the application's own token (`GET …/autodesk/catalog`, only for an
-   application with a secret); with no secret or an empty list, the IDs are entered manually. On return,
-   Forma Sync opens and says "connected" / "cancelled". Nothing comes in
-   on its own; records are requested with Bring.
+   - "Traditional Web App": PKCE + secret; token requests use Basic authentication. Only this type has an
+     app token, so only it can list projects without a user sign-in and be checked with Test Connection.
+2. The **callback** must be registered in the application exactly. The screen shows it (read-only,
+   copyable): `AUTODESK_CALLBACK_URL` when set, else `<CDE_PUBLIC_URL>/api/v1/integrations/autodesk/callback`
+   (without `CDE_PUBLIC_URL`: `CDE_WEB_URL`; the screen warns about a local or non-https address).
+   Production: `https://app.sitekeep.org/api/v1/integrations/autodesk/callback`; local:
+   `http://localhost:5173/api/v1/integrations/autodesk/callback`.
+3. **Client ID and secret:** Administration → Forma Sync → APS App. The secret is encrypted with the
+   installation's secret key (like the other secrets), never shown again; "Change" replaces it, empty keeps
+   it, "Remove the secret" makes it a PKCE-only app. Stored in `system_settings` (`connect.autodesk.aps`).
+4. **ACC Custom Integration.** In every ACC account whose projects are synced, the account administrator
+   adds the Client ID under ACC → Account Admin → Custom Integrations. On an account where it is not added,
+   sign-in works but the project returns 403.
+5. **Test Connection:** app token + `GET /project/v1/hubs`; lists the accounts (hub, region, number of
+   projects) or says what is wrong: invalid credentials, no secret (PKCE app), no hubs (Client ID not added
+   anywhere), Autodesk unreachable. The callback cannot be tried this way (Autodesk checks it only at sign-in).
+6. **Connect:** Forma Sync → ACC Project → pick the ACC project → Connect with Autodesk.
 
-Status (02.11.2026): production and local use the **7D CDE** application (its registered name at Autodesk) in our APS account
-(Traditional Web App); callbacks are `sitekeep.ornek.com` and `localhost:5173`.
-The application has been added to the **7Dimensions** account (18 projects). For a project in another account, the same Client ID
-is added to that account's Custom Integrations.
+**Precedence:** what is saved on the admin screen wins; the environment (`AUTODESK_CLIENT_ID`,
+`AUTODESK_CLIENT_SECRET`, `AUTODESK_CALLBACK_URL`, `AUTODESK_REGION`) is the fallback, so existing installs
+keep working without a change. The app comes from one source as a whole (a saved Client ID never takes the
+environment's secret). The screen shows the source; "Use the Server Environment" removes the saved app.
+Routes (system administrators only, audited without the secret: `autodesk.settings_updated`,
+`autodesk.settings_cleared`, `autodesk.settings_tested`): `GET /admin/forma-sync`,
+`PUT|DELETE /admin/forma-sync/settings`, `POST /admin/forma-sync/test`. Calls go through the outbound
+registry (connection `autodesk`).
+
+### Hub list (connect form)
+
+`GET …/autodesk/catalog` merges the hubs the app reaches (2-legged; only accounts with the Custom Integration)
+with the hubs the user reaches with their own sign-in ("List My Hubs": `POST …/autodesk/browse`, an Autodesk
+sign-in whose access token is kept in server memory for at most an hour and never stored; no connection is
+made). A hub the user sees but the app does not, or whose projects return 403, is marked: the form names
+the accounts and shows what to do (ACC → Account Admin → Custom Integrations → add this Client ID, copyable).
+Fusion and personal hubs are left out. Autodesk's `meta.warnings` (e.g. a refused region) are shown.
+
+### Region
+
+ACC hubs live in US, EMEA or AUS. The region comes from the hub (`attributes.region`), when picking the
+project or on first use, and is stored with the connection (`region`, `region_source = detected`). Calls about a
+hub outside the US carry `x-ads-region` and `Region` (Data Management, ACC, HQ); the hubs list itself has none.
+The project page shows the region; "Change region" sets it by hand (`PATCH …/:cid { region }`,
+`region_source = manual`, kept over detection; `null` detects again). Unknown region: the installation default
+(admin screen, else `AUTODESK_REGION`, else US).
+
+### No needless work (Connect 0.6.0)
+
+- **One run at a time per connection.** A request (Bring All, Bring Selected, the scheduler) that a queued or
+  running run already covers (same or more record types; a full pass covers an incremental one) gets that run
+  back (`coalesced: true`, the page says "already queued"); a queued narrower run is widened instead of
+  queuing a second one. The run keeps its types and whether it is a full pass (`integration_sync_runs.kinds`,
+  `full`).
+- **Incremental reads.** Each type's last successful read is kept (`autodesk_connections.watermarks`). Issues
+  are asked with `filter[updatedAt]=<last>..`, forms with `updatedAfter=<last>` (an API that refuses the filter
+  with 400 is read in full instead). Reviews, RFIs, submittals, locations, users and companies have no usable
+  filter (Reviews refuses it; the others are not verified with a real account yet): they are read in full, and a
+  record whose content hash and deleted flag did not change is not written again.
+- **Projection only of what changed.** Only records new or changed in the run, and records not linked to the
+  project yet, are written into the project tabs; a change made in the CDE to an unchanged record stays.
+- **Moved or imported project.** A record the project already holds without a link is linked instead of created
+  again: issues by title, type and creation time; reviews by their ACC code (`ACC-REV-…`); RFIs and submittals by
+  their ACC number (`ACC-RFI-…`); locations by name under the same parent. It is written only when ACC has a newer
+  state. Forms are not matched yet.
+- **Bring everything again (full sync):** `POST …/:cid/records { kinds, full: true }` (or `…/sync { full: true }`):
+  no filters, every record projected again.
+- **What happened:** each step shows "N records · X updated, Y unchanged" and the run a total line;
+  run counts `changed_<type>` / `unchanged_<type>`.
+- The sync and file import jobs run in the queue's interactive lane (SDK 0.22.0, [modules](../modules/README.md#job-lanes-sdk-0220)):
+  they do not wait behind previews and text extraction of a large upload.
+
+### Lost sign-in (needs re-authorisation)
+
+A connection whose token cannot be refreshed gets `status = needs_reauth` and `reauth_reason`:
+- `client_changed`: signed in with another APS app (Client ID) than the one in effect. Checked before any call to
+  Autodesk, by the scheduler every minute and when the Client ID is changed on the admin screen.
+- `refresh_rejected`: Autodesk refused the refresh (401, `invalid_grant`, `invalid_client`).
+
+Then: the scheduler and Bring do not queue it (no retry every 30 minutes), a queued run fails without calling
+Autodesk, Bring / file browsing answer 409 with the reason. The person who signed in (`authorized_by`, else the
+creator) gets one in-app notification (`autodesk.reauth_required`); there is no e-mail type for it yet. The
+project page shows a red "Sign-in Needed" badge, the reason and **Reconnect** (`POST …/:cid/reconnect`): a new
+sign-in on the same connection row, so the chosen record types, the automatic sync and the links of brought
+records and files stay. On return the state is cleared, the connection takes the app in effect, and an automatic
+sync that was on runs at once. The admin screen lists such connections in red too.
+
+Example (28.11.2026, issue #204): DIKIMEVI-NATOYOLU was signed in on 15.10 with an earlier Client ID; after the
+access token expired every refresh sent that Client ID with the current secret ("The client credentials are
+invalid") while the page still said "Connected". From Connect 0.6.0 it shows "Sign-in Needed" and Reconnect.
 
 ---
 
@@ -144,7 +213,7 @@ Product contract: archive §2. To wire up the engine:
    What is deleted in Forma stays in the CDE, marked "deleted at source".
 5. **Outbound.** Published only. Goes out to the Autodesk cloud; an administrator's approval
    (an administrative setting, not explicit consent) + Privacy Centre (`entegrasyon:autodesk`).
-6. **Endpoints.** `GET /admin/forma-sync` drops the sample and reads real mappings and
+6. **Endpoints.** `GET /admin/forma-sync` (real connections since 0.6.0) also reads real mappings and
    `integration_sync_runs`. `POST …/run` = Sync Now. Adding/deleting a
    mapping becomes persistent.
 7. **forma-mcp is not embedded.** The logic moves to the Node APS client. MCP can remain only as an

@@ -60,7 +60,7 @@ const ADMIN_TABS: { label: string; apiPath: string; rendered: (page: Page) => Lo
   {
     label: "Forma Eşitleme",
     apiPath: "/api/v1/admin/forma-sync",
-    rendered: (page) => page.getByRole("heading", { name: "Dosya Eşlemeleri", exact: true }),
+    rendered: (page) => page.getByRole("heading", { name: "APS Uygulaması", exact: true }),
     module: "connect",
   },
 ];

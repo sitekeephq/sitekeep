@@ -18,12 +18,12 @@ published as a versioned package and pulled into the application at a pinned ver
 | **Planning**: Schedule (P6, MS Project, Excel), CPM and authoring, time–distance view, resources, payments schedule, KPIs, versions, 4D | [sitekeep-planning](https://github.com/sitekeephq/sitekeep-planning) (private) | `@sitekeephq/sitekeep-ee-planning` | `0.6.0` | Separate repository, GitHub Packages. [Details](planning.md) |
 | **AI**: providers, Ask the project, task queue, MCP | [sitekeep-ai](https://github.com/sitekeephq/sitekeep-ai) (private) | `@sitekeephq/sitekeep-ee-ai` | `0.6.2` | Separate repository, GitHub Packages. [Details](ai.md) |
 | **Manage**: RFI, submittals, meetings, correspondence tools, Drop and save | [sitekeep-manage](https://github.com/sitekeephq/sitekeep-manage) (private) | `@sitekeephq/sitekeep-ee-manage` | `0.6.0` | Separate repository; the Works engine is in the core. [Details](manage.md) |
-| **Connect**: Autodesk Forma / ACC sync and file import, Office editing in the browser (WOPI) | [sitekeep-connect](https://github.com/sitekeephq/sitekeep-connect) (private) | `@sitekeephq/sitekeep-ee-connect` | `0.5.2` | Separate repository; Office conversion is in the core. [Details](connect.md) |
+| **Connect**: Autodesk Forma / ACC sync and file import, Office editing in the browser (WOPI) | [sitekeep-connect](https://github.com/sitekeephq/sitekeep-connect) (private) | `@sitekeephq/sitekeep-ee-connect` | `0.6.0` | Separate repository; Office conversion is in the core. [Details](connect.md) |
 | **Platform**: report dashboards (builder with AI, templates, HTML editor; dashboard frame and charts; sharing, versions, PDF snapshots); approval delegation (vekâlet) | [sitekeep-platform](https://github.com/sitekeephq/sitekeep-platform) (private) | `@sitekeephq/sitekeep-ee-platform` | `0.4.0` | Separate repository; the report datasets, queries, fixed lists and CSV are in the core. [Details](platform.md) |
 
 | Package | Source | Version |
 |---|---|---|
-| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.21.0` |
+| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.22.0` |
 
 The version rows are kept in line with `apps/server/package.json` and `apps/web/package.json` (`module-boundary.test.ts` requires pinned versions).
 
@@ -148,6 +148,19 @@ the person's choice, project default applied; the actor, disabled and pending us
 `text(language)` for the title and body. A throw is logged and never breaks the workflow. A channel registered by a
 module that is off is not called. The channel makes its own outbound calls through `moduleOutboundFetch` with a
 connection declared by `registerPrivacyConnection`.
+
+### Job lanes (SDK 0.22.0)
+
+The job queue has two lanes, each running one job at a time: **interactive** (short work a person is waiting for)
+and **bulk** (the default: previews of large drawings, sheet and text extraction, conversions, exports). A kind
+chooses its lane when it is registered: `deps.jobs.register(kind, handler, { lane: "interactive" })`. An interactive
+job queued after a heap of bulk jobs starts at once in its own lane, and the bulk lane keeps moving while
+interactive jobs come in; at most two jobs run together (sized for a 2 vCPU / 4 GB server). The lane follows the
+kind, not a stored column, so jobs left from before a restart go back to their lane. Core interactive kinds:
+`ifc_index`; Connect 0.6.0 declares `autodesk_sync` and `autodesk_file_import`. Keep a kind in the bulk lane when
+it can run for minutes or needs much memory. An older core ignores the third argument (the kind stays in the single
+queue), so a module may pass it without requiring `>=0.22.0`. SDK 0.22.0 exports the types `JobLane` and
+`JobKindOptions`.
 
 ### Files on object storage (SDK 0.21.0)
 

@@ -77,7 +77,7 @@ describe("application version", () => {
 });
 
 describe.skipIf(!hasConnect)("GET /admin/forma-sync", () => {
-  it("is only for system administrators and returns the sample file-sync overlay", async () => {
+  it("is only for system administrators and shows the real connections (none here), not sample data", async () => {
     const member = await login("uye@7d.test");
     expect((await app.inject({ method: "GET", url: "/api/v1/admin/forma-sync", headers: { cookie: member } })).statusCode).toBe(403);
 
@@ -85,11 +85,9 @@ describe.skipIf(!hasConnect)("GET /admin/forma-sync", () => {
     const res = await app.inject({ method: "GET", url: "/api/v1/admin/forma-sync", headers: { cookie: admin } });
     expect(res.statusCode, res.body).toBe(200);
     const body = res.json();
-    expect(body.demo).toBe(true);
-    expect(body.connection.name).toBe("Örnek Metro Hattı");
-    expect(body.mappings).toHaveLength(3);
-    expect(body.recentFiles.length).toBeGreaterThan(0);
-    expect(body.files.pending).toBe(6);
+    // Sample data only with CONNECT_FORMA_DEMO=1 (Connect 0.6.0); a fresh installation has no connection.
+    expect(body.demo).toBeFalsy();
+    expect(JSON.stringify(body)).not.toContain("Örnek Metro Hattı");
   });
 });
 

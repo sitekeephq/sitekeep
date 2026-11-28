@@ -200,8 +200,8 @@ describe("Autodesk integration", () => {
       return json({ data: [] });
     });
     expect(await listHubProjects(new AutodeskClient("t"))).toEqual([
-      { id: "b.h1", name: "7Dimensions", projects: [{ id: "b.p1", name: "Bina" }, { id: "b.p2", name: "Şantiye" }] },
-      { id: "b.h2", name: "Zeta", projects: [] },
+      { id: "b.h1", name: "7Dimensions", region: null, acc: true, projects: [{ id: "b.p1", name: "Bina" }, { id: "b.p2", name: "Şantiye" }] },
+      { id: "b.h2", name: "Zeta", region: null, acc: true, projects: [] },
     ]);
   });
 

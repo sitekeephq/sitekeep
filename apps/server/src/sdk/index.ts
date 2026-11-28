@@ -121,7 +121,8 @@ export { context as coordinationContext, fileVisible, loadSet, setsById, type Ct
 export { envNumber, isIfc, resolveItems, runWorker, workerFile } from "../coordination/service.js";
 export { insertIssue } from "../coordination/routes/issues.js";
 export { viewerStateFields } from "../bcf/viewpoint-schema.js";
-export { wasmDir, type JobQueue, type JobRow } from "../jobs/queue.js";
+// Job lanes (SDK 0.22.0): register(kind, handler, { lane: "interactive" })
+export { wasmDir, type JobKindOptions, type JobLane, type JobQueue, type JobRow } from "../jobs/queue.js";
 
 // Model formats a module converts to IFC (ServerModule.modelFormats)
 export type { ModelFormat, ModelSourceInfo } from "../files/model-formats.js";

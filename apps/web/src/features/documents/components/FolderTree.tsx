@@ -20,7 +20,10 @@ export function FolderTree({ projectId, rootId, activeId, version, onSelect }: P
   const [root, setRoot] = useState<FolderDto | null>(null);
 
   async function load(id: string) {
-    const c = await documentsApi.contents(projectId, id);
+    // A folder that fails to load (deleted meanwhile, or the session ended while it was on its way) stays
+    // closed; the page around the tree shows the real error.
+    const c = await documentsApi.contents(projectId, id).catch(() => null);
+    if (!c) return;
     setChildren((m) => ({ ...m, [id]: c.folders }));
     if (id === rootId) setRoot(c.folder);
   }
