@@ -13,6 +13,7 @@ import { JobQueue } from "./jobs/queue.js";
 import { Converters } from "./previews/converters.js";
 import { loadSecretKey } from "./core/platform/secrets.js";
 import { upgradeSeededLabels } from "./projects/seeded-labels.js";
+import { upgradeOutcomeLabels } from "./workflow/outcome-label-upgrade.js";
 import { seedTaskTeamsOnce } from "./cde/teams.js";
 import { startDueReminders } from "./workflow/reminders.js";
 import { describeStorage, openStorage } from "./core/platform/storage-config.js";
@@ -110,6 +111,11 @@ await bootstrapAdmin();
 await backfillDocumentCodesAtStart(db, (m, e) => (e ? console.error(m, e) : console.log(m)));
 // Default labels templates wrote before they became Title Case ("İş sonu" → "İş Sonu").
 await upgradeSeededLabels(db);
+// Stored "Notlu Onaylandı" outcome labels → "Şartlı Onaylandı" (28.11.2026; idempotent).
+await upgradeOutcomeLabels(db).then(
+  (c) => Object.values(c).some((n) => n > 0) && console.log("outcome labels renamed", c),
+  (e) => console.error("outcome label upgrade failed; it runs again at the next start.", e),
+);
 // ISO 19650 task teams: one per company in projects that have none yet (once per installation, batched).
 await seedTaskTeamsOnce(db).catch((e) => console.error("task team seeding failed", e));
 // ISO 19650 codes from the older free attributes (idempotent, batched; docs/features/CDE_STATES.md).

@@ -123,6 +123,13 @@ their value stays:
   default is the known old name or label (`BUILT_IN_WORK_TYPE_OLD_NAMES`, `BUILT_IN_OLD_LABELS` in `apps/server/src/works/work-core.ts`) or the same words with different capitalisation (`isSeededDefaultLabel`).
   If an administrator later sets a label back to its old form, that is treated as their choice and kept. Running the upgrade twice
   changes nothing.
+- **Outcome label "Notlu Onaylandı" → "Şartlı Onaylandı"** (owner's decision, 28.11.2026): the label was also stored as data, so
+  `upgradeOutcomeLabels` (`apps/server/src/workflow/outcome-label-upgrade.ts`) renames it at every server start, idempotently:
+  decided work revisions, file review results, workflow answers and completion records, work activity, and the
+  `approved_with_comments` options of workflow templates and of running/finished workflow snapshots. Only exact earlier
+  built-in values ("Notlu Onaylandı", "Notlu onaylandı", "Notlu Onay", "Notlu onay") on an `approved_with_comments` outcome change;
+  custom labels, comments, keys and English stay. Generated files (closeout packages, PDF reports), audit log entries and sent
+  notifications are not rewritten.
 - **Number patterns** are stored and do not change; existing numbers are not reissued. In new projects, RFIs are numbered with `BT`
   (`{Gönderen}_{Alıcı}_{Disiplin}_BT_{000}`), transmittals with `GF` (`{Proje}-GF-{Gönderen}-{YYYY}-{0000}`) and actions with `EYL`.
   Old projects continue with `RFI`, `TRM` and `AKS`. The "Standart" preset now writes `BT`; the "ZAVM" preset
