@@ -240,7 +240,7 @@
       "statusNote": "Durum: onaylanınca Kapalı; iade veya retle doldurana dönerse Taslak",
       "outcome": {
         "approved": "Onay",
-        "approved_with_comments": "Notlu Onay",
+        "approved_with_comments": "Şartlı Onay",
         "info": "Görüldü",
         "revise": "İade",
         "rejected": "Ret"

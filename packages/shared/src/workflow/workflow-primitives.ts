@@ -6,7 +6,7 @@ export type OutcomeCode = (typeof OUTCOME_CODES)[number];
 
 export const OUTCOME_LABELS_TR: Record<OutcomeCode, string> = {
   approved: "Onaylandı",
-  approved_with_comments: "Notlu Onaylandı",
+  approved_with_comments: "Şartlı Onaylandı",
   reviewed: "Görüldü",
   revise_resubmit: "Revize Et, Tekrar Gönder",
   rejected: "Reddedildi",
