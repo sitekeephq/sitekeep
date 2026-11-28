@@ -800,7 +800,7 @@
         "copyToBase": "Alanı Eksik Dosyayı Hedef Klasörün Kendisine Kopyala (yoksa kopyalanmaz, raporlanır)"
       },
       "finalHeading": "Son Adımın Sonucu → Dosyanın Onay Durumu",
-      "finalHint": "Varsayılan: aynı kod. \"Onaylandı\" ve \"Notlu Onaylandı\" durumundaki dosyalar hedef klasöre kopyalanır.",
+      "finalHint": "Varsayılan: aynı kod. \"Onaylandı\" ve \"Şartlı Onaylandı\" durumundaki dosyalar hedef klasöre kopyalanır.",
       "finalMap": "{{outcome}} →"
     },
     "step": {

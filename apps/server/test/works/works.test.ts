@@ -664,7 +664,7 @@ describe("works: Turkish built-in names in older projects", () => {
     expect(labelOf(gelen.fields, "proje_kodu")).toBe("İşveren proje no");
     const kalem = t.get("submittal-kalemi")!;
     expect(kalem.name).toBe("Malzeme onayı"); // the admin's name from the test above
-    expect(labelOf(kalem.statuses, "notlu_onay")).toBe("Notlu Onaylandı");
+    expect(labelOf(kalem.statuses, "notlu_onay")).toBe("Şartlı Onaylandı"); // renamed 28.11.2026
     expect(labelOf(kalem.statuses, "revize")).toBe("Revize Et ve Tekrar Gönder");
     expect(labelOf(kalem.statuses, "reddedildi")).toBe("Ret");
     expect(labelOf(t.get("toplanti")!.statuses, "yapildi")).toBe("Tutanak Hazırlanıyor");

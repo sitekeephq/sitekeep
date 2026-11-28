@@ -251,7 +251,7 @@ export const RFI_ANSWER_OPTIONS: OutcomeOption[] = [
 
 export const SUBMITTAL_ANSWER_OPTIONS: OutcomeOption[] = [
   { code: "approved", label: "Onaylandı", kind: "approved" },
-  { code: "approved_with_comments", label: "Notlu Onaylandı", kind: "approved_with_comments" },
+  { code: "approved_with_comments", label: "Şartlı Onaylandı", kind: "approved_with_comments" },
   { code: "revise_resubmit", label: "Revize Et ve Tekrar Gönder", kind: "revise" },
   { code: "rejected", label: "Reddedildi", kind: "rejected" },
 ];

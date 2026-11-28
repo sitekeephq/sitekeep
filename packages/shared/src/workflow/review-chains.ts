@@ -31,7 +31,7 @@ export type OutcomeKind = (typeof OUTCOME_KINDS)[number];
 
 export const OUTCOME_KIND_LABELS_TR: Record<OutcomeKind, string> = {
   approved: "Onay",
-  approved_with_comments: "Şartlı / Notlu Onay",
+  approved_with_comments: "Şartlı Onay",
   info: "Bilgi (görüldü)",
   revise: "Revize (iade)",
   rejected: "Red",

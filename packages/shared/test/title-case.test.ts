@@ -7,7 +7,7 @@ describe("titleCaseTr", () => {
     expect(titleCaseTr("iş programı")).toBe("İş Programı");
     expect(titleCaseTr("ılık su")).toBe("Ilık Su");
     expect(titleCaseTr("tüm işler")).toBe("Tüm İşler");
-    expect(titleCaseTr("notlu onaylandı")).toBe("Notlu Onaylandı");
+    expect(titleCaseTr("şartlı onaylandı")).toBe("Şartlı Onaylandı");
     expect(titleCaseTr("çakışma özeti")).toBe("Çakışma Özeti");
     // Dotted/dotless i inside a word is left alone.
     expect(titleCaseTr("bilgi talepleri")).toBe("Bilgi Talepleri");

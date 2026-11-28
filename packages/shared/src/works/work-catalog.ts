@@ -112,7 +112,7 @@ export const SUBMITTAL_STATUSES: WorkStatusDef[] = [
   { key: "taslak", label: "Taslak", tone: "" },
   { key: "incelemede", label: "İncelemede", tone: "warn" },
   { key: "onaylandi", label: "Onaylandı", tone: "ok", closed: true },
-  { key: "notlu_onay", label: "Notlu Onaylandı", tone: "ok", closed: true },
+  { key: "notlu_onay", label: "Şartlı Onaylandı", tone: "ok", closed: true },
   { key: "goruldu", label: "Görüldü", tone: "info", closed: true },
   { key: "revize", label: "Revize Et ve Tekrar Gönder", tone: "danger" },
   { key: "reddedildi", label: "Reddedildi", tone: "danger", closed: true },
