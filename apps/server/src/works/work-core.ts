@@ -60,7 +60,7 @@ export function workLink(projectId: string, workId: string) {
  * decision, 28.11.2026); projects that remember their seeded label are upgraded through seededLabels.
  */
 const BUILT_IN_OLD_LABELS: Record<string, string[]> = {
-  "s:notlu_onay": ["Notlu Onaylandı", "Notlu onaylandı"],
+  "s:notlu_onay": ["Notlu Onaylandı", "Notlu onaylandı"], // i18n-ok: earlier stored default labels, matched not shown
 };
 
 function seededLabelsOf(fields: readonly WorkFieldDef[], statuses: readonly WorkStatusDef[]): Record<string, string> {
