@@ -123,6 +123,12 @@ describe("Search in IFC properties", () => {
     expect(one).toMatchObject({ total: 4, truncated: true });
     expect(one.results).toHaveLength(1);
     expect((await admin.get(`${P()}/search/elements?q=kolon`)).status).toBe(400);
+
+    // Ctrl+K: a property query lists the elements by value (and only the caller's models).
+    const palette = (await member.get(`${P()}/search/all?${new URLSearchParams({ q: "FireRating = EI60" })}`)).body;
+    expect(palette.elements).toEqual([
+      expect.objectContaining({ fileName: "Mimari.ifc", cls: "IfcDoor", property: "Pset_DoorCommon.FireRating", value: "EI60" }),
+    ]);
   });
 
   it("lists models without an index as skipped and never queues indexing", async () => {

@@ -25,7 +25,7 @@ test("issues list: search, column chooser, bulk edit and Excel export", async ({
   await expect(page.getByRole("columnheader", { name: "Sıradaki taraf" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Sorumlu" })).toBeVisible();
   await page.getByRole("button", { name: "Sütunlar" }).click();
-  await page.getByRole("dialog", { name: "Sütunlar" }).getByLabel("Sorumlu").uncheck();
+  await page.getByRole("group", { name: "Sütunlar" }).getByLabel("Sorumlu").uncheck();
   await expect(page.getByRole("columnheader", { name: "Sorumlu" })).toHaveCount(0);
   await page.getByRole("button", { name: "Sütunlar" }).click();
 

@@ -453,7 +453,7 @@ function SheetChips({ sheet }: { sheet: DrawingSheetDto }) {
     <div className="sheet-chips">
       <OcrBadge sheet={sheet} />
       {sheet.revision && <span className="badge info">{sheet.revision}</span>}
-      {sheet.suitability && <span className="badge">{sheet.suitability}</span>}
+      {sheet.suitability && <span className="badge">{sheet.suitability /* raw-key-ok: the ISO 19650 code (S2) */}</span>}
       {sheet.state && <span className="badge">{t(`cde:states.${sheet.state}`)}</span>}
       {sheet.cdeStatus && <span className="badge warn">{t(`cde:statuses.${sheet.cdeStatus as "returned"}`)}</span>}
       {sheet.discipline && <span className="muted">{sheet.discipline}</span>}

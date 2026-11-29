@@ -207,6 +207,7 @@ export async function opencdePageRoutes(api: FastifyInstance, deps: ResolvedDeps
         if (!tree.byId.has(r.files.folderId)) return false;
         if (scope && !scope.has(r.files.folderId)) return false;
         if (q && !foldTr(r.files.name).includes(q)) return false;
+        if (tree.fileRestricted(a.principal, r.files, "hideFromOthers")) return false; // security class (#279)
         const perm = tree.permission(a.principal, r.files.folderId);
         return can(perm.level, "view") || (perm.canUpload && r.files.createdBy === req.user!.id);
       });
@@ -402,6 +403,7 @@ export async function opencdePageRoutes(api: FastifyInstance, deps: ResolvedDeps
       .where(and(inArray(fileVersions.id, body.versionIds), eq(files.projectId, a.project.id), isNull(files.deletedAt)));
     const ok = rows.filter((r) => {
       if (!tree.byId.has(r.files.folderId)) return false;
+      if (tree.fileRestricted(a.principal, r.files, "hideFromOthers")) return false; // security class (#279)
       const perm = tree.permission(a.principal, r.files.folderId);
       return can(perm.level, "view") || (perm.canUpload && r.files.createdBy === req.user!.id);
     });

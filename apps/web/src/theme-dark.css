@@ -1,0 +1,53 @@
+/* Dark theme (#207 §9): <html data-theme="dark"> (shared/lib/theme.ts). Tokens first; then the few rules
+   with their own colours. Paper-like surfaces (PDF pages, signatures, slides) stay white on purpose.
+   Text tokens keep at least 4.5:1 on --surface and --bg (test/app/contrast.test.ts). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1419;
+  --surface: #171d25;
+  --surface-2: #1d2430;
+  --surface-3: #252e3b;
+  --border: #2f3a48;
+  --border-strong: #46546a;
+  --text: #e8edf3;
+  --text-2: #c5cfdb;
+  --muted: #9aa8b8;
+  --primary: #4d9be8;
+  --primary-hover: #6aadf0;
+  --primary-soft: #16304d;
+  --on-primary: #08111c;
+  --danger: #ff7b72;
+  --danger-soft: #3a1714;
+  --ok: #4cc38a;
+  --ok-soft: #10301f;
+  --warn: #e3b341;
+  --warn-soft: #33270b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --topbar-bg: #0a1626;
+  --toast-bg: #2b3646;
+}
+
+[data-theme="dark"] button:hover:not(:disabled),
+[data-theme="dark"] .btn:hover,
+[data-theme="dark"] input:hover:not(:disabled),
+[data-theme="dark"] select:hover:not(:disabled),
+[data-theme="dark"] textarea:hover:not(:disabled) { border-color: var(--border-strong); }
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder { color: #7d8a99; }
+[data-theme="dark"] tr.clickable:hover td { background: var(--surface-2); }
+[data-theme="dark"] mark { background: #5c4a00; }
+[data-theme="dark"] .error { border-color: #6e2a25; }
+[data-theme="dark"] .notice { border-color: #5e4a14; }
+[data-theme="dark"] .success { border-color: #1f5a3a; }
+[data-theme="dark"] .canvas-wrap { background: #0b0f14; }
+[data-theme="dark"] .breadcrumbs .sep { color: var(--muted); }
+[data-theme="dark"] .overlay { background: rgba(0, 0, 0, 0.6); }
+[data-theme="dark"] .file-type.pdf { color: #ff9b93; background: #3a1714; }
+[data-theme="dark"] .file-type.model { color: #8cc4ff; background: #16304d; }
+[data-theme="dark"] .file-type.cad { color: #c4b0ff; background: #2a2150; }
+[data-theme="dark"] .file-type.sheet { color: #6fd6a0; background: #10301f; }
+[data-theme="dark"] .file-type.text { color: #9db7ff; background: #1a2550; }
+[data-theme="dark"] .file-type.image { color: #f0c070; background: #3a2a0b; }
+[data-theme="dark"] .offline-conflict { background: var(--warn-soft); border-color: #5e4a14; }
+[data-theme="dark"] img, [data-theme="dark"] .pdf-sheet, [data-theme="dark"] .doccmp-sheet { color-scheme: light; }

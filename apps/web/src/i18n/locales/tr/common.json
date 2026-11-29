@@ -86,7 +86,25 @@
   "errors": {
     "generic": "Bir sorun oluştu. Lütfen tekrar deneyin.",
     "network": "Sunucuya ulaşılamadı.",
-    "notAllowed": "Bu işlem için yetkiniz yok."
+    "notAllowed": "Bu işlem için yetkiniz yok.",
+    "friendly": {
+      "autodeskRejected": "Autodesk bağlantısı reddedildi. Yöneticiden Forma (Autodesk) ayarlarını kontrol etmesini isteyin.",
+      "autodeskForbidden": "Autodesk bu işleme izin vermedi. Forma'da bu projeye erişiminiz olduğunu yöneticiye doğrulatın.",
+      "autodeskBusy": "Autodesk şu an çok yoğun. Birkaç dakika sonra tekrar deneyin.",
+      "mailRejected": "E-posta sunucusu bağlantıyı reddetti. Yöneticiden e-posta (SMTP) ayarlarını kontrol etmesini isteyin.",
+      "oauthRejected": "Dış hizmet bağlantısı reddedildi. Yöneticiden bağlantı ayarlarını kontrol etmesini isteyin.",
+      "serviceUnreachable": "Dış hizmete ulaşılamadı. Biraz sonra tekrar deneyin; sürerse yöneticiye haber verin.",
+      "network": "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+      "tooLarge": "Dosya çok büyük. Daha küçük bir dosya seçin ya da yöneticiden yükleme sınırını artırmasını isteyin.",
+      "sessionExpired": "Oturumunuz sona erdi. Sayfayı yenileyip yeniden giriş yapın.",
+      "forbidden": "Bu işlem için yetkiniz yok. Proje yöneticisinden yetki isteyin.",
+      "notFound": "Aradığınız kayıt bulunamadı; silinmiş ya da taşınmış olabilir. Listeyi yenileyin.",
+      "conflict": "Bu kayıt siz düzenlerken değişti. Sayfayı yenileyip tekrar deneyin.",
+      "locked": "Kayıt şu an başka biri tarafından düzenleniyor. Biraz sonra tekrar deneyin.",
+      "tooMany": "Çok kısa sürede çok fazla istek gönderildi. Bir dakika bekleyip tekrar deneyin.",
+      "server": "Sunucuda beklenmeyen bir hata oluştu. Tekrar deneyin; sürerse yöneticiye haber verin.",
+      "serverUnavailable": "Sunucu şu an yanıt vermiyor. Birkaç dakika sonra tekrar deneyin."
+    }
   },
   "dash": "—",
   "aiLabel": {
@@ -114,5 +132,13 @@
       "roleUnknown": "Bilinmeyen rol: {{value}}",
       "passwordMissing": "Parola yok"
     }
+  },
+  "toast": {
+    "undo": "Geri al",
+    "undone": "Geri alındı.",
+    "undoFailed": "Geri alınamadı: {{error}}"
+  },
+  "fieldHint": {
+    "label": "İpucu"
   }
 }

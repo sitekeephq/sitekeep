@@ -27,6 +27,7 @@ import { audit } from "../core/platform/audit.js";
 import { docExtractions, fileVersions, files, specRegisters } from "../db/schema.js";
 import { badRequest, notFound } from "../core/platform/http.js";
 import { msg, requestLanguage, tFor } from "../i18n/index.js";
+import { requireClassAllows } from "../core/security/security-classes.js";
 import { requireModule } from "../projects/modules.js";
 import { analyzeAntet } from "../docintel/antet.js";
 import { extractPdfText, pdfErrorText } from "../docintel/extract.js";
@@ -156,6 +157,8 @@ export async function docIntelRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     if (!dto.suggestion) throw badRequest(msg("docintel:errors.antetNotRead"));
     if (!body.ai) return dto.suggestion;
     if (!provider) throw badRequest(msg("docintel:errors.aiUnavailable"));
+    // Security class (#279): the content of a class closed to outside connections stays out of AI.
+    requireClassAllows(tree, a, file, "restrictOutbound");
     const ctx = await suggestContext(db, tree, file.folderId);
     const input = buildSuggestInput(ctx, file.name, dto.antet, dto.revision, file.attributes, lang);
     const refined = await refineWithAi(provider, input, dto.suggestion);
@@ -184,6 +187,7 @@ export async function docIntelRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     let { items, sectionCount } = buildRegister(out, lang);
     let usedAi = false;
     if (body.ai) {
+      requireClassAllows(tree, a, file, "restrictOutbound");
       const provider = await aiProviderFor(db, secretKey, a.project.id);
       if (!provider) throw badRequest(msg("docintel:errors.aiUnavailable"));
       const r = await refineRegisterWithAi(provider, items, { lang });
@@ -304,6 +308,7 @@ export async function docIntelRoutes(api: FastifyInstance, deps: ResolvedDeps) {
 }
 
 function canSee(tree: FolderTree, a: Awaited<ReturnType<typeof projectAccess>>, f: typeof files.$inferSelect): boolean {
+  if (tree.fileRestricted(a.principal, f, "hideFromOthers")) return false; // security class (#279)
   const perm = tree.permission(a.principal, f.folderId);
   return can(perm.level, "view") || (perm.canUpload && f.createdBy === a.user.id);
 }

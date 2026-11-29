@@ -1,0 +1,11 @@
+/* Larger touch targets on phones and tablets (#207 §7): 44 px for fields, main buttons, dialog buttons and
+   the menu links (Apple HIG, WCAG 2.5.5); checkboxes get a 20 px box. Dense rows (menus, viewer and take-off
+   tools) keep their size so they still fit the screen. A mouse keeps the compact sizes. */
+@media (pointer: coarse) {
+  select, textarea,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  button.primary, .btn.primary, .dialog-actions button, .empty-state-actions > *,
+  .sidenav-link, .toast button, .issue-camera { min-height: 44px; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+  .field-hint { width: 24px; height: 24px; min-height: 0; }
+}

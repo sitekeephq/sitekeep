@@ -35,6 +35,7 @@ import type {
   IssueCommentDto,
   IssueDto,
   IssuePhotoDto,
+  IssueFormLinkDto,
   IssueLinkDto,
   IssueLinkKind,
   MarkupDto,
@@ -712,6 +713,7 @@ export const api = {
   publishMarkups: (pid: string, vid: string, ids?: string[]) => post<MarkupDto[]>(`/projects/${pid}/versions/${vid}/markups/publish`, ids ? { ids } : {}),
   versionIssueLinks: (pid: string, vid: string) => get<IssueLinkDto[]>(`/projects/${pid}/versions/${vid}/issue-links`),
   issueLinks: (pid: string, iid: string) => get<IssueLinkDto[]>(`/projects/${pid}/issues/${iid}/links`),
+  issueForms: (pid: string, iid: string) => get<IssueFormLinkDto[]>(`/projects/${pid}/issues/${iid}/forms`),
   linkIssue: (pid: string, iid: string, kind: IssueLinkKind, targetId: string) =>
     post<IssueLinkDto>(`/projects/${pid}/issues/${iid}/links`, { kind, targetId }),
   unlinkIssue: (pid: string, iid: string, lid: string) => del(`/projects/${pid}/issues/${iid}/links/${lid}`),

@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkSearchQuery,
   cleanExcerpt,
+  SEARCH_EMPTY_VALUE,
+  searchFilterCount,
   formatSearchQuery,
   highlightParts,
   parseSearchQuery,
   searchParamsFromQuery,
   searchParamsToQuery,
   searchTerms,
+  isCodeTerm,
+  termLikeBody,
   termLikePattern,
   type DocSearchParams,
 } from "../src/index.js";
@@ -38,10 +43,40 @@ describe("search query language", () => {
     expect(termLikePattern("KİRİŞ")).toBe("%kiriş%");
   });
 
-  it("splits unquoted codes at separators", () => {
-    expect(f("DOC-01-A")).toBe("DOC AND 01 AND A");
-    expect(f("MBE_ARC.dwg")).toBe("MBE AND ARC AND dwg");
+  it("keeps unquoted codes as one term, any separator matching any other", () => {
+    expect(f("DOC-01-A")).toBe("DOC-01-A");
+    expect(f("K-401 OR K-301")).toBe("K-401 OR K-301");
+    expect(f("MBE_ARC.dwg")).toBe("MBE_ARC.dwg");
     expect(f("DOC-*")).toBe("DOC");
+    expect(f("-*-DOC-01-")).toBe("NOT DOC-01");
+    expect(f("2D-K-40*")).toBe("2D-K-40*");
+    expect(isCodeTerm("K-401")).toBe(true);
+    expect(isCodeTerm("zemin etüdü")).toBe(false);
+    expect(termLikePattern("K-401")).toBe("%k_401%");
+    expect(termLikePattern("2D-K-40*")).toBe("%2d_k_40%%");
+    expect(termLikeBody("MBE_ARC.dwg")).toBe("mbe_arc_dwg");
+  });
+
+  it("reads a leading minus as NOT", () => {
+    expect(f("S02 -K-401")).toBe("S02 AND NOT K-401");
+    expect(f('kolon -"zemin etüdü"')).toBe('kolon AND NOT "zemin etüdü"');
+    expect(f("kolon -(a OR b)")).toBe("kolon AND NOT (a OR b)");
+    expect(f("--")).toBe("");
+  });
+
+  it("reports queries it cannot read", () => {
+    expect(checkSearchQuery("kolon")).toBeNull();
+    expect(checkSearchQuery("")).toBeNull();
+    expect(checkSearchQuery("a OR (b NOT c)")).toBeNull();
+    expect(checkSearchQuery("NOT a")).toBeNull();
+    expect(checkSearchQuery("AND")).toEqual({ error: "operator", token: "AND" });
+    expect(checkSearchQuery("a OR")).toEqual({ error: "operator", token: "OR" });
+    expect(checkSearchQuery("OR a")).toEqual({ error: "operator", token: "OR" });
+    expect(checkSearchQuery("a NOT")).toEqual({ error: "operator", token: "NOT" });
+    expect(checkSearchQuery("((")).toEqual({ error: "parens", token: "(" });
+    expect(checkSearchQuery("a ) b")).toEqual({ error: "parens", token: ")" });
+    expect(checkSearchQuery("()")).toEqual({ error: "parens", token: "()" });
+    expect(checkSearchQuery("*")).toEqual({ error: "empty" });
   });
 
   it("tolerates broken input", () => {
@@ -70,6 +105,18 @@ describe("highlight and excerpts", () => {
   it("cleans tags and entities from excerpts", () => {
     expect(cleanExcerpt('<w:t xml:space="preserve">Zemin</w:t><w:t>&amp; temel</w:t>\f s')).toBe("Zemin & temel s");
     expect(cleanExcerpt("a < b and c > d")).toBe("a < b and c > d");
+  });
+});
+
+describe("multi-value parameters (#191)", () => {
+  it("round-trips several attribute values, the empty choice and the latest revision", () => {
+    const p: DocSearchParams = { attrValues: { Disiplin: ["MİMARİ", "A,B", SEARCH_EMPTY_VALUE] }, latestRevision: true, group: true };
+    const qs = searchParamsToQuery(p);
+    expect(qs.getAll("attrIn.Disiplin")).toEqual(["MİMARİ", "A,B", SEARCH_EMPTY_VALUE]);
+    const back: Record<string, string | string[]> = {};
+    for (const k of new Set(qs.keys())) back[k] = qs.getAll(k).length > 1 ? qs.getAll(k) : qs.get(k)!;
+    expect(searchParamsFromQuery(back)).toEqual(p);
+    expect(searchFilterCount(p)).toBe(2);
   });
 });
 

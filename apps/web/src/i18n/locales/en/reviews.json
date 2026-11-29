@@ -48,6 +48,9 @@
     "chips": {
       "search": "Search: \"{{query}}\"",
       "field": "{{field}}: {{value}}"
+    },
+    "emptyActions": {
+      "files": "Go to Documents"
     }
   },
   "detail": {
@@ -57,7 +60,9 @@
     },
     "actions": {
       "cancel": "Cancel Review",
-      "reassign": "Change Assignees"
+      "reassign": "Change Assignees",
+      "returnStep": "Back to Previous Step",
+      "addFiles": "Add Files"
     },
     "approvedTo": "Approved →",
     "marks": {
@@ -67,6 +72,10 @@
     "timeline": {
       "title": "Timeline",
       "system": "System"
+    },
+    "returnStep": {
+      "title": "Back to Previous Step",
+      "message": "The review goes back to \"{{step}}\". The answers of that step and of the current one are withdrawn (kept in the history) and its people are asked again. Reason:"
     }
   },
   "behalf": {
@@ -88,7 +97,11 @@
     "completed": "Review completed",
     "cancel": "Review cancelled",
     "reassign": "Assignees of \"{{step}}\" changed",
-    "note": "Note added"
+    "note": "Note added",
+    "returnStep": "Sent back from \"{{from}}\" to \"{{step}}\"",
+    "filesAdded_one": "{{count}} file added",
+    "filesAdded_other": "{{count}} files added",
+    "filesRemoved": "File removed: {{name}}"
   },
   "steps": {
     "badges": {
@@ -155,5 +168,43 @@
     "waiting": "Files not in SiteKeep yet: {{count}}. Each is linked when it arrives (Bring from Autodesk or a folder mapping).",
     "linked": "In SiteKeep",
     "fileWaiting": "File Awaited"
+  },
+  "workspace": {
+    "title": "Review View",
+    "hint": "Files of this review side by side. Markups and stamps made here stay in the review; they reach the file only when released.",
+    "open": "Show Side by Side",
+    "close": "Hide",
+    "left": "Left",
+    "right": "Right",
+    "none": "—",
+    "syncScroll": "Scroll Together",
+    "noPreview": "No preview for this file type.",
+    "openViewer": "Open in Viewer",
+    "cadUnavailable": "The drawing cannot be shown in this pane (its preview is not ready, or you may not view the file).",
+    "download": "Download",
+    "tools": {
+      "none": "Select",
+      "stamp": "Stamp",
+      "cloud": "Cloud",
+      "text": "Note"
+    },
+    "stampKind": "Stamp kind",
+    "notePrompt": "Note text",
+    "markups": {
+      "title": "Review Markups",
+      "empty": "No markups on this file yet.",
+      "release": "Release to File",
+      "released": "Released",
+      "delete": "Delete",
+      "page": "p. {{page}}",
+      "releaseTitle": "Release Markup",
+      "releaseMessage": "The markup becomes one of the file's own markups, visible outside the review. This is recorded in the audit log."
+    },
+    "files": {
+      "remove": "Remove",
+      "removeTitle": "Remove File from Review",
+      "removeMessage": "\"{{name}}\" leaves the review; its answers are kept in the history. Reason:",
+      "added": "Files added to the review."
+    }
   }
 }

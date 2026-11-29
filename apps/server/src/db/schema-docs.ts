@@ -146,3 +146,33 @@ export const shareLinkItems = pgTable(
   },
   (t) => [primaryKey({ columns: [t.linkId, t.versionId] })],
 );
+
+/**
+ * A project's security classes (ISO 19650-5, #279; docs/features/SECURITY_CLASSES.md). No rows =
+ * the default list (Açık, Kurum İçi, Hassas, shared DEFAULT_SECURITY_CLASSES); the first save of
+ * the list by a project administrator writes every row. Folders and files store the code.
+ */
+export const projectSecurityClasses = pgTable(
+  "project_security_classes",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    /** Higher = more restricted. */
+    rank: integer("rank").notNull(),
+    hideFromOthers: boolean("hide_from_others").notNull().default(false),
+    restrictDownload: boolean("restrict_download").notNull().default(false),
+    restrictShare: boolean("restrict_share").notNull().default(false),
+    restrictOutbound: boolean("restrict_outbound").notNull().default(false),
+    watermark: boolean("watermark").notNull().default(false),
+    logAccess: boolean("log_access").notNull().default(false),
+    /** Project roles the restrictions do not hold back (project administrators always pass). */
+    allowedRoleIds: jsonb("allowed_role_ids").$type<string[]>().notNull().default([]),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.code] }), uniqueIndex("project_security_classes_rank").on(t.projectId, t.rank)],
+);

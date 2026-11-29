@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Icon } from "./Icon";
 
 export interface ColumnDef {
   key: string;
@@ -8,7 +9,10 @@ export interface ColumnDef {
   fixed?: boolean;
 }
 
-/** Shown columns of a list, remembered per browser under `storageKey` (storage may be blocked). */
+/**
+ * Shown columns of a list, remembered per browser under `storageKey` as a JSON array of keys
+ * (storage may be blocked; then `defaults` for this visit). `defaults` is also what "reset" restores.
+ */
 export function useColumnPrefs(storageKey: string, all: readonly ColumnDef[], defaults: readonly string[]) {
   const [shown, setShown] = useState<string[]>(() => {
     try {
@@ -28,47 +32,78 @@ export function useColumnPrefs(storageKey: string, all: readonly ColumnDef[], de
       /* not remembered */
     }
   };
-  const visible = (key: string) => all.find((c) => c.key === key)?.fixed || shown.includes(key);
-  return { visible, shown, set };
+  const visible = (key: string) => !!all.find((c) => c.key === key)?.fixed || shown.includes(key);
+  const toggle = (key: string, on: boolean) => set(on ? (shown.includes(key) ? shown : [...shown, key]) : shown.filter((k) => k !== key));
+  const reset = () => set([...defaults]);
+  return { visible, shown, set, toggle, reset };
 }
 
-/** "Sütunlar" button with a checkbox popover. */
-export function ColumnChooser({ columns, shown, onChange }: { columns: readonly ColumnDef[]; shown: readonly string[]; onChange(next: string[]): void }) {
+/**
+ * The one "Sütunlar" button of every list (documents, issues, works, forms): a popover with a checkbox
+ * per optional column and, when `onReset` is given, a reset button. Columns marked `fixed` are not listed.
+ * Each page keeps its own storage; this is only the control.
+ */
+export function ColumnChooser({
+  columns,
+  shown,
+  onToggle,
+  onReset,
+  resetLabel,
+}: {
+  columns: readonly ColumnDef[];
+  /** Shown keys, or a predicate. */
+  shown: readonly string[] | ((key: string) => boolean);
+  onToggle(key: string, on: boolean): void;
+  onReset?(): void;
+  /** Text of the reset button (default "Hepsini göster"). */
+  resetLabel?: string;
+}) {
   const { t } = useTranslation("shell");
   const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const isShown = typeof shown === "function" ? shown : (key: string) => shown.includes(key);
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
     };
   }, [open]);
   return (
-    <div className="filter-pop-wrap" ref={wrap}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog">
-        {t("columnChooser.button")}
+    <div className="column-chooser" ref={box}>
+      <button
+        type="button"
+        className={open ? "active" : undefined}
+        aria-haspopup="true"
+        aria-expanded={open}
+        data-testid="column-chooser"
+        title={t("columnChooser.hint")}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Icon name="columns" size={16} />
+        <span className="column-chooser-label">{t("columnChooser.button")}</span>
       </button>
       {open && (
-        <div className="filter-pop" role="dialog" aria-label={t("columnChooser.button")}>
+        <div className="column-chooser-menu card" role="group" aria-label={t("columnChooser.button")}>
           {columns
             .filter((c) => !c.fixed)
             .map((c) => (
-              <label key={c.key} style={{ display: "flex", gap: 8, alignItems: "center", margin: "4px 0" }}>
-                <input
-                  type="checkbox"
-                  checked={shown.includes(c.key)}
-                  onChange={(e) => onChange(e.target.checked ? [...shown, c.key] : shown.filter((k) => k !== c.key))}
-                />
-                {c.label}
+              <label key={c.key} className="column-chooser-item">
+                <input type="checkbox" style={{ width: "auto" }} checked={isShown(c.key)} onChange={(e) => onToggle(c.key, e.target.checked)} />
+                <span>{c.label}</span>
               </label>
             ))}
+          {onReset && (
+            <button type="button" className="small ghost" onClick={onReset}>
+              {resetLabel ?? t("columnChooser.reset")}
+            </button>
+          )}
         </div>
       )}
     </div>

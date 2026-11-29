@@ -15,6 +15,22 @@ Product and standard names stay as they are: IFC, BIM, ISO 19650, PDF, DWG, DXF,
 ONLYOFFICE, Collabora, That Open. On the administrator screen, MCP appears with a Turkish description ("yapay zekâ istemcileri için araç
 sunucusu", a tool server for AI clients).
 
+## Everyday terms (İş, Kayıt, Görev)
+
+Added 29.11.2026 (#207 §3). These words are used across pages with one meaning each; the same definitions are shown
+in the app under **Yardım → Terimler** (`onboarding:help.glossary`). Use them this way in new texts.
+
+| Turkish (en: English UI) | Meaning | Do not use for |
+|---|---|---|
+| İş, İşler (en: Work) | The common name of the workflows under the İşler menu: correspondence, RFI, submittal, meeting, transmittal | A single row (that is a *kayıt*); something waiting for the user (that is a *görev*) |
+| Kayıt (en: Record) | One row of a list: one letter, one RFI, one form. "Yeni kayıt" opens a new row of the chosen type | Saved filters ("Kayıtlı görünüm" is fine as a phrase) |
+| Görev, Görevlerim (en: Task, My Tasks) | A record waiting for the user: an approval, a reply, a form to fill in, an assigned issue | Schedule activities (those are *faaliyet* in the İş Programı) |
+| Sorun (en: Issue) | Something seen on site, in a model or on a sheet that has to be resolved | A sheet-set issue (*Yayın*) |
+| İnceleme (en: Review) | The approval chain of one or more files | |
+| Onay (en: Approval) | A positive decision in a review or a workflow; "Teknik onay" is the submittal work type | |
+| Form (en: Form) | A checklist or report filled in on site | |
+| Durum (en: Status) | Where a record stands: Açık, Devam Ediyor, İncelemede, Kapalı; files: Çalışma, Paylaşılan, Yayınlanan, Arşivlenen | Raw keys such as `open`, `in_progress` (never shown; `test/app/raw-status.test.ts`) |
+
 ## Glossary
 
 | English / former | Turkish (en: English UI) | Note |

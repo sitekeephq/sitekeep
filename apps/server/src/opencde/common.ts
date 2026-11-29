@@ -150,6 +150,7 @@ const METADATA_LABELS = {
   uploadedAt: "opencde:metadata.uploadedAt",
   size: "opencde:metadata.size",
   description: "opencde:metadata.description",
+  securityClass: "opencde:metadata.securityClass",
 } as const;
 
 /** DocumentMetadata entries (names in the reader's language): CDE fields plus the file attributes (typed when defined). */
@@ -180,6 +181,10 @@ export function metadataEntries(
   add(label("size"), String(version.size), "integer64");
   add("SHA-256", version.sha256);
   add(label("description"), version.comment);
+  // ISO 19650-5 (#279): the security class name, and its code for clients that match on it.
+  const cls = tree.fileClassFields(file, lang);
+  add(label("securityClass"), cls.securityClassName);
+  add("security_class", cls.securityClass);
   // The version's ISO 19650 codes (cde/codes.ts) under the keys the upload page writes; they win
   // over the file attributes of the same name, which hold the latest upload's values.
   const attributes = { ...file.attributes };

@@ -2,11 +2,14 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, not, or, sql, type SQL 
 import type { FastifyInstance } from "fastify";
 import {
   can,
+  checkSearchQuery,
   cleanExcerpt,
   foldTr,
   parseSearchQuery,
   searchParamsFromQuery,
+  securityClassAllows,
   searchTerms,
+  termLikeBody,
   termLikePattern,
   termPieces,
   type DocSearchParams,
@@ -16,6 +19,9 @@ import {
   type SearchMatchPlace,
   type SearchNode,
   type SearchResultDto,
+  type SearchSiblingDto,
+  type SearchFacetsDto,
+  SEARCH_EMPTY_VALUE,
 } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import type { Db } from "../../db/index.js";
@@ -30,6 +36,7 @@ import {
 } from "../../core/security/access.js";
 import {
   attributeDefinitions,
+  companies,
   fileVersions,
   files,
   folderGrants,
@@ -51,6 +58,7 @@ import { toFileDto } from "./mapper.js";
 import { audit } from "../../core/platform/audit.js";
 import { pdfOcrSummary, queuePdfOcrBackfill } from "../../previews/search-ocr.js";
 import { folderDisplayPath } from "./path.js";
+import { loadSecurityClasses } from "../../core/security/security-classes.js";
 
 /**
  * SQL side of foldTr(): Turkish I letters become "i" before lower(), so matching does not
@@ -59,6 +67,28 @@ import { folderDisplayPath } from "./path.js";
  */
 const fold = (expr: SQL) => sql`lower(translate(${expr}, 'İIıŞĞÜÖÇ', 'iiişğüöç'))`; // i18n-ok: Turkish case folding
 const likeEscape = (v: string) => v.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** Turkish letters in either case (the database may run with the C locale, where ~* folds ASCII only). */
+const TR_CLASS: Record<string, string> = { i: "[iıİI]", ş: "[şŞ]", ğ: "[ğĞ]", ü: "[üÜ]", ö: "[öÖ]", ç: "[çÇ]" }; // i18n-ok: Turkish case folding
+
+/**
+ * A folded LIKE body (termLikeBody: `%`, `_`, `\` escapes) as a case-insensitive regular
+ * expression for `~*` / regexp_instr on the raw text. The text is matched as stored: folding a
+ * long text with translate() costs ~17 s per 50 MB, a regular expression ~1.5 s.
+ */
+export function likeBodyRegex(body: string): string {
+  let out = "";
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i]!;
+    if (c === "\\" && i + 1 < body.length) {
+      const next = body[++i]!;
+      out += next.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    } else if (c === "%") out += i === 0 || i === body.length - 1 ? "" : ".*";
+    else if (c === "_") out += ".";
+    else out += TR_CLASS[c] ?? c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return out;
+}
 
 /** Folder ids as one parameter, joined as a set (a hash semi-join, however many folders). */
 export const inIds = (column: SQL | typeof files.folderId, ids: string[]) =>
@@ -80,6 +110,15 @@ const EXCERPT_SIDE = 80;
  * read is never counted, ranked or excerpted.
  */
 export async function searchRoutes(api: FastifyInstance, { db, jobs }: AppDeps) {
+  // Counts beside the panel's filters and the live result count (#191).
+  api.get<{ Params: { pid: string }; Querystring: Record<string, string | string[] | undefined> }>(
+    "/projects/:pid/search/facets",
+    async (req): Promise<SearchFacetsDto> => {
+      const a = await projectAccess(db, req.params.pid, req.user!);
+      return runSearchFacets(db, a, searchParamsFromQuery(req.query));
+    },
+  );
+
   api.get<{ Params: { pid: string }; Querystring: Record<string, string | string[] | undefined> }>(
     "/projects/:pid/search",
     async (req): Promise<SearchResultDto> => {
@@ -135,7 +174,7 @@ async function loadTree(db: Db, projectId: string, withDeleted: boolean): Promis
   const rows = await db.select().from(folders).where(eq(folders.projectId, projectId));
   const ids = rows.map((r) => r.id);
   const grants = ids.length ? await db.select().from(folderGrants).where(inArray(folderGrants.folderId, ids)) : [];
-  return new FolderTree(rows, grants, await loadWipRule(db, projectId));
+  return new FolderTree(rows, grants, await loadWipRule(db, projectId), await loadSecurityClasses(db, projectId));
 }
 
 /** The ISO 19650 state a folder is in: its own or the nearest ancestor's. */
@@ -185,20 +224,25 @@ export function folderScope(tree: FolderTree, a: ProjectAccess, p: DocSearchPara
 }
 
 /**
- * How a term is looked for in the files' text. The full-text index (version_texts.tsv, GIN) finds
- * the texts with a word starting with the term's first word. A plain word or prefix ("istasyon",
- * "rapor*") needs nothing more. A one-word term with an inner * ("ista*on") is checked against the
- * words of the text (the vector's lexemes). Anything else (a phrase, a code with punctuation) is
- * checked exactly with LIKE on the text. A term starting with * has no word start: LIKE alone,
- * served by the pg_trgm index on PostgreSQL.
+ * How a term is looked for in the files' text, through the full-text index (version_texts.tsv, GIN;
+ * its words are folded and split at - _ . / , ; : like here). A word or a prefix ("istasyon",
+ * "rapor*") is a prefix query; a phrase or a code ("zemin etüdü", "2D-K-401") is a phrase query of
+ * its words in order, the last one a prefix ("2d <-> k <-> 401:*"): both are answered by the index
+ * alone. A one-word term with an inner * ("ista*on") is checked against the words of the text (the
+ * vector's lexemes). Anything else (inner wildcards in a phrase, odd punctuation) is checked exactly
+ * with LIKE on the text; a term starting with * has no word start: LIKE alone, served by the pg_trgm
+ * index on PostgreSQL.
  */
-export function contentPlan(term: string): { prefix: string | null; check: "none" | "lexeme" | "like" } {
+export function contentPlan(term: string): { tsquery: string | null; check: "none" | "lexeme" | "like" } {
   const f = foldTr(term).trim();
   const first = /^[\p{L}\p{N}]+/u.exec(f)?.[0] ?? null;
-  if (!first) return { prefix: null, check: "like" };
-  if (f === first || f === `${first}*`) return { prefix: first, check: "none" };
-  if (/^[\p{L}\p{N}*]+$/u.test(f)) return { prefix: first, check: "lexeme" };
-  return { prefix: first, check: "like" };
+  if (!first) return { tsquery: null, check: "like" };
+  if (f === first || f === `${first}*`) return { tsquery: `${first}:*`, check: "none" };
+  if (/^[\p{L}\p{N}*]+$/u.test(f)) return { tsquery: `${first}:*`, check: "lexeme" };
+  const words = f.split(/[^\p{L}\p{N}*]+/u).filter(Boolean);
+  const plain = words.every((w, i) => (i === words.length - 1 ? /^[\p{L}\p{N}]+\*?$/u : /^[\p{L}\p{N}]+$/u).test(w));
+  if (plain && words.length <= 16) return { tsquery: words.map((w, i) => (i === words.length - 1 ? `${w.replace(/\*$/, "")}:*` : w)).join(" <-> "), check: "none" };
+  return { tsquery: `${first}:*`, check: "like" };
 }
 
 /**
@@ -217,10 +261,10 @@ class ContentSets {
     const plan = contentPlan(term);
     const pattern = termLikePattern(term);
     const conds: SQL[] = [];
-    if (plan.prefix) conds.push(sql`${versionTexts.tsv} @@ to_tsquery('simple', ${`${plan.prefix}:*`})`);
+    if (plan.tsquery) conds.push(sql`${versionTexts.tsv} @@ to_tsquery('simple', ${plan.tsquery})`);
     if (plan.check === "lexeme")
       conds.push(sql`exists (select 1 from unnest(${versionTexts.tsv}) as lx where lx.lexeme like ${pattern.slice(1)})`);
-    if (plan.check === "like") conds.push(sql`${fold(sql`${versionTexts.content}`)} like ${pattern}`);
+    if (plan.check === "like") conds.push(sql`${versionTexts.content} ~* ${likeBodyRegex(pattern.slice(1, -1))}`);
     const cte = this.db
       .$with(`text_hits_${this.ctes.length}`)
       .as(this.db.select({ vid: versionTexts.versionId }).from(versionTexts).where(and(...conds)));
@@ -257,26 +301,40 @@ function rankQuery(terms: string[]): string | null {
   return words.length ? words.map((w) => `${w}:*`).join(" | ") : null;
 }
 
+/**
+ * The SQL condition on the files' security class (#279): own class (files.security_class) or, when
+ * unset, the folder's inherited class. Keeps the classes the caller may see and, when given, the
+ * chosen ones. Null when nothing is to be filtered.
+ */
+export function securityClassCondition(tree: FolderTree, a: ProjectAccess, folderIds: string[], chosen?: string[]): SQL | null {
+  const hidden = new Set(tree.classes.filter((c) => c.hideFromOthers && !securityClassAllows(c, a.principal)).map((c) => c.code));
+  if (!hidden.size && !chosen?.length) return null;
+  const wanted = (code: string) => !hidden.has(tree.securityClass(code).code) && (!chosen?.length || chosen.includes(code));
+  const codes = tree.classes.map((c) => c.code).filter(wanted);
+  const folders = [...new Set(folderIds)].filter((id) => tree.byId.has(id) && wanted(tree.folderClassCode(id)));
+  // A code no longer in the list counts as the most restricted class.
+  const top = tree.classes[tree.classes.length - 1]!;
+  const unknownOk = !chosen?.length && !hidden.has(top.code);
+  const own = codes.length ? sql`${files.securityClass} = ${anyOf(codes)}` : sql`false`;
+  const unknown = unknownOk ? sql` or (${files.securityClass} <> all(string_to_array(${tree.classes.map((c) => c.code).join(",")}, ',')))` : sql``;
+  const inherited = folders.length ? sql`(${files.securityClass} is null and ${inIds(files.folderId, folders)})` : sql`false`;
+  return sql`(${own}${unknown} or ${inherited})`;
+}
+
 /** `= any(…)` of a short list of codes (one parameter). */
 const anyOf = (values: string[]) => sql`any(string_to_array(${values.map((v) => v.replace(/,/g, "")).join(",")}, ','))`;
 
-/** The search itself: also used by saved searches and tools. Throws 400/403/404 like the route. */
-export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams): Promise<SearchResultDto> {
-  const q = p.q?.trim() ?? "";
-  if (q.length > 200) throw badRequest(msg("documents:errors.searchTooLong"));
-  const limit = Math.min(Math.max(p.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
-  const offset = Math.min(Math.max(p.offset ?? 0, 0), MAX_OFFSET);
-  const trash = !!p.trash;
-  if (trash) requireProjectAdmin(a);
-  const content = p.content !== false;
+/** The SQL condition of a search (scope, permissions, query, each filter by key); null: no folder in scope. */
+async function prepareSearch(
+  db: Db,
+  a: ProjectAccess,
+  p: DocSearchParams,
+  ctx: { tree: FolderTree; node: SearchNode | null; sets: ContentSets | null; trash: boolean; defs: () => Promise<{ name: string; type: string }[]> },
+) {
+  const { tree, node, sets, trash, defs } = ctx;
   const projectId = a.project.id;
-
-  const tree = await loadTree(db, projectId, trash);
   const scope = folderScope(tree, a, p);
-  const node = q ? parseSearchQuery(q) : null;
-  const terms = searchTerms(node);
-  const empty: SearchResultDto = { results: [], truncated: false, total: 0, offset, limit, terms };
-  if (!scope.view.length && !scope.own.length) return empty;
+  if (!scope.view.length && !scope.own.length) return null;
 
   const access = [
     ...(scope.view.length ? [inIds(files.folderId, scope.view)] : []),
@@ -287,37 +345,55 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
     trash ? isNotNull(files.deletedAt) : isNull(files.deletedAt),
     or(...access),
   ];
-  const sets = content ? new ContentSets(db) : null;
   if (node) where.push(nodeCondition(node, sets));
+  const filters = new Map<string, SQL>();
+  const filter = (key: string, cond: SQL | undefined) => {
+    if (!cond) return;
+    const known = filters.get(key);
+    filters.set(key, known ? and(known, cond)! : cond);
+  };
 
-  if (p.ext?.length) where.push(or(...p.ext.map((e) => sql`lower(${files.name}) like ${`%.${likeEscape(e.toLowerCase())}`}`)));
+  if (p.ext?.length) filter("ext", or(...p.ext.map((e) => sql`lower(${files.name}) like ${`%.${likeEscape(e.toLowerCase())}`}`)));
 
   const attrFilters = Object.entries(p.attrs ?? {}).filter(([, v]) => v?.trim());
+  // Several values of one attribute (#191: list attributes as a multi-select, "" for "empty").
+  for (const [name, values] of Object.entries(p.attrValues ?? {}).slice(0, 30)) {
+    const list = [...new Set(values)].slice(0, 100);
+    if (!name.trim() || !list.length) continue;
+    const raw = sql`${files.attributes} ->> ${name}::text`;
+    const conds: SQL[] = [];
+    const given = list.filter((v) => v !== SEARCH_EMPTY_VALUE && v.trim());
+    if (given.length) conds.push(sql`${fold(raw)} = any(string_to_array(${given.map((v) => foldTr(v.trim())).join("\u001f")}, chr(31)))`);
+    if (list.includes(SEARCH_EMPTY_VALUE)) conds.push(sql`coalesce(${raw}, '') = ''`);
+    filter(`attr:${name}`, or(...conds));
+  }
   if (attrFilters.length) {
-    const defs = await db
-      .select({ name: attributeDefinitions.name, type: attributeDefinitions.type })
-      .from(attributeDefinitions)
-      .where(eq(attributeDefinitions.projectId, projectId));
-    const types = new Map(defs.map((d) => [d.name, d.type]));
+    const types = new Map((await defs()).map((d) => [d.name, d.type]));
     for (const [name, value] of attrFilters) {
       const field = fold(sql`${files.attributes} ->> ${name}::text`);
       const exact = ["list", "date", "number"].includes(types.get(name) ?? "text");
-      where.push(exact ? sql`${field} = ${foldTr(value.trim())}` : sql`${field} like ${`%${likeEscape(foldTr(value.trim()))}%`}`);
+      filter(`attr:${name}`, exact ? sql`${field} = ${foldTr(value.trim())}` : sql`${field} like ${`%${likeEscape(foldTr(value.trim()))}%`}`);
     }
   }
 
-  if (p.suitability?.length) where.push(sql`upper(${fileVersions.suitabilityCode}) = ${anyOf(p.suitability.map((s) => s.toUpperCase()))}`);
+  if (p.suitability?.length) filter("suitability", sql`upper(${fileVersions.suitabilityCode}) = ${anyOf(p.suitability.map((s) => s.toUpperCase()))}`);
+  // Security class (#279): files of a class hidden from the caller are always left out; the filter keeps the chosen classes.
+  const classFolders = [...scope.view, ...scope.own];
+  const hiddenClasses = securityClassCondition(tree, a, classFolders);
+  if (hiddenClasses) where.push(hiddenClasses);
+  if (p.securityClasses?.length) filter("securityClass", securityClassCondition(tree, a, classFolders, p.securityClasses) ?? undefined);
   if (p.revision?.trim()) {
     const rev = likeEscape(foldTr(p.revision.trim())).replace(/\*+/g, "%");
-    where.push(sql`${fold(sql`${fileVersions.revisionCode}`)} like ${rev}`);
+    filter("revision", sql`${fold(sql`${fileVersions.revisionCode}`)} like ${rev}`);
   }
   if (p.uploadedBy?.length) {
     const ids = p.uploadedBy.filter(isUuid);
-    where.push(ids.length ? inIds(sql`${fileVersions.uploadedBy}`, ids) : sql`false`);
+    filter("uploadedBy", ids.length ? inIds(sql`${fileVersions.uploadedBy}`, ids) : sql`false`);
   }
   if (p.companies?.length) {
     const ids = p.companies.filter(isUuid);
-    where.push(
+    filter(
+      "companies",
       ids.length
         ? sql`exists (select 1 from ${users} u left join ${projectMembers} pm on pm.user_id = u.id and pm.project_id = ${projectId}
             where u.id = ${fileVersions.uploadedBy} and coalesce(pm.company_id, u.company_id) in (select unnest(string_to_array(${ids.join(",")}, ',')::uuid[])))`
@@ -325,20 +401,20 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
     );
   }
   const updated = sql`greatest(${fileVersions.uploadedAt}, coalesce(${fileVersions.codesSetAt}, ${fileVersions.uploadedAt}))`;
-  if (p.updatedFrom) where.push(sql`${updated} >= ${dayStart(p.updatedFrom).toISOString()}`);
-  if (p.updatedTo) where.push(sql`${updated} < ${dayEnd(p.updatedTo).toISOString()}`);
+  if (p.updatedFrom) filter("updated", sql`${updated} >= ${dayStart(p.updatedFrom).toISOString()}`);
+  if (p.updatedTo) filter("updated", sql`${updated} < ${dayEnd(p.updatedTo).toISOString()}`);
   if (p.addedFrom || p.addedTo) {
     const conds: SQL[] = [sql`v2.file_id = ${files.id}`];
     if (p.addedFrom) conds.push(sql`v2.uploaded_at >= ${dayStart(p.addedFrom).toISOString()}`);
     if (p.addedTo) conds.push(sql`v2.uploaded_at < ${dayEnd(p.addedTo).toISOString()}`);
-    where.push(sql`exists (select 1 from ${fileVersions} v2 where ${sql.join(conds, sql` and `)})`);
+    filter("added", sql`exists (select 1 from ${fileVersions} v2 where ${sql.join(conds, sql` and `)})`);
   }
   if (p.version?.trim()) {
     const m = /^(\d{1,6})(?:\s*-\s*(\d{1,6}))?$/.exec(p.version.trim());
     if (!m) throw badRequest(msg("documents:errors.searchBadVersion", { value: p.version }));
     const lo = Number(m[1]);
     const hi = m[2] ? Number(m[2]) : lo;
-    where.push(sql`${files.currentVersion} between ${Math.min(lo, hi)} and ${Math.max(lo, hi)}`);
+    filter("version", sql`${files.currentVersion} between ${Math.min(lo, hi)} and ${Math.max(lo, hi)}`);
   }
   if (p.review?.length) {
     const reviewed = sql`from ${reviewFiles} rf join ${reviews} r on r.id = rf.review_id
@@ -351,18 +427,194 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
     if (p.review.includes("pending"))
       conds.push(sql`exists (select 1 ${reviewed} and rf.file_version_id = ${fileVersions.id} and wi.status = 'running' and rf.stopped_at_step is null)`);
     if (p.review.includes("none")) conds.push(sql`not exists (select 1 ${reviewed})`);
-    where.push(or(...conds));
+    filter("review", or(...conds));
   }
-  if (p.locked) where.push(sql`exists (select 1 from ${wopiLocks} l where l.file_id = ${files.id} and l.expires_at > now())`);
+  if (p.locked) filter("locked", sql`exists (select 1 from ${wopiLocks} l where l.file_id = ${files.id} and l.expires_at > now())`);
 
   // Naming standard fields (#191 B7): codes of one field ORed, fields ANDed (GIN on name_fields).
   for (const [field, values] of Object.entries(p.codes ?? {}).slice(0, 30)) {
     const codes = [...new Set((values ?? []).map((v) => v.trim()).filter(Boolean))].slice(0, 50);
     if (!field.trim() || !codes.length) continue;
-    where.push(or(...codes.map((c) => sql`${files.nameFields} @> ${JSON.stringify({ [field]: c })}::jsonb`)));
+    filter(`code:${field}`, or(...codes.map((c) => sql`${files.nameFields} @> ${JSON.stringify({ [field]: c })}::jsonb`)));
   }
+  // "Only the latest revision" (#191): of the files of one document (review copies share the
+  // container), the one whose current version changed last.
+  if (p.latestRevision)
+    filter(
+      "latest",
+      sql`not exists (select 1 from ${files} f2 join ${fileVersions} v3 on v3.file_id = f2.id and v3.version = f2.current_version
+        where f2.container_id = ${files.containerId} and f2.id <> ${files.id} and f2.deleted_at is null
+          and (greatest(v3.uploaded_at, coalesce(v3.codes_set_at, v3.uploaded_at)), f2.id::text)
+            > (greatest(${fileVersions.uploadedAt}, coalesce(${fileVersions.codesSetAt}, ${fileVersions.uploadedAt})), ${files.id}::text))`,
+    );
 
-  const condition = and(...where);
+  const all = [...filters.values()];
+  return {
+    condition: and(...where, ...all)!,
+    /** The condition without one filter: facet counts of a filter ignore its own selection. */
+    without: (...skip: string[]) => and(...where, ...[...filters.entries()].filter(([k]) => !skip.includes(k)).map(([, c]) => c))!,
+    /** One filter's own condition. */
+    only: (key: string) => filters.get(key)!,
+    filterKeys: [...filters.keys()],
+  };
+}
+
+/** A query that cannot be read is an error, never "every file" (#191: "AND", "(("). */
+function assertReadableQuery(q: string): void {
+  const invalid = q ? checkSearchQuery(q) : null;
+  if (!invalid) return;
+  const detail =
+    invalid.error === "operator"
+      ? msg("documents:errors.searchQueryOperator", { token: invalid.token ?? "" })
+      : invalid.error === "parens"
+        ? msg("documents:errors.searchQueryParens")
+        : msg("documents:errors.searchQueryEmpty");
+  throw badRequest(msg("documents:errors.searchQueryInvalid", { detail }));
+}
+
+/** Files read for facet counts at most (a larger scope counts the first ones; `total` stays exact). */
+const FACET_ROWS_MAX = 50_000;
+/** Values listed per facet at most (revisions and text attributes: the most used). */
+const FACET_VALUES_MAX = 200;
+const FACET_TEXT_VALUES_MAX = 50;
+
+/**
+ * Facet counts (#191 filters 6, 8): one query reads the files in scope that match the text and the
+ * filters that are not facets, with one flag per facet filter; the counts of a facet are taken over
+ * the files passing every other filter, so a filter's own choice never hides its other values.
+ */
+export async function runSearchFacets(db: Db, a: ProjectAccess, p: DocSearchParams): Promise<SearchFacetsDto> {
+  const q = p.q?.trim() ?? "";
+  if (q.length > 200) throw badRequest(msg("documents:errors.searchTooLong"));
+  assertReadableQuery(q);
+  const trash = !!p.trash;
+  if (trash) requireProjectAdmin(a);
+  const projectId = a.project.id;
+  const out: SearchFacetsDto = { total: 0, ext: [], states: [], suitability: [], revisions: [], uploadedBy: [], companies: [], attrs: {}, codes: {} };
+  const tree = await loadTree(db, projectId, trash);
+  const node = q ? parseSearchQuery(q) : null;
+  const sets = p.content !== false ? new ContentSets(db) : null;
+  const defsRows = await attributeTypes(db, projectId);
+  // The states filter is part of the folder scope: counted here per row instead.
+  const prepared = await prepareSearch(db, a, { ...p, states: undefined }, { tree, node, sets, trash, defs: async () => defsRows });
+  if (!prepared) return out;
+  const keys = prepared.filterKeys;
+  const flags: Record<string, SQL<boolean>> = {};
+  keys.forEach((k, i) => (flags[`f${i}`] = sql<boolean>`(${prepared.only(k)})`));
+  const versionJoin = and(eq(fileVersions.fileId, files.id), eq(fileVersions.version, files.currentVersion));
+  const base = sets?.ctes.length ? db.with(...sets.ctes) : db;
+  const rows = (await base
+    .select({
+      folderId: files.folderId,
+      name: files.name,
+      documentCode: files.documentCode,
+      attributes: files.attributes,
+      nameFields: files.nameFields,
+      suitability: fileVersions.suitabilityCode,
+      revision: fileVersions.revisionCode,
+      uploadedBy: fileVersions.uploadedBy,
+      company: sql<string | null>`(select coalesce(pm.company_id, u.company_id) from ${users} u
+        left join ${projectMembers} pm on pm.user_id = u.id and pm.project_id = ${projectId} where u.id = ${fileVersions.uploadedBy})`,
+      ...flags,
+    })
+    .from(files)
+    .innerJoin(fileVersions, versionJoin)
+    .where(prepared.without(...keys))
+    .limit(FACET_ROWS_MAX)) as unknown as (Record<string, unknown> & {
+    folderId: string;
+    name: string;
+    documentCode: string | null;
+    attributes: Record<string, string> | null;
+    nameFields: Record<string, string> | null;
+    suitability: string | null;
+    revision: string | null;
+    uploadedBy: string | null;
+    company: string | null;
+  })[];
+
+  const states = p.states?.length ? new Set<string>(p.states) : null;
+  const stateOf = new Map<string, string | null>();
+  const rowState = (folderId: string) => {
+    if (!stateOf.has(folderId)) stateOf.set(folderId, folderState(tree, folderId));
+    return stateOf.get(folderId) ?? null;
+  };
+  /** Passes every facet filter but `skip` ("states" or a filter key). */
+  const passes = (r: (typeof rows)[number], skip: string | null) =>
+    (skip === "states" || !states || states.has(rowState(r.folderId) ?? "")) && keys.every((k, i) => k === skip || r[`f${i}`] === true);
+  const tally = (skip: string | null, valuesOf: (r: (typeof rows)[number]) => (string | null | undefined)[]) => {
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      if (!passes(r, skip)) continue;
+      for (const v of valuesOf(r)) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([value, count]) => ({ value, count }))
+      .sort((x, y) => y.count - x.count || x.value.localeCompare(y.value, "tr"));
+  };
+  const keyOf = (k: string) => (keys.includes(k) ? k : null);
+  const matched = rows.filter((r) => passes(r, null));
+  // Grouped by document code, the count is of documents, like the results.
+  out.total = p.group ? new Set(matched.map((r) => foldTr(r.documentCode || r.name.replace(/\.[^.]*$/, "")))).size : matched.length;
+  if (rows.length >= FACET_ROWS_MAX && !p.group) {
+    const [counted] = await base.select({ n: sql<number>`count(*)::int` }).from(files).innerJoin(fileVersions, versionJoin).where(prepared.condition);
+    out.total = Number(counted?.n ?? out.total);
+  }
+  const extOf = (name: string) => (name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : null);
+  out.ext = tally(keyOf("ext"), (r) => [extOf(r.name)]).slice(0, FACET_VALUES_MAX);
+  out.states = tally("states", (r) => [rowState(r.folderId)]);
+  out.suitability = tally(keyOf("suitability"), (r) => [r.suitability?.toUpperCase()]).slice(0, FACET_VALUES_MAX);
+  out.revisions = tally(keyOf("revision"), (r) => [r.revision]).slice(0, FACET_TEXT_VALUES_MAX);
+  out.uploadedBy = tally(keyOf("uploadedBy"), (r) => [r.uploadedBy]).slice(0, FACET_VALUES_MAX);
+  out.companies = tally(keyOf("companies"), (r) => [r.company]).slice(0, FACET_VALUES_MAX);
+  const names = await userNames(db, out.uploadedBy.map((u) => u.value));
+  for (const u of out.uploadedBy) u.label = names.get(u.value) ?? "—";
+  const companyIds = out.companies.map((c) => c.value).filter(isUuid);
+  if (companyIds.length) {
+    const named = new Map((await db.select({ id: companies.id, name: companies.name }).from(companies).where(inArray(companies.id, companyIds))).map((c) => [c.id, c.name]));
+    for (const c of out.companies) c.label = named.get(c.value) ?? "—";
+  }
+  for (const d of defsRows) {
+    if (d.type !== "list" && d.type !== "text") continue;
+    const values = tally(keyOf(`attr:${d.name}`), (r) => [r.attributes?.[d.name]?.trim() || SEARCH_EMPTY_VALUE]);
+    if (values.length) out.attrs[d.name] = values.slice(0, d.type === "text" ? FACET_TEXT_VALUES_MAX : FACET_VALUES_MAX);
+  }
+  const fieldNames = new Set<string>();
+  for (const r of rows) for (const k of Object.keys(r.nameFields ?? {})) fieldNames.add(k);
+  for (const f of [...fieldNames].slice(0, 40)) {
+    const values = tally(keyOf(`code:${f}`), (r) => [r.nameFields?.[f]]);
+    if (values.length) out.codes[f] = values.slice(0, FACET_VALUES_MAX);
+  }
+  return out;
+}
+
+/** Attribute definitions of the project (name, type). */
+function attributeTypes(db: Db, projectId: string) {
+  return db
+    .select({ name: attributeDefinitions.name, type: attributeDefinitions.type })
+    .from(attributeDefinitions)
+    .where(eq(attributeDefinitions.projectId, projectId));
+}
+
+/** The search itself: also used by saved searches and tools. Throws 400/403/404 like the route. */
+export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams): Promise<SearchResultDto> {
+  const q = p.q?.trim() ?? "";
+  if (q.length > 200) throw badRequest(msg("documents:errors.searchTooLong"));
+  const limit = Math.min(Math.max(p.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+  const offset = Math.min(Math.max(p.offset ?? 0, 0), MAX_OFFSET);
+  const trash = !!p.trash;
+  if (trash) requireProjectAdmin(a);
+  const content = p.content !== false;
+  const projectId = a.project.id;
+  assertReadableQuery(q);
+
+  const tree = await loadTree(db, projectId, trash);
+  const node = q ? parseSearchQuery(q) : null;
+  const terms = searchTerms(node);
+  const empty: SearchResultDto = { results: [], truncated: false, total: 0, offset, limit, terms };
+  const sets = content ? new ContentSets(db) : null;
+  const prepared = await prepareSearch(db, a, p, { tree, node, sets, trash, defs: () => attributeTypes(db, projectId) });
+  if (!prepared) return empty;
+  const { condition } = prepared;
   const versionJoin = and(eq(fileVersions.fileId, files.id), eq(fileVersions.version, files.currentVersion));
 
   // Where each positive term matched (for the badges, the ranking and the excerpt).
@@ -374,13 +626,22 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
   const nameHit = hit((c) => c.name);
   const attrHit = hit((c) => c.attribute);
   const textHit = hit((c) => c.text);
-  const prefixHit = terms.length
-    ? sql`(${or(...terms.map((t) => sql`${fold(sql`${files.name}`)} like ${`${termLikePattern(t).slice(1)}`}`))})`
-    : sql`false`;
+  // Ranking: the document code or the name (without extension) equal to a term first, then starting
+  // with one; then matches in the name before attributes before the text (#191: "K-401" on top).
+  const baseName = sql`regexp_replace(${files.name}, ${"\\.[^.]*$"}, '')`;
+  const codeKey = fold(sql`coalesce(${files.documentCode}, '')`);
+  const whole = (suffix: string) =>
+    terms.length
+      ? sql`(${or(...terms.map((t) => sql`(${fold(baseName)} like ${termLikeBody(t) + suffix} or ${codeKey} like ${termLikeBody(t) + suffix})`))})`
+      : sql`false`;
+  const exactHit = whole("");
+  const prefixHit = whole("%");
   const tsq = content ? rankQuery(terms) : null;
-  const textRank = tsq ? sql`coalesce(ts_rank(${versionTexts.tsv}, to_tsquery('simple', ${tsq})), 0)` : sql`0`;
-  const score = sql`((case when ${nameHit} then 8 else 0 end) + (case when ${prefixHit} then 4 else 0 end)
-    + (case when ${attrHit} then 3 else 0 end) + (case when ${textHit} then 1 else 0 end) + ${textRank})`;
+  // Normalisation 32: rank / (rank + 1), below 1, so it only orders files within one tier.
+  const textRank = tsq ? sql`coalesce(ts_rank(${versionTexts.tsv}, to_tsquery('simple', ${tsq}), 32), 0)` : sql`0`;
+  const score = sql`((case when ${exactHit} then 1000 else 0 end) + (case when ${prefixHit} then 200 else 0 end)
+    + (case when ${nameHit} then 100 else 0 end) + (case when ${attrHit} then 30 else 0 end)
+    + (case when ${textHit} then 10 else 0 end) + ${textRank} * 5)`;
 
   const sort = p.sort ?? (terms.length ? "relevance" : "name");
   const dir = p.dir ?? (sort === "name" ? "asc" : "desc");
@@ -396,43 +657,103 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
           : [by(nameKey), by(files.name)];
 
   const base = () => (sets?.ctes.length ? db.with(...sets.ctes) : db);
-  // One statement: the matches, their number (window count) and the page, as narrow rows (ids and
-  // flags) so sorting many matches stays cheap; the page's records are read afterwards.
-  const hits = await base()
-    .select({
-      vid: fileVersions.id,
-      nameHit: sql<boolean>`${nameHit}`,
-      attrHit: sql<boolean>`${attrHit}`,
-      textHit: sql<boolean>`${textHit}`,
-      total: sql<number>`(count(*) over ())::int`,
-    })
-    .from(files)
-    .innerJoin(fileVersions, versionJoin)
-    .leftJoin(versionTexts, eq(versionTexts.versionId, fileVersions.id))
-    .where(condition)
-    .orderBy(...order, asc(files.id))
-    .limit(limit)
-    .offset(offset);
-  let total = Number(hits[0]?.total ?? 0);
-  if (!hits.length && offset > 0) {
-    const [counted] = await base()
-      .select({ total: sql<number>`count(*)::int` })
+  type Hit = { vid: string; nameHit: boolean; attrHit: boolean; textHit: boolean; total: number; key?: string };
+  let hits: Hit[];
+  let total: number;
+  /** Grouped search: the other matching files of each document on the page, best first. */
+  const siblingsOf = new Map<string, { vid: string }[]>();
+  if (p.group) {
+    // One result per document (#191: the PDF and the DWG of one code): the best match of each group,
+    // ranked where it would be ranked alone; the group's other files come with it.
+    const groupKey = fold(sql`coalesce(nullif(${files.documentCode}, ''), ${baseName})`);
+    const ordered = sql.join([...order, asc(files.id)], sql`, `);
+    const matched = () =>
+      base()
+        .select({
+          vid: sql<string>`${fileVersions.id}`.as("vid"),
+          nameHit: sql<boolean>`${nameHit}`.as("name_hit"),
+          attrHit: sql<boolean>`${attrHit}`.as("attr_hit"),
+          textHit: sql<boolean>`${textHit}`.as("text_hit"),
+          key: sql<string>`${groupKey}`.as("group_key"),
+          pos: sql<number>`row_number() over (order by ${ordered})`.as("pos"),
+          rank: sql<number>`row_number() over (partition by ${groupKey} order by ${ordered})`.as("group_rank"),
+        })
+        .from(files)
+        .innerJoin(fileVersions, versionJoin)
+        .leftJoin(versionTexts, eq(versionTexts.versionId, fileVersions.id))
+        .where(condition)
+        .as("m");
+    const m = matched();
+    hits = await db
+      .select({ vid: m.vid, nameHit: m.nameHit, attrHit: m.attrHit, textHit: m.textHit, key: m.key, total: sql<number>`(count(*) over ())::int` })
+      .from(m)
+      .where(sql`${m.rank} = 1`)
+      .orderBy(m.pos)
+      .limit(limit)
+      .offset(offset);
+    total = Number(hits[0]?.total ?? 0);
+    if (!hits.length && offset > 0) {
+      const c = matched();
+      const [counted] = await db.select({ total: sql<number>`count(*)::int` }).from(c).where(sql`${c.rank} = 1`);
+      total = Number(counted?.total ?? 0);
+    }
+    if (hits.length) {
+      const s2 = matched();
+      const keys = [...new Set(hits.map((h) => h.key!))];
+      const more = await db
+        .select({ vid: s2.vid, key: s2.key })
+        .from(s2)
+        .where(and(sql`${s2.rank} > 1`, sql`${s2.key} = any(string_to_array(${keys.join("\u001f")}, chr(31)))`))
+        .orderBy(s2.pos)
+        .limit(limit * 4);
+      for (const r of more) siblingsOf.set(r.key, [...(siblingsOf.get(r.key) ?? []), { vid: r.vid }]);
+    }
+  } else {
+    // One statement: the matches, their number (window count) and the page, as narrow rows (ids and
+    // flags) so sorting many matches stays cheap; the page's records are read afterwards.
+    hits = await base()
+      .select({
+        vid: fileVersions.id,
+        nameHit: sql<boolean>`${nameHit}`,
+        attrHit: sql<boolean>`${attrHit}`,
+        textHit: sql<boolean>`${textHit}`,
+        total: sql<number>`(count(*) over ())::int`,
+      })
       .from(files)
       .innerJoin(fileVersions, versionJoin)
-      .where(condition);
-    total = Number(counted?.total ?? 0);
+      .leftJoin(versionTexts, eq(versionTexts.versionId, fileVersions.id))
+      .where(condition)
+      .orderBy(...order, asc(files.id))
+      .limit(limit)
+      .offset(offset);
+    total = Number(hits[0]?.total ?? 0);
+    if (!hits.length && offset > 0) {
+      const [counted] = await base()
+        .select({ total: sql<number>`count(*)::int` })
+        .from(files)
+        .innerJoin(fileVersions, versionJoin)
+        .where(condition);
+      total = Number(counted?.total ?? 0);
+    }
   }
   if (!hits.length) return { ...empty, total };
+  const siblingIds = [...siblingsOf.values()].flat().map((x) => x.vid);
   const records = await db
     .select()
     .from(files)
     .innerJoin(fileVersions, eq(fileVersions.fileId, files.id))
-    .where(inArray(fileVersions.id, hits.map((h) => h.vid)));
+    .where(inArray(fileVersions.id, [...hits.map((h) => h.vid), ...siblingIds]));
   const byVersion = new Map(records.map((r) => [r.file_versions.id, r]));
   const rows = hits.flatMap((h) => {
     const r = byVersion.get(h.vid);
-    return r ? [{ ...r, nameHit: h.nameHit, attrHit: h.attrHit, textHit: h.textHit }] : [];
+    return r ? [{ ...r, nameHit: h.nameHit, attrHit: h.attrHit, textHit: h.textHit, key: h.key }] : [];
   });
+  const siblingDto = (vid: string): SearchSiblingDto[] => {
+    const r = byVersion.get(vid);
+    if (!r) return [];
+    const folderPath = tree.byId.has(r.files.folderId) ? folderDisplayPath(tree, r.files.folderId) : "";
+    return [{ id: r.files.id, name: r.files.name, versionId: r.file_versions.id, folderId: r.files.folderId, folderPath }];
+  };
 
   const names = await userNames(db, rows.map((r) => r.file_versions.uploadedBy));
   const textVersions = rows.filter((r) => r.textHit).map((r) => r.file_versions.id);
@@ -453,13 +774,14 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
     if (r.textHit) matchedIn.push("content");
     const ex = excerpts.get(r.file_versions.id);
     return {
-      ...toFileDto(r.files, r.file_versions, names),
+      ...toFileDto(r.files, r.file_versions, names, tree.byId.has(r.files.folderId) ? tree : undefined),
       folderPath: tree.byId.has(r.files.folderId) ? folderDisplayPath(tree, r.files.folderId) : "",
       ...(ex && { snippet: ex.snippet }),
       ...(ex?.page && { page: ex.page }),
       ...(ex?.page && ocrPages.get(r.file_versions.id)?.has(String(ex.page)) && { ocr: true }),
       ...(terms.length && { matchedIn }),
       ...(trash && r.files.deletedAt && { deletedAt: r.files.deletedAt.toISOString() }),
+      ...(p.group && r.key && siblingsOf.has(r.key) && { siblings: siblingsOf.get(r.key)!.flatMap((x) => siblingDto(x.vid)) }),
     };
   });
   return { results, truncated: offset + results.length < total, total, offset, limit, terms };
@@ -471,23 +793,27 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
  * and lower map one character to one.
  */
 async function textExcerpts(db: Db, versionIds: string[], terms: string[]): Promise<Map<string, { snippet: string; page?: number }>> {
-  const pieces = [...new Set(terms.flatMap((t) => termPieces(t).slice(0, 1)))].slice(0, 8);
+  // The first piece of each term; a code ("K-401") also by its longest part, for "K_401" in the text.
+  const pieces = [
+    ...new Set([
+      ...terms.flatMap((t) => termPieces(t).slice(0, 1)),
+      ...terms.flatMap((t) => (/[-_./\\]/.test(t) ? foldTr(t).split(/[^\p{L}\p{N}]+/u).sort((x, y) => y.length - x.length).slice(0, 1) : [])),
+    ]),
+  ]
+    .filter((pc) => pc.length > 0)
+    .slice(0, 8);
   if (!versionIds.length || !pieces.length) return new Map();
-  const folded = fold(sql`${versionTexts.content}`);
-  const at = sql`coalesce(${sql.join(
-    pieces.map((pc) => sql`nullif(strpos(${folded}, ${pc}), 0)`),
-    sql`, `,
-  )}, 0)`;
-  const rows = await db
-    .select({
-      versionId: versionTexts.versionId,
-      source: versionTexts.source,
-      pos: sql<number>`${at}`,
-      window: sql<string>`substr(${versionTexts.content}, greatest(${at} - ${WINDOW}, 1), ${WINDOW * 2})`,
-      breaks: sql<number>`length(left(${versionTexts.content}, ${at})) - length(replace(left(${versionTexts.content}, ${at}), chr(12), ''))`,
-    })
-    .from(versionTexts)
-    .where(inArray(versionTexts.versionId, versionIds));
+  // The first match of any piece, on the text as stored (no folding of megabytes of text).
+  const at = sql`regexp_instr(v.content, ${pieces.map((pc) => likeBodyRegex(likeEscape(pc))).join("|")}, 1, 1, 0, 'i')`;
+  const result = await db.execute<{ version_id: string; source: string; pos: number; win: string; breaks: number }>(sql`
+    select t.version_id, t.source, t.pos,
+      substr(t.content, greatest(t.pos - ${WINDOW}, 1), ${WINDOW * 2}) as win,
+      length(left(t.content, t.pos)) - length(replace(left(t.content, t.pos), chr(12), '')) as breaks
+    from (select v.version_id, v.source, v.content, ${at} as pos
+      from ${versionTexts} v
+      where ${inIds(sql`v.version_id`, versionIds)}) t`);
+  const raw = (Array.isArray(result) ? result : (result as { rows: unknown[] }).rows) as { version_id: string; source: string; pos: number; win: string; breaks: number }[];
+  const rows = raw.map((r) => ({ versionId: r.version_id, source: r.source, pos: r.pos, window: r.win, breaks: r.breaks }));
   const out = new Map<string, { snippet: string; page?: number }>();
   for (const r of rows) {
     const pos = Number(r.pos);

@@ -492,7 +492,7 @@ async function recentChanges(db: Db, a: ProjectAccess, now: Date, visibleWorkIds
   if (fileIds.length) {
     const tree = await FolderTree.load(db, pid);
     for (const f of await db.select().from(files).where(and(inArray(files.id, fileIds), eq(files.projectId, pid)))) {
-      if (f.deletedAt || !tree.byId.has(f.folderId)) continue;
+      if (f.deletedAt || !tree.byId.has(f.folderId) || tree.fileRestricted(a.principal, f, "hideFromOthers")) continue;
       const perm = tree.permission(a.principal, f.folderId);
       if (!can(perm.level, "view") && !(perm.canUpload && f.createdBy === a.user.id)) continue;
       label.set(`file:${f.id}`, { label: f.name, link: projectPath(pid, `files/${f.folderId}?file=${f.id}`) });

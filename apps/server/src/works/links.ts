@@ -44,13 +44,13 @@ export async function checkLinkTarget(db: Db, a: ProjectAccess, input: LinkInput
   switch (input.kind) {
     case "file_version": {
       const [row] = await db
-        .select({ folderId: files.folderId })
+        .select({ folderId: files.folderId, securityClass: files.securityClass })
         .from(fileVersions)
         .innerJoin(files, eq(files.id, fileVersions.fileId))
         .where(and(eq(fileVersions.id, input.targetId), eq(files.projectId, pid), isNull(files.deletedAt)));
       if (!row) throw notFound(msg("works:entities.version"));
       const tree = await FolderTree.load(db, pid);
-      if (!tree.byId.has(row.folderId) || !can(tree.permission(a.principal, row.folderId).level, "view"))
+      if (!tree.byId.has(row.folderId) || !can(tree.permission(a.principal, row.folderId).level, "view") || tree.fileRestricted(a.principal, row, "hideFromOthers"))
         throw notFound(msg("works:entities.version"));
       return;
     }
@@ -67,13 +67,13 @@ export async function checkLinkTarget(db: Db, a: ProjectAccess, input: LinkInput
     case "markup": {
       // A pin on a sheet: a published markup (or the caller's own) of a PDF version the caller may view.
       const [row] = await db
-        .select({ m: fileMarkups, folderId: files.folderId })
+        .select({ m: fileMarkups, folderId: files.folderId, securityClass: files.securityClass })
         .from(fileMarkups)
         .innerJoin(fileVersions, eq(fileVersions.id, fileMarkups.versionId))
         .innerJoin(files, eq(files.id, fileVersions.fileId))
         .where(and(eq(fileMarkups.id, input.targetId), eq(files.projectId, pid), isNull(files.deletedAt)));
       const tree = row ? await FolderTree.load(db, pid) : null;
-      if (!row || !tree || (!row.m.published && row.m.authorId !== a.user.id) || !tree.byId.has(row.folderId) || !can(tree.permission(a.principal, row.folderId).level, "view"))
+      if (!row || !tree || (!row.m.published && row.m.authorId !== a.user.id) || !tree.byId.has(row.folderId) || !can(tree.permission(a.principal, row.folderId).level, "view") || tree.fileRestricted(a.principal, row, "hideFromOthers"))
         throw notFound(msg("works:entities.markup"));
       return;
     }

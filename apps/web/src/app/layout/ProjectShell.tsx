@@ -17,6 +17,7 @@ import { SearchPalette } from "./SearchPalette";
 import { ProductTour } from "../../features/onboarding/ProductTour";
 import { PageTourButton } from "../../features/onboarding/PageTour";
 import { TOUR_MENU_EVENT } from "../../features/onboarding/tour";
+import { HelpButton } from "./HelpPanel";
 
 const PROJECT_NAV_COLLAPSED_KEY = "cde.projectNav.collapsed";
 
@@ -276,6 +277,7 @@ export function ProjectShell() {
               </>
             )}
             <span className="spacer" />
+            <HelpButton />
             <PageTourButton section={section} />
           </div>
           {project.closedAt && (

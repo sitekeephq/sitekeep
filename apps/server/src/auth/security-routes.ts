@@ -7,11 +7,12 @@
  *                          POST /admin/users/:id/sessions/end, DELETE /admin/users/:id/two-factor
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import {
   SIGN_IN_SECURITY_LIMITS,
   TWO_FACTOR_REQUIREMENTS,
+  TWO_FACTOR_SCOPE_MAX,
   type SessionDto,
   type SignInSecuritySettings,
   type TwoFactorStatusDto,
@@ -20,7 +21,7 @@ import type { ResolvedDeps } from "../app/deps.js";
 import { SESSION_COOKIE } from "../app/deps.js";
 import { audit } from "../core/platform/audit.js";
 import { HttpError, badRequest, forbidden, notFound } from "../core/platform/http.js";
-import { tokens, users } from "../db/schema.js";
+import { companies, projects, tokens, users } from "../db/schema.js";
 import { msg } from "../i18n/index.js";
 import { toUserDto } from "./dto.js";
 import { createSession } from "./session.js";
@@ -33,7 +34,7 @@ import {
   replaceRecoveryCodes,
   startEnrolment,
   twoFactorOf,
-  twoFactorRequired,
+  twoFactorRequiredBy,
   verifySecondFactor,
 } from "./two-factor.js";
 
@@ -119,9 +120,11 @@ export async function signInSecurityRoutes(api: FastifyInstance, deps: ResolvedD
 
   api.get("/auth/two-factor", async (req): Promise<TwoFactorStatusDto> => {
     const tf = await twoFactorOf(db, req.user!.id);
+    const requiredBy = await twoFactorRequiredBy(db, await security.settings(), req.user!);
     return {
       enabled: !!tf?.enabledAt,
-      required: twoFactorRequired(await security.settings(), req.user!),
+      required: !!requiredBy,
+      requiredBy,
       recoveryCodesLeft: tf?.enabledAt ? tf.recoveryCodes.length : 0,
       enabledAt: tf?.enabledAt?.toISOString() ?? null,
     };
@@ -161,7 +164,7 @@ export async function signInSecurityRoutes(api: FastifyInstance, deps: ResolvedD
   }
 
   api.post("/auth/two-factor/disable", async (req) => {
-    if (twoFactorRequired(await security.settings(), req.user!)) throw forbidden(msg("auth:errors.twoFactorRequired"));
+    if (await twoFactorRequiredBy(db, await security.settings(), req.user!)) throw forbidden(msg("auth:errors.twoFactorRequired"));
     await confirmSecondFactor(req);
     await removeTwoFactor(db, req.user!.id);
     await audit(db, { userId: req.user!.id, action: "auth.two_factor_disabled" });
@@ -223,13 +226,27 @@ export async function signInSecurityRoutes(api: FastifyInstance, deps: ResolvedD
         sessionAbsoluteDays: range("sessionAbsoluteDays"),
         sessionIdleHours: range("sessionIdleHours"),
         requireTwoFactor: z.enum(TWO_FACTOR_REQUIREMENTS as [SignInSecuritySettings["requireTwoFactor"], ...SignInSecuritySettings["requireTwoFactor"][]]).optional(),
+        requireTwoFactorCompanyIds: z.array(z.string().uuid()).max(TWO_FACTOR_SCOPE_MAX).optional(),
+        requireTwoFactorProjectIds: z.array(z.string().uuid()).max(TWO_FACTOR_SCOPE_MAX).optional(),
       })
       .strict()
       .parse(req.body);
+    // Every listed company and project must exist (a typo would silently require nothing).
+    const unknownIds = async (table: typeof companies | typeof projects, ids: string[] | undefined) => {
+      const wanted = [...new Set((ids ?? []).map((id) => id.toLowerCase()))];
+      if (!wanted.length) return [];
+      const found = new Set((await db.select({ id: table.id }).from(table).where(inArray(table.id, wanted))).map((r) => r.id));
+      return wanted.filter((id) => !found.has(id));
+    };
+    if ((await unknownIds(companies, body.requireTwoFactorCompanyIds)).length)
+      throw badRequest(msg("errors:notFound", { what: msg("auth:entities.company") }));
+    if ((await unknownIds(projects, body.requireTwoFactorProjectIds)).length)
+      throw badRequest(msg("errors:notFound", { what: msg("auth:entities.project") }));
     const before = await security.settings();
     const next = await security.put(body, req.user!.id);
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
     const changed = Object.fromEntries(
-      (Object.keys(next) as (keyof SignInSecuritySettings)[]).filter((k) => next[k] !== before[k]).map((k) => [k, { from: before[k], to: next[k] }]),
+      (Object.keys(next) as (keyof SignInSecuritySettings)[]).filter((k) => !same(next[k], before[k])).map((k) => [k, { from: before[k], to: next[k] }]),
     );
     if (Object.keys(changed).length) await audit(db, { userId: req.user!.id, action: "auth.security_settings", details: changed });
     return next;

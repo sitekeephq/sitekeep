@@ -1,7 +1,14 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
+  baseSecurityClass,
   can,
+  DEFAULT_SECURITY_CLASSES,
   effectivePermission,
+  securityClassAllows,
+  shownSecurityClassName,
+  sortSecurityClasses,
+  type SecurityClass,
+  type SecurityClassRules,
   shownFolderName,
   type Action,
   type CdeWipPolicy,
@@ -15,6 +22,17 @@ import type { Db } from "../../db/index.js";
 import { folderGrants, folders, memberRoles, projectCdeSettings, projectMembers, projectRoles, projects, users } from "../../db/schema.js";
 import { forbidden, notFound } from "../platform/http.js";
 import { currentLanguage, msg } from "../../i18n/index.js";
+import { loadSecurityClasses } from "./security-classes.js";
+
+/** A file as far as its security class goes. */
+export interface ClassifiedFile {
+  folderId: string;
+  /** Required on purpose: a query that forgets the column would silently read the folder's class. */
+  securityClass: string | null;
+}
+
+/** Rules a class can hold a member back with (shared/kernel/security-classes.ts). */
+export type SecurityRestriction = keyof Pick<SecurityClassRules, "hideFromOthers" | "restrictDownload" | "restrictShare" | "restrictOutbound">;
 
 export interface AuthUser {
   id: string;
@@ -122,6 +140,7 @@ export function inTeam(principal: Principal, teamId: string): boolean {
 
 /** All live folders and grants of a project, for permission maths in memory. */
 export class FolderTree {
+  readonly classes: SecurityClass[];
   readonly byId = new Map<string, FolderRow>();
   readonly children = new Map<string | null, FolderRow[]>();
 
@@ -130,7 +149,10 @@ export class FolderTree {
     readonly grants: Grant[],
     /** The project's WIP visibility rule; omitted = folder grants only (no team rule). */
     readonly wip: WipRule = GRANTS_RULE,
+    /** The project's security classes (#279); omitted = the default list. */
+    classes: readonly SecurityClass[] = DEFAULT_SECURITY_CLASSES,
   ) {
+    this.classes = sortSecurityClasses(classes);
     for (const f of rows) {
       this.byId.set(f.id, f);
       const list = this.children.get(f.parentId) ?? [];
@@ -149,7 +171,7 @@ export class FolderTree {
     const grants = ids.length
       ? await db.select().from(folderGrants).where(inArray(folderGrants.folderId, ids))
       : [];
-    return new FolderTree(rows, grants, await loadWipRule(db, projectId));
+    return new FolderTree(rows, grants, await loadWipRule(db, projectId), await loadSecurityClasses(db, projectId));
   }
 
   get(id: string): FolderRow {
@@ -187,6 +209,17 @@ export class FolderTree {
    * `adminSeesWip`, others keep only the exception grants made on the team folder or below it.
    */
   permission(principal: Principal, folderId: string): EffectivePermission {
+    const perm = this.grantPermission(principal, folderId);
+    // ISO 19650-5 (#279): a class that hides its folders from members outside its roles.
+    if (perm.level !== "none" || perm.canUpload) {
+      const cls = this.folderClass(folderId);
+      if (cls.hideFromOthers && !securityClassAllows(cls, principal)) return { level: "none", canUpload: false };
+    }
+    return perm;
+  }
+
+  /** Permission from the folder grants and the WIP team rule, before the security class. */
+  private grantPermission(principal: Principal, folderId: string): EffectivePermission {
     const chain = this.ancestry(folderId);
     const scope = this.wipTeamScope(folderId);
     if (!scope || inTeam(principal, scope.teamId)) return effectivePermission(principal, chain, this.grants);
@@ -219,6 +252,69 @@ export class FolderTree {
     if (this.get(folderId).parentId === null) return true;
     if (this.permission(principal, folderId).level !== "none") return true;
     return (this.children.get(folderId) ?? []).some((c) => this.visible(principal, c.id));
+  }
+
+  /** A class by code; an unknown code (removed from the list) is the most restricted class. */
+  securityClass(code: string | null | undefined): SecurityClass {
+    if (!code) return baseSecurityClass(this.classes);
+    return this.classes.find((c) => c.code === code) ?? this.classes[this.classes.length - 1]!;
+  }
+
+  /** The folder's class: its own, else the nearest folder above that sets one, else the base class. */
+  folderClassCode(folderId: string): string {
+    for (const id of this.ancestry(folderId).reverse()) {
+      const code = this.byId.get(id)?.securityClass;
+      if (code) return code;
+    }
+    return baseSecurityClass(this.classes).code;
+  }
+
+  folderClass(folderId: string): SecurityClass {
+    return this.securityClass(this.folderClassCode(folderId));
+  }
+
+  /** The class a folder inherits from above (what it has when its own is cleared). */
+  inheritedFolderClassCode(folderId: string): string {
+    const parentId = this.get(folderId).parentId;
+    return parentId ? this.folderClassCode(parentId) : baseSecurityClass(this.classes).code;
+  }
+
+  /** A file's class: its own, else its folder's. */
+  fileClassCode(file: ClassifiedFile): string {
+    return file.securityClass || (this.byId.has(file.folderId) ? this.folderClassCode(file.folderId) : baseSecurityClass(this.classes).code);
+  }
+
+  fileClass(file: ClassifiedFile): SecurityClass {
+    return this.securityClass(this.fileClassCode(file));
+  }
+
+  /**
+   * The own class a copy of `source` gets in `targetFolderId` (#279): the source's class when the copy
+   * would otherwise end up lower (an approved copy of a Hassas WIP file in an open Shared folder),
+   * else `existingOwn` (null = inherits the folder). A class is never lowered by a copy.
+   */
+  copyClass(source: ClassifiedFile, targetFolderId: string, existingOwn: string | null = null): string | null {
+    const src = this.fileClass(source);
+    const there = this.securityClass(existingOwn || this.folderClassCode(targetFolderId));
+    return src.rank > there.rank ? src.code : existingOwn;
+  }
+
+  /** True when the file's class holds the principal back by the rule (always false for allowed roles). */
+  fileRestricted(principal: Principal, file: ClassifiedFile, rule: SecurityRestriction): boolean {
+    const cls = this.fileClass(file);
+    return cls[rule] && !securityClassAllows(cls, principal);
+  }
+
+  /** The DTO fields of a file's class (#279). */
+  fileClassFields(file: ClassifiedFile, lang: string = currentLanguage()) {
+    const cls = this.fileClass(file);
+    return { securityClass: cls.code, securityClassName: shownSecurityClassName(cls, lang), securityClassOwn: file.securityClass ?? null };
+  }
+
+  /** The DTO fields of a folder's class (#279). */
+  folderClassFields(folderId: string, lang: string = currentLanguage()) {
+    const cls = this.folderClass(folderId);
+    return { securityClass: cls.code, securityClassName: shownSecurityClassName(cls, lang), securityClassOwn: this.get(folderId).securityClass ?? null };
   }
 
   descendants(id: string): string[] {

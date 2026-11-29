@@ -141,7 +141,9 @@
     "about": "SiteKeep Hakkında",
     "update": "Güncelleme var: {{version}}",
     "updateTitle": "SiteKeep {{version}} yayında. Sistem Durumu'nu aç.",
-    "updateDismiss": "Güncelleme uyarısını kapat"
+    "updateDismiss": "Güncelleme uyarısını kapat",
+    "help": "Bu sayfa için yardım",
+    "shortcuts": "Klavye kısayolları"
   },
   "projectShell": {
     "navLabel": "Proje navigasyonu",
@@ -311,6 +313,49 @@
     }
   },
   "columnChooser": {
-    "button": "Sütunlar"
+    "button": "Sütunlar",
+    "hint": "Listenin sütunlarını seçin",
+    "reset": "Hepsini göster"
+  },
+  "shortcuts": {
+    "title": "Klavye Kısayolları",
+    "list": "Bu listeyi aç / kapat",
+    "new": "Sayfada yeni kayıt (yeni sorun, yeni iş, yükleme…)",
+    "topSearch": "Üst çubukta sayfa veya proje ara",
+    "projectSearch": "Projede ara (dosya, sorun, iş…)",
+    "ask": "Projeye soru sor",
+    "escape": "Açık pencereyi, menüyü veya paneli kapat",
+    "tab": "Düğmeler ve alanlar arasında gezin",
+    "then": "sonra",
+    "note": "Kısayollar bir alana yazarken çalışmaz.",
+    "go": {
+      "today": "Bugün sayfasına git",
+      "works": "İşler sayfasına git",
+      "files": "Dokümanlar sayfasına git",
+      "issues": "Sorunlar sayfasına git",
+      "viewer": "Model görüntüleyiciye git",
+      "reports": "Raporlar sayfasına git"
+    }
+  },
+  "feedback": {
+    "open": "Geri bildirim gönder",
+    "title": "Geri Bildirim Gönder",
+    "question": "Ne oldu ya da ne bekliyordunuz?",
+    "attach": "Ekran Görüntüsünü Ekle",
+    "noScreenshot": "Bu tarayıcıda ekran görüntüsü alınamadı; isterseniz bir resim ekleyin.",
+    "preview": "Ekran görüntüsü önizlemesi",
+    "replace": "Başka bir resim:",
+    "pick": "Resim ekle:",
+    "tooLarge": "Resim çok büyük (en çok 1,9 MB).",
+    "privacy": "Mesajınız, açık olan sayfanın adı ve ekran görüntüsü yalnız bu sunucuya, sistem yöneticilerine gider.",
+    "cancel": "Vazgeç",
+    "send": "Gönder",
+    "sent": "Teşekkürler, geri bildiriminiz yöneticilere iletildi."
+  },
+  "theme": {
+    "title": "Görünüm",
+    "system": "Sistem",
+    "light": "Açık",
+    "dark": "Koyu"
   }
 }

@@ -28,6 +28,7 @@ describe("menu access (#207 P2)", () => {
     expect(menuKeyOfPath("issues/:id")).toBe("issues");
     expect(menuKeyOfPath("bcf/import")).toBe("issues");
     expect(menuKeyOfPath("work-types")).toBe("works");
+    expect(menuKeyOfPath("assets/:id")).toBe("assets");
     expect(menuKeyOfPath("folders/:fid/contents")).toBeNull();
     expect(menuKeyOfPath("schedule/activities", ["schedule"])).toBe("schedule");
     expect(menuKeyOfPath("schedule/activities")).toBeNull();

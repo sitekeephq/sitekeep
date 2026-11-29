@@ -84,4 +84,19 @@ test("creates an issue without a model, with a linked document, and deletes it",
   await confirm.getByRole("button", { name: "Sil" }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/issues$`));
   await expect(page.getByRole("row", { name: /E2E dokümandan sorun/ })).toHaveCount(0);
+
+  // "Geri al" (#207 §5): the server deletes the issue only when the note is gone.
+  const note = page.locator(".toast").filter({ hasText: /sorunu silindi/ });
+  await note.getByRole("button", { name: "Geri al" }).click();
+  await expect(page.getByRole("row", { name: /E2E dokümandan sorun/ })).toBeVisible();
+
+  await page.getByRole("row", { name: /E2E dokümandan sorun/ }).click();
+  await detail.getByRole("button", { name: "Sorunu Sil" }).click();
+  await page.getByRole("dialog", { name: "Sorunu Sil" }).getByRole("button", { name: "Sil" }).click();
+  await expect(page.getByRole("row", { name: /E2E dokümandan sorun/ })).toHaveCount(0);
+  await expect(page.locator(".toast").filter({ hasText: /sorunu silindi/ })).toBeVisible();
+  await expect(page.locator(".toast").filter({ hasText: /sorunu silindi/ })).toHaveCount(0, { timeout: 15_000 });
+  await expect
+    .poll(async () => ((await (await page.request.get(`/api/v1/projects/${project.id}/issues`)).json()) as { title: string }[]).some((i) => i.title === "E2E dokümandan sorun"))
+    .toBe(false);
 });

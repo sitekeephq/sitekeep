@@ -5,6 +5,9 @@ import { expect, runState } from "./fixtures";
 export async function pageTourFlow(page: Page) {
   const { project } = await runState();
   await page.goto(`/projects/${project.id}/issues`);
+  // The tour finds its targets when it starts: wait for the page, not only the shell.
+  await expect(page.locator(".project-outlet h1")).toBeVisible();
+  await expect(page.locator(".project-outlet input[type=search]").first()).toBeVisible();
   const url = page.url();
   await page.locator('[data-testid="page-tour-start"]:visible').click();
   const tour = page.getByTestId("page-tour");

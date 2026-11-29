@@ -45,7 +45,26 @@ test("CAD viewer: rebar sheet with leaders and wipeouts, switching to a layout a
   // Measuring is for the model; the sheet looks different from the model.
   await expect(page.getByRole("button", { name: /Uzunluk/ }).first()).toBeDisabled();
   await expect.poll(async () => Buffer.compare(await canvas.screenshot(), model) !== 0).toBe(true);
+  // Markups on a layout: stored as the layout's own page (model = 1, Layout1 = 2) and shown only there.
+  const rect = page.getByTestId("cad-markup-rect");
+  await expect(rect).toBeEnabled();
+  await rect.click();
+  const layer = page.getByTestId("cad-markup-layer");
+  const box = (await layer.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2 - 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 40, { steps: 5 });
+  await page.mouse.up();
+  const markups = async () => (await (await request.get(`/api/v1/projects/${project.id}/versions/${vid}/markups`)).json()) as { page: number }[];
+  await expect.poll(async () => (await markups()).map((m) => m.page)).toEqual([2]);
+  const list = page.getByTestId("cad-markups");
+  await expect(list.locator(".model-item")).toHaveCount(1);
+  await page.getByTestId("cad-markup-rect").click();
   await view.selectOption({ label: "Layout2" });
+  await expect(list.locator(".model-item")).toHaveCount(0);
   await view.selectOption({ label: "Model" });
+  await expect(list.locator(".model-item")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Uzunluk/ }).first()).toBeEnabled();
+  await view.selectOption({ label: "Layout1" });
+  await expect(list.locator(".model-item")).toHaveCount(1);
 });

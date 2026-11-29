@@ -1,4 +1,5 @@
 export * from "./kernel/permissions.js";
+export * from "./kernel/security-classes.js";
 export * from "./kernel/naming.js";
 export * from "./kernel/naming-csb2026.js";
 export * from "./core/types.js";
@@ -80,6 +81,8 @@ export * from "./platform/i18n.js";
 export * from "./platform/source.js";
 export * from "./documents/sheets.js";
 export * from "./coordination/model-markup.js";
+export * from "./coordination/viewer-saved.js";
+export * from "./coordination/element-measures.js";
 export * from "./viewers/cad-layers.js";
 export * from "./viewers/dxf-normalize.js";
 export * from "./documents/closeout.js";

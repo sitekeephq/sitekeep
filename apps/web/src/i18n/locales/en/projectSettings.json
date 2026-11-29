@@ -14,7 +14,8 @@
         "exported": "Project exported",
         "export_downloaded": "Project export downloaded",
         "export_deleted": "Project export deleted",
-        "imported": "Project restored from an export"
+        "imported": "Project restored from an export",
+        "security_classes_updated": "Security classes changed"
       },
       "member": {
         "added": "Member added",
@@ -35,7 +36,8 @@
         "settings_updated": "Folder setting changed",
         "materialized": "Folder created (first file)",
         "owner_team_set": "Owner task team changed",
-        "naming_changed": "Folder naming standard changed"
+        "naming_changed": "Folder naming standard changed",
+        "security_class_changed": "Folder security class changed"
       },
       "naming": {
         "created": "Naming standard added",
@@ -55,7 +57,9 @@
         "attributes_updated": "File attributes changed",
         "viewed": "File viewed",
         "moved": "File moved",
-        "codes_changed": "Codes changed"
+        "codes_changed": "Codes changed",
+        "class_access": "Classified file accessed",
+        "security_class_changed": "File security class changed"
       },
       "attribute": {
         "created": "Attribute added",
@@ -336,6 +340,9 @@
         "created": "Automatic review rule created",
         "updated": "Automatic review rule changed",
         "deleted": "Automatic review rule deleted"
+      },
+      "share": {
+        "refused": "Share link refused by the security class"
       }
     },
     "columns": {
@@ -391,7 +398,8 @@
       "address": "Address",
       "skipped": "Skipped",
       "mode": "Mode",
-      "method": "Method"
+      "method": "Method",
+      "securityClass": "Security Class"
     },
     "detailValues": {
       "provider": {
@@ -526,6 +534,17 @@
       "hint": "Columns: e-mail, name, firm, role. People with an account are added at once; the others get an invitation. Nothing is sent until you press the button.",
       "action_one": "Invite {{count}} person",
       "action_other": "Invite {{count}} people"
+    },
+    "companyChange": {
+      "title": "Change company?",
+      "confirm": "{{name}} will move from \"{{from}}\" to \"{{to}}\". Permissions given to the company follow the change.",
+      "go": "Change Company"
+    },
+    "adminChange": {
+      "grantTitle": "Make project administrator?",
+      "grant": "{{name}} will be able to manage members, permissions and settings of this project.",
+      "revokeTitle": "Remove project administrator?",
+      "revoke": "{{name}} will no longer manage members, permissions and settings of this project."
     }
   },
   "naming": {

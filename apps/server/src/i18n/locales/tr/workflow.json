@@ -13,7 +13,11 @@
     "reviewCompletedCopied": "{{approved}} dosya onaylandı, {{copied}} dosya hedef klasöre kopyalandı.",
     "reviewCompletedFailed": "{{approved}} dosya onaylandı, {{failed}} kopyalama başarısız.",
     "reviewCompletedCopiedFailed": "{{approved}} dosya onaylandı, {{copied}} dosya hedef klasöre kopyalandı, {{failed}} kopyalama başarısız.",
-    "stepAssigned": "{{review}}: \"{{step}}\" adımı size atandı"
+    "stepAssigned": "{{review}}: \"{{step}}\" adımı size atandı",
+    "stepReturned": "{{review}}: \"{{step}}\" adımına geri gönderildi",
+    "filesAdded_one": "{{review}}: {{count}} dosya eklendi",
+    "filesAdded_other": "{{review}}: {{count}} dosya eklendi",
+    "fileRemoved": "{{review}}: \"{{name}}\" incelemeden çıkarıldı"
   },
   "errors": {
     "folderNotCreated": "\"{{name}}\" klasörü oluşturulamadı.",
@@ -72,7 +76,14 @@
     "deleteViewNotAllowed": "Bu görünümü yalnızca sahibi veya proje yöneticisi silebilir.",
     "orderOwnViewsOnly": "Yalnızca kendi görünümlerinizi sıralayabilirsiniz.",
     "stepMovedOn": "Bu adım siz yanıtlamadan önce tamamlandı ya da değişti; sayfayı yenileyin.",
-    "reviewExternal": "Bu inceleme Autodesk'ten getirildi ve burada salt okunurdur: adımları ACC'de yürütülür."
+    "reviewExternal": "Bu inceleme Autodesk'ten getirildi ve burada salt okunurdur: adımları ACC'de yürütülür.",
+    "returnFirstStep": "İnceleme ilk adımında; geri dönülecek önceki adım yok.",
+    "returnNotAllowed": "İncelemeyi yalnızca proje yöneticisi, incelemeyi başlatan kişi ya da geçerli adımın kişileri geri gönderebilir.",
+    "editFilesNotAllowed": "Dosya ekleyip çıkarmayı yalnızca incelemeyi başlatan kişi ya da proje yöneticisi yapabilir.",
+    "fileAlreadyInReview": "\"{{name}}\" zaten incelemede.",
+    "lastFile": "İncelemede en az bir dosya kalmalı.",
+    "reviewMarkupClosed": "İşaretleme yalnızca inceleme açıkken eklenebilir.",
+    "versionNotInReview": "Bu sürüm incelemede değil."
   },
   "messages": {
     "deletedFolder": "(silinmiş klasör)",

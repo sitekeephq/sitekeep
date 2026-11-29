@@ -1,13 +1,23 @@
 import { currentLanguage } from "../../i18n";
 import { noteAnswer, queueFailedWrite } from "../../offline/queue";
+import { friendlyMessage, friendlyNetworkMessage } from "../lib/friendly-error";
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly body?: unknown,
+    /** The server's own text when `message` was replaced by a plain sentence (#207 §5). */
+    readonly technical?: string,
   ) {
     super(message);
+  }
+}
+
+/** No answer at all (offline, blocked): the plain sentence, with the browser's text kept for support. */
+export class NetworkError extends Error {
+  constructor(readonly technical: string) {
+    super(friendlyNetworkMessage(technical));
   }
 }
 
@@ -48,16 +58,18 @@ export async function request<T>(
       const queued = await queueFailedWrite(method, url, body).catch(() => null);
       if (queued) throw queued;
     }
-    throw e;
+    if (signal?.aborted || (e as Error).name === "AbortError") throw e;
+    throw new NetworkError((e as Error).message ?? String(e));
   }
   const text = await response.text();
   const data = text ? safeJson(text) : null;
   if (!response.ok && !(response.status === 400 && method === "POST" && url.endsWith("/files"))) {
-    const message = (data as { message?: string } | null)?.message ?? `HTTP ${response.status}`;
+    const raw = (data as { message?: string } | null)?.message ?? `HTTP ${response.status}`;
+    const message = friendlyMessage(response.status, raw);
     if (response.status === 401 && !url.startsWith("/auth/")) {
       window.dispatchEvent(new Event("cde:unauthorized"));
     }
-    throw new ApiError(response.status, message, data);
+    throw new ApiError(response.status, message, data, message === raw ? undefined : raw);
   }
   noteAnswer(method, url, data);
   return data as T;

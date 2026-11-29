@@ -30,6 +30,9 @@ export interface ProjectSearchElementHit {
   storey: string | null;
   fileName: string;
   versionId: string;
+  /** A property query ("FireRating = EI60", #191 B10): the property that matched and its value. */
+  property?: string;
+  value?: string | number | boolean;
 }
 export interface ProjectSearchDto {
   query: string;

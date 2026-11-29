@@ -9,6 +9,7 @@ import { ApiError } from "../../shared/api/api";
 import { del, get, post } from "../../shared/api/client";
 import { formatDate, formatSize } from "../../shared/lib/format";
 import { useLoad, useProject } from "../../app/context/project";
+import { useLabel } from "../../i18n";
 import { useAsk } from "../../shared/ui/Ask";
 import { LoadingIndicator } from "../../shared/ui/LoadingIndicator";
 
@@ -95,6 +96,7 @@ export function BridgesPage() {
 
 function IncomingBridge({ bridge }: { bridge: BridgeDto }) {
   const { t } = useTranslation(["projects", "common"]);
+  const label = useLabel();
   const project = useProject();
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<BridgeFileDto[] | null>(null);
@@ -176,7 +178,7 @@ function IncomingBridge({ bridge }: { bridge: BridgeDto }) {
               #{issue.number} {issue.title}
             </strong>{" "}
             <span className="muted small">
-              · {issue.status} · {issue.priority}
+              · {label("issueStatus", issue.status)} · {label("issuePriority", issue.priority)}
               {issue.dueDate ? ` · ${formatDate(issue.dueDate)}` : ""}
             </span>
           </p>

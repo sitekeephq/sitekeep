@@ -15,6 +15,8 @@ import {
 } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import { FolderTree, isUuid, projectAccess, userNames, type ProjectAccess } from "../../core/security/access.js";
+import { logClassAccess } from "../../core/security/security-classes.js";
+import { requireLinkedDownload } from "../../modules/documents/files.js";
 import { audit } from "../../core/platform/audit.js";
 import type { Db } from "../../db/index.js";
 import {
@@ -55,6 +57,7 @@ import { actorFor, memberWithRoles } from "../../workflow/service.js";
 import { canSee, loadVisibleReview, submittedNow } from "../review-access.js";
 import { openDelegateSteps, stepActing } from "../delegation.js";
 import { checkSteps } from "../template-schemas.js";
+import { canEditReviewFiles, canReturnReview } from "../review-edits.js";
 
 const assigneeSchema = z.object({ type: z.enum(["user", "company", "role"]), id: z.string().min(1).max(64) });
 const startSchema = z.object({
@@ -155,7 +158,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
     requireModule(a, "reviews");
     const body = startSchema.parse(req.body);
     const { review } = await startReview(ctxFor(req), a, body);
-    return detail(db, a, review, requestLanguage(req));
+    return reviewDetail(db, a, review, requestLanguage(req));
   });
 
   /** What a start would do (assignees resolved by attribute, review number, copy path per file). */
@@ -167,7 +170,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
   api.get<{ Params: { pid: string; rid: string } }>("/projects/:pid/reviews/:rid", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
     const review = await loadVisibleReview(db, a, req.params.rid);
-    return detail(db, a, review, requestLanguage(req));
+    return reviewDetail(db, a, review, requestLanguage(req));
   });
 
   api.post<{ Params: { pid: string; rid: string } }>("/projects/:pid/reviews/:rid/submit", async (req) => {
@@ -211,7 +214,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
         ...(behalf ? { onBehalfOf: { userId: behalf, name: (await userName(db, behalf)) ?? "?" } } : {}),
       },
     });
-    return detail(db, a, review, requestLanguage(req));
+    return reviewDetail(db, a, review, requestLanguage(req));
   });
 
   api.post<{ Params: { pid: string; rid: string } }>("/projects/:pid/reviews/:rid/cancel", async (req) => {
@@ -219,7 +222,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
     const review = requireNative(await loadVisibleReview(db, a, req.params.rid));
     const body = z.object({ comment: z.string().trim().max(5000).nullable().optional() }).parse(req.body ?? {});
     await cancelReview(ctxFor(req), a, review, body.comment ?? null);
-    return detail(db, a, review, requestLanguage(req));
+    return reviewDetail(db, a, review, requestLanguage(req));
   });
 
   api.post<{ Params: { pid: string; rid: string } }>("/projects/:pid/reviews/:rid/reassign", async (req) => {
@@ -227,7 +230,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
     const review = requireNative(await loadVisibleReview(db, a, req.params.rid));
     const body = z.object({ assignees: z.array(assigneeSchema).min(1).max(50) }).parse(req.body);
     await reassignStep(ctxFor(req), a, review, body.assignees, (steps) => checkSteps(db, a.project.id, steps, [], [], requestLanguage(req)));
-    return detail(db, a, review, requestLanguage(req));
+    return reviewDetail(db, a, review, requestLanguage(req));
   });
 
   /** Reviewers download the pinned version even without folder rights. */
@@ -244,6 +247,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
         .innerJoin(files, eq(files.id, reviewFiles.fileId))
         .where(and(eq(reviewFiles.id, req.params.rfid), eq(reviewFiles.reviewId, review.id)));
       if (!row) throw notFound(msg("workflow:entities.file"));
+      const tree = await requireLinkedDownload(db, a, row.files, msg("workflow:entities.file"));
       await audit(db, {
         projectId: a.project.id,
         userId: a.user.id,
@@ -252,6 +256,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
         targetId: row.files.id,
         details: { version: row.file_versions.version, reviewId: review.id },
       });
+      await logClassAccess(db, tree, a, row.files, "download", { version: row.file_versions.version, reviewId: review.id });
       const name = row.files.name;
       const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
       reply.header("Content-Disposition", `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`);
@@ -290,7 +295,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
       .where(and(eq(files.id, req.params.id), eq(files.projectId, a.project.id), isNull(files.deletedAt)));
     if (!file) throw notFound(msg("workflow:entities.file"));
     const tree = await FolderTree.load(db, a.project.id);
-    if (!tree.byId.has(file.folderId)) throw notFound(msg("workflow:entities.file"));
+    if (!tree.byId.has(file.folderId) || tree.fileRestricted(a.principal, file, "hideFromOthers")) throw notFound(msg("workflow:entities.file"));
     const perm = tree.permission(a.principal, file.folderId);
     if (!can(perm.level, "view") && !(perm.canUpload && file.createdBy === a.user.id)) throw notFound(msg("workflow:entities.file"));
     const versions = await db
@@ -384,7 +389,7 @@ function toSummary(
   };
 }
 
-async function detail(db: Db, a: ProjectAccess, reviewRow: ReviewRow, lang?: string): Promise<ReviewDetailDto> {
+export async function reviewDetail(db: Db, a: ProjectAccess, reviewRow: ReviewRow, lang?: string): Promise<ReviewDetailDto> {
   const [review] = await db.select().from(reviews).where(eq(reviews.id, reviewRow.id));
   const r = review!;
   const i = await loadInstance(db, r.id);
@@ -536,6 +541,10 @@ async function detail(db: Db, a: ProjectAccess, reviewRow: ReviewRow, lang?: str
     // Imported reviews are read-only: their steps are taken in the source system.
     canCancel: !r.external && i.status === "running" && (a.isProjectAdmin || r.createdBy === a.user.id),
     canReassign: !r.external && i.status === "running" && a.isProjectAdmin,
+    // Review page (#207): back one step, files in / out, the review's own markups.
+    canReturn: await canReturnReview(db, a, r, i),
+    canEditFiles: canEditReviewFiles(a, r, i),
+    canMarkup: !r.external && i.status === "running",
     names: {
       ...Object.fromEntries(names),
       ...Object.fromEntries(groupNames),

@@ -236,7 +236,19 @@ export interface ReviewMarkDto {
   onBehalfOf?: OnBehalfOfDto[];
 }
 
-export type WorkflowActionKind = "start" | "submit" | "step_completed" | "completed" | "cancel" | "reassign" | "note";
+export type WorkflowActionKind =
+  | "start"
+  | "submit"
+  | "step_completed"
+  | "completed"
+  | "cancel"
+  | "reassign"
+  | "note"
+  /** Back to the previous step (#207); the answers of both steps are kept in the action's details. */
+  | "return_step"
+  /** Files added to / removed from a running review (#207). */
+  | "files_added"
+  | "files_removed";
 
 export interface WorkflowActionDto {
   id: string;
@@ -266,6 +278,12 @@ export interface ReviewDetailDto extends ReviewSummaryDto {
   canAct: boolean;
   canCancel: boolean;
   canReassign: boolean;
+  /** Send the review back to the previous step (#207): running, past the first step, not imported. */
+  canReturn?: boolean;
+  /** Add or remove files while the review runs (#207). */
+  canEditFiles?: boolean;
+  /** Draw markups and stamps scoped to this review (#207); imported reviews never. */
+  canMarkup?: boolean;
   /** Display names of users, companies and project roles referenced by the steps. */
   names: Record<string, string>;
   /** Chain options of the snapshot (stages, origin party, patterns). */

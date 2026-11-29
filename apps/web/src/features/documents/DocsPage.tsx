@@ -49,6 +49,8 @@ import { reportBuilderUrl } from "./components/ReportShortcut";
 import { DocsCards } from "./components/DocsCards";
 import { MoreMenu } from "../../shared/ui/MoreMenu";
 import { ContextMenu, type ContextMenuItem } from "../../shared/ui/ContextMenu";
+import { showToast } from "../../shared/ui/Toast";
+import { EmptyState, type EmptyAction } from "../../shared/ui/EmptyState";
 import { useAsk } from "../../shared/ui/Ask";
 import { useNarrowLayout } from "../../shared/ui/RecordCards";
 import { docsMoreItems, type DocsMoreKey } from "./docs-phone";
@@ -58,16 +60,18 @@ import { ColumnHeader, nextSort, sortFiles, sortFolders, useColumnWidths, type D
 import { DocsSearchResults, type ResultScope } from "./DocsSearchResults";
 import { SearchPanel, scopeOf } from "./search/SearchPanel";
 import { SavedSearchTree } from "./search/SavedSearchTree";
+import { FilterChips } from "./search/FilterChips";
 import { QuickAccess } from "./QuickAccess";
 import type { QuickFileDto } from "@sitekeep/shared";
 import { readRecent, rememberRecent } from "./search/recent";
 import { DescriptionCell, DerivativeBadge, FilterRow, FolderRow, PhoneFilters, iconFor } from "./DocsTableParts";
 import { NewFolderDialog } from "./NewFolderDialog";
 import { ShareDialog, type ShareFile } from "./components/ShareDialog";
+import { SecurityClassBadge, useSecurityClasses } from "./components/SecurityClass";
 import { collectFromEntries, collectFromInput, entriesOfDrop, MAX_FOLDER_FILES } from "./upload-tree";
 import { BulkTransferDialog } from "./components/BulkTransferDialog";
 import { BulkAttributesDialog } from "./components/BulkAttributesDialog";
-import { ColumnChooser } from "./components/ColumnChooser";
+import { ColumnChooser } from "../../shared/ui/ColumnChooser";
 import "./docs-polish.css";
 
 /** Whether the Durum cell already shows a conversion status for this file. */
@@ -86,6 +90,7 @@ export function DocsPage() {
   const { t } = useTranslation(["documents", "common", "cde"]);
   const label = useLabel();
   const project = useProject();
+  const securityClasses = useSecurityClasses(project.id);
   const { fid } = useParams();
   const folderId = fid ?? project.rootFolderId;
   const navigate = useNavigate();
@@ -294,9 +299,16 @@ export function DocsPage() {
     [project.id, panelUsed],
   );
 
+  /** Names for the uploader and company tags above the results. */
+  const chipNames = useMemo(
+    () => new Map<string, string>([...(panelLists?.[1] ?? []).map((m) => [m.userId ?? "", m.name] as [string, string]), ...(panelLists?.[2] ?? []).map((c) => [c.id, c.name] as [string, string])]),
+    [panelLists],
+  );
+
   /** Runs a search: shows the results, remembers it among the last five. */
   function runSearch(params: DocSearchParams, savedId: string | null = null) {
     const next = { ...params, offset: undefined, limit: undefined };
+    if (next.uploadedBy?.length || next.companies?.length) setPanelUsed(true);
     setChecked(new Set());
     setSearch(next);
     setDraft(next);
@@ -394,6 +406,11 @@ export function DocsPage() {
     desktop: !phone,
     autodesk: true,
   });
+  // An empty folder says what to do next (#207 §2).
+  const emptyActions: EmptyAction[] = [
+    ...(canUpload ? [{ label: t("page.emptyActions.upload"), onClick: () => fileInput.current?.click(), primary: true, testId: "empty-upload" }] : []),
+    ...(canManage ? [{ label: t("page.emptyActions.newFolder"), onClick: () => setDialog("newFolder") }] : []),
+  ];
   function onMore(key: DocsMoreKey) {
     if (key === "autodesk") {
       const next = new URLSearchParams(searchParams);
@@ -571,13 +588,29 @@ export function DocsPage() {
         if (selected === f.id) setSelected(null);
         reload();
         reloadApprovals();
+        // Deleted files go to "Silinenler": the note can bring it straight back (#207 §5).
+        showToast({
+          message: t("undo.fileDeleted", { name: f.name }),
+          undo: async () => {
+            await documentsApi.restoreFile(project.id, f.id);
+            reload();
+            reloadApprovals();
+          },
+        });
       } catch (e) {
         setZipError((e as Error).message);
       }
     }
   }
 
-  const shareFile = (f: FileDto): ShareFile => ({ id: f.id, name: f.name, folderId: f.folderId, versionId: f.latest.id });
+  const shareFile = (f: FileDto): ShareFile => ({
+    id: f.id,
+    name: f.name,
+    folderId: f.folderId,
+    versionId: f.latest.id,
+    securityClass: f.securityClass,
+    securityClassName: f.securityClassName,
+  });
   /** Link for project members: opens the folder with the file's details (they need access to it as usual). */
   async function copyLink(f: FileDto) {
     const url = `${window.location.origin}/projects/${project.id}/files/${f.folderId}?file=${f.id}`;
@@ -628,6 +661,17 @@ export function DocsPage() {
       }
     }
     setBulkDeleteBusy(false);
+    const deleted = checkedFiles.filter((f) => !failed.some((x) => x.id === f.id));
+    if (deleted.length)
+      showToast({
+        message: t("undo.filesDeleted", { count: deleted.length }),
+        undo: async () => {
+          for (const f of deleted) await documentsApi.restoreFile(project.id, f.id);
+          reload();
+          reloadApprovals();
+          if (search) setSearch({ ...search });
+        },
+      });
     setChecked(new Set(failed.map((f) => `file:${f.id}`)));
     if (selected && checkedFiles.some((f) => f.id === selected && !failed.some((x) => x.id === f.id))) setSelected(null);
     reload();
@@ -872,12 +916,13 @@ export function DocsPage() {
             {phone ? null : t("searchPanel.button")}
             {badgeCount > 0 && <span className="badge info">{badgeCount}</span>}
           </button>
-          {!phone && <ColumnChooser columns={chooserColumns} shown={colShown} onToggle={toggleColumn} onReset={resetColumns} />}
+          {!phone && <ColumnChooser columns={chooserColumns} shown={colShown} onToggle={(key) => toggleColumn(key)} onReset={resetColumns} resetLabel={t("columnsChooser.reset")} />}
           {canUpload && (
             <>
               <div className="upload-menu">
                 <button
                   className="primary"
+                  data-shortcut="new"
                   data-tour="files-upload"
                   data-testid="upload-button"
                   aria-haspopup="menu"
@@ -975,6 +1020,7 @@ export function DocsPage() {
               filterCount={searchFilterCount(search)}
               phone={phone}
               selecting={selecting}
+              filters={<FilterChips params={search} names={chipNames} onChange={(next) => runSearch(next)} />}
             />
           ) : phone ? (
             <div className="docs-cards-wrap">
@@ -995,6 +1041,7 @@ export function DocsPage() {
                   </>
                 )}
                 emptyText={contents ? (canUpload ? t("page.emptyPhoneCanUpload") : t("page.empty")) : null}
+                emptyActions={emptyActions}
                 onOpenFolder={(id) => navigate(`/projects/${project.id}/files/${id}`)}
                 onOpenFile={setSelected}
                 onOpenVersion={(id) => {
@@ -1233,13 +1280,15 @@ export function DocsPage() {
                         <span className="badge info">{folder.stateLabel ?? label("folderState", folder.state)}</span>
                       )}
                       <DerivativeBadge file={f} projectId={project.id} showOpen={false} />
+                      {/* ISO 19650-5 security class (#279): shown when above the project's base class. */}
+                      <SecurityClassBadge item={f} classes={securityClasses} />
                     </td>}
                   </tr>
                 ))}
                 {contents && !contents.folders.length && !contents.files.length && !contents.virtualFolders?.length && (
                   <tr>
-                    <td colSpan={columns} className="muted" style={{ padding: 32, textAlign: "center" }}>
-                      {canUpload ? t("page.emptyCanUpload") : t("page.empty")}
+                    <td colSpan={columns} className="muted" style={{ padding: 0 }}>
+                      <EmptyState text={canUpload ? t("page.emptyCanUpload") : t("page.empty")} actions={emptyActions} />
                     </td>
                   </tr>
                 )}
@@ -1379,7 +1428,10 @@ export function DocsPage() {
             types={transmittal.types}
             companies={transmittal.companies}
             initialType={transmittal.types.length === 1 ? transmittal.types[0] : undefined}
-            prefill={{ links: checkedFiles.map((f) => ({ kind: "file_version" as const, targetId: f.latest.id })) }}
+            prefill={{
+              links: checkedFiles.map((f) => ({ kind: "file_version" as const, targetId: f.latest.id })),
+              linkedFiles: checkedFiles.map((f) => ({ id: f.latest.id, name: f.name, securityClass: f.securityClass, securityClassName: f.securityClassName, securityClassOwn: f.securityClassOwn })),
+            }}
             onClose={() => setTransmittal(null)}
             onCreated={(w) => {
               setTransmittal(null);
@@ -1466,6 +1518,8 @@ export function DocsPage() {
         <FolderSettingsDialog
           projectId={project.id}
           folder={folder}
+          parent={folder.path[folder.path.length - 2]}
+          isProjectAdmin={!!project.isProjectAdmin}
           onClose={() => setDialog(null)}
           onChanged={refreshAll}
           onDeleted={() => navigate(`/projects/${project.id}/files/${folder.parentId ?? ""}`)}

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { documentsApi } from "../features/documents/api";
 import { useLoad, useProject } from "../app/context/project";
+import { SecurityClassBadge, SecurityWatermark } from "../features/documents/components/SecurityClass";
 
 /**
  * The bar above every document viewer (one URL for all: /open/:versionId, PDFs too; the old /view/… redirects): "← Klasör" back to the folder,
@@ -98,6 +99,9 @@ export function ViewerHeader({
         <span className="badge">V{version}</span>
       )}
       {version !== currentVersion && <span className="badge warn">{t("open.badges.oldVersion")}</span>}
+      {/* ISO 19650-5 (#279): the class, and its watermark over the whole viewer when it asks for one. */}
+      <SecurityClassBadge item={file} always />
+      <SecurityWatermark text={file?.watermark} />
       {children}
       <div className="spacer" />
       {document.fullscreenEnabled !== false && (

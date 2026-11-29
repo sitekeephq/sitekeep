@@ -141,7 +141,9 @@
     "about": "About SiteKeep",
     "update": "Update available: {{version}}",
     "updateTitle": "SiteKeep {{version}} is available. Open System Status.",
-    "updateDismiss": "Dismiss update notice"
+    "updateDismiss": "Dismiss update notice",
+    "help": "Help for this page",
+    "shortcuts": "Keyboard shortcuts"
   },
   "projectShell": {
     "navLabel": "Project navigation",
@@ -311,6 +313,49 @@
     }
   },
   "columnChooser": {
-    "button": "Columns"
+    "button": "Columns",
+    "hint": "Choose the columns of the list",
+    "reset": "Show all"
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "list": "Open / close this list",
+    "new": "New record on the page (new issue, new work, upload…)",
+    "topSearch": "Search pages or projects in the top bar",
+    "projectSearch": "Search the project (files, issues, work…)",
+    "ask": "Ask the project",
+    "escape": "Close the open dialog, menu or panel",
+    "tab": "Move between buttons and fields",
+    "then": "then",
+    "note": "Shortcuts do not work while you type in a field.",
+    "go": {
+      "today": "Go to Today",
+      "works": "Go to Work",
+      "files": "Go to Documents",
+      "issues": "Go to Issues",
+      "viewer": "Go to the model viewer",
+      "reports": "Go to Reports"
+    }
+  },
+  "feedback": {
+    "open": "Send feedback",
+    "title": "Send Feedback",
+    "question": "What happened, or what did you expect?",
+    "attach": "Attach the Screenshot",
+    "noScreenshot": "This browser could not take a screenshot; you can attach an image.",
+    "preview": "Screenshot preview",
+    "replace": "Another image:",
+    "pick": "Attach an image:",
+    "tooLarge": "The image is too large (1.9 MB at most).",
+    "privacy": "Your message, the name of the open page and the screenshot go only to this server, to the system administrators.",
+    "cancel": "Cancel",
+    "send": "Send",
+    "sent": "Thank you, your feedback was passed to the administrators."
+  },
+  "theme": {
+    "title": "Appearance",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
   }
 }

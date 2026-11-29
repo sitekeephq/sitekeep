@@ -20,6 +20,10 @@
     "rootFolderRename": "Kök klasörün adı değiştirilemez.",
     "rootFolderDelete": "Kök klasör silinemez.",
     "searchTooLong": "Arama metni çok uzun.",
+    "searchQueryInvalid": "Sorgu anlaşılamadı: {{detail}}",
+    "searchQueryOperator": "\"{{token}}\" tek başına ya da sonda kullanılamaz; yanına aranacak bir kelime yazın.",
+    "searchQueryParens": "Parantezler eşleşmiyor ya da boş.",
+    "searchQueryEmpty": "Aranacak bir kelime yok.",
     "searchBadDate": "\"{{value}}\" bir tarih değil (YYYY-AA-GG).",
     "searchBadVersion": "\"{{value}}\" bir sürüm numarası ya da aralığı değil (3 veya 2-5).",
     "savedSearchNameRequired": "Aramaya bir ad verin.",
@@ -71,6 +75,7 @@
     "unavailable": "Bu bağlantı geçerli değil ya da süresi doldu.",
     "tooMany": "Çok fazla deneme yapıldı. {{seconds}} saniye sonra yeniden deneyin.",
     "wrongPassword": "Parola yanlış.",
+    "fileMissing": "Bu dosyaya artık ulaşılamıyor. Gönderen kişiden yeniden paylaşmasını isteyin.",
     "mail": {
       "subject": "{{sender}} sizinle belge paylaştı: {{title}}",
       "body": "Merhaba {{name}},\n\n{{sender}}, {{project}} projesinden belgeleri sizinle paylaştı: {{title}}\n\n{{message}}\n\nBelgelere buradan ulaşın ({{expires}} tarihine kadar geçerli):\n{{url}}\n{{password}}\n",
@@ -82,5 +87,18 @@
   "upload": {
     "folderNotAllowed": "\"{{name}}\" klasörüne yükleme yetkiniz yok.",
     "tooManyFolders": "Bir klasör yüklemesi aynı anda en çok {{max}} yeni klasör oluşturabilir."
+  },
+  "securityClass": {
+    "unknownClass": "Projede \"{{code}}\" kodlu bir güvenlik sınıfı yok.",
+    "lowerNeedsAdmin": "Güvenlik sınıfını düşürmeyi yalnız proje yöneticisi yapabilir.",
+    "downloadDenied": "Bu dosya \"{{name}}\" sınıfında; indirme yalnız izin verilen rollere açık.",
+    "shareDenied": "Bu dosya \"{{name}}\" sınıfında; paylaşım yalnız izin verilen rollere açık.",
+    "outboundDenied": "Bu dosya \"{{name}}\" sınıfında; dış bağlantılara (MCP, Forma, yapay zekâ) gönderilemez.",
+    "listInvalid": "Güvenlik sınıfı listesi geçersiz: {{errors}}",
+    "classInUse": "\"{{code}}\" sınıfı {{count}} klasör ya da dosyada kullanılıyor; önce onları başka sınıfa alın.",
+    "unknownRole": "İzin verilen roller arasında projede olmayan bir rol var.",
+    "watermark": "{{class}} · {{name}} · {{at}}",
+    "hidingNeedsAdmin": "\"{{name}}\" sınıfı dosyayı izin verilen roller dışındaki herkesten gizler; bu sınıfı yalnız proje yöneticisi verebilir.",
+    "watermarkFailed": "Bu belgeye filigran eklenemedi; sınıfı filigran gerektirdiği için dosya verilmiyor."
   }
 }

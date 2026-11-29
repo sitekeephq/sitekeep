@@ -3,30 +3,37 @@
  * flow and issue dialog as the PDF viewer. Shapes are stored in drawing coordinates (model space,
  * page 1), so they stay on the drawing at every zoom; line widths and text keep their screen size.
  * The SVG layer only takes the pointer while a markup tool is on, so panning and zooming work as usual.
+ * Stamps and the highlighter are the PDF viewer's (#241). Paper-space layouts have their own markups:
+ * the model is page 1, layout n (0-based) is page n + 2, in the layout's sheet coordinates.
  */
 import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import * as THREE from "three";
 import type { DxfViewer } from "dxf-viewer";
-import type { IssueLinkDto, MarkupDto, MarkupShape, PdfPoint } from "@sitekeep/shared";
-import { api } from "../../shared/api/api";
+import type { IssueLinkDto, MarkupDto, MarkupShape, MarkupStamp, PdfPoint } from "@sitekeep/shared";
+import { api, formatDate } from "../../shared/api/api";
 import { useAuth } from "../../app/context/auth";
-import { SHAPE_LABEL_KEYS, ShapeSvg, shapeBox, unionBox, type Projection, type Px } from "../../pdf/shapes";
+import { SHAPE_LABEL_KEYS, ShapeSvg, shapeBox, stampColour, stampLabel, unionBox, type Projection, type Px } from "../../pdf/shapes";
 import { MarkupIssueDialog } from "../../features/documents/components/MarkupIssueDialog";
 
-export type CadMarkupTool = "pen" | "rect" | "cloud" | "arrow" | "text" | "pin";
+export type CadMarkupTool = "pen" | "highlight" | "rect" | "cloud" | "arrow" | "text" | "stamp" | "pin";
 export const CAD_MARKUP_TOOLS: { id: CadMarkupTool; icon: string }[] = [
   { id: "pen", icon: "✎" },
+  { id: "highlight", icon: "🖍" },
   { id: "rect", icon: "▭" },
   { id: "cloud", icon: "☁" },
   { id: "arrow", icon: "↗" },
   { id: "text", icon: "T" },
+  { id: "stamp", icon: "▣" },
   { id: "pin", icon: "📍" },
 ];
 const COLOR = "#d92d20";
-/** All drawing markups sit on page 1 (a DWG/DXF is one sheet). */
-const PAGE = 1;
+const HIGHLIGHT_COLOR = "#fdb022";
+/** Highlighter stroke (screen pixels: the drawing's markups keep their screen size). */
+const HIGHLIGHT_WIDTH = 12;
+/** Markup page of the model (1) or of a paper-space layout (0-based index → 2, 3, …). */
+export const cadMarkupPage = (layout: number) => (layout >= 0 ? layout + 2 : 1);
 
 export function useCadMarkup(o: {
   projectId: string;
@@ -36,11 +43,14 @@ export function useCadMarkup(o: {
   viewer: DxfViewer | null;
   host: HTMLDivElement | null;
   loaded: boolean;
+  /** Model (-1) or the index of the shown paper-space layout. */
+  layout?: number;
+  /** Name of the shown layout (issue text). */
+  layoutName?: string | null;
 }) {
   const { t } = useTranslation(["documents", "viewers", "common"]);
   const { user } = useAuth();
   const [tool, setTool] = useState<CadMarkupTool | null>(null);
-  const [markups, setMarkups] = useState<MarkupDto[]>([]);
   const [links, setLinks] = useState<IssueLinkDto[]>([]);
   const [canMarkup, setCanMarkup] = useState(false);
   const [drawing, setDrawing] = useState<MarkupShape | null>(null);
@@ -49,13 +59,16 @@ export function useCadMarkup(o: {
   const [issueFor, setIssueFor] = useState<MarkupDto | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [stamp, setStamp] = useState<MarkupStamp>("approved");
+  const page = cadMarkupPage(o.layout ?? -1);
+  const [allMarkups, setAllMarkups] = useState<MarkupDto[]>([]);
 
   useEffect(() => {
     let alive = true;
     Promise.all([api.markups(o.projectId, o.versionId), api.versionIssueLinks(o.projectId, o.versionId), api.versionInfo(o.projectId, o.versionId)]).then(
       ([m, l, info]) => {
         if (!alive) return;
-        setMarkups(m.filter((x) => x.page === PAGE));
+        setAllMarkups(m);
         setLinks(l);
         setCanMarkup(info.canMarkup);
       },
@@ -88,6 +101,15 @@ export function useCadMarkup(o: {
     };
   })();
 
+  const markups = useMemo(() => allMarkups.filter((m) => m.page === page), [allMarkups, page]);
+  const setMarkups = setAllMarkups;
+  // Another sheet: nothing half drawn or selected carries over.
+  useEffect(() => {
+    setSelectedId(null);
+    setDrawing(null);
+    setTextAt(null);
+  }, [page]);
+
   const linksByMarkup = useMemo(() => {
     const map = new Map<string, IssueLinkDto[]>();
     for (const l of links) if (l.kind === "markup") map.set(l.targetId, [...(map.get(l.targetId) ?? []), l]);
@@ -106,7 +128,7 @@ export function useCadMarkup(o: {
   }
   async function save(shape: MarkupShape) {
     await act(async () => {
-      const m = await api.createMarkup(o.projectId, o.versionId, { page: PAGE, shapes: [shape] });
+      const m = await api.createMarkup(o.projectId, o.versionId, { page, shapes: [shape] });
       setMarkups((list) => [...list, m]);
       setSelectedId(m.id);
       // A pin is for an issue: the dialog opens at once.
@@ -124,14 +146,19 @@ export function useCadMarkup(o: {
     const p = pr.toPdf(px(e));
     if (tool === "text") return setTextAt(p);
     if (tool === "pin") return void save({ type: "pin", color: COLOR, width: 2, at: p });
+    if (tool === "stamp") {
+      const note = `${user?.name ?? ""} · ${formatDate(new Date().toISOString())}`.trim();
+      return void save({ type: "stamp", color: stampColour(stamp), width: 2, at: p, stamp, note, size: 16 });
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     if (tool === "pen") setDrawing({ type: "pen", color: COLOR, width: 2, points: [p] });
+    else if (tool === "highlight") setDrawing({ type: "highlight", color: HIGHLIGHT_COLOR, width: HIGHLIGHT_WIDTH, points: [p] });
     else setDrawing({ type: tool, color: COLOR, width: 2, from: p, to: p });
   }
   function onPointerMove(e: ReactPointerEvent<SVGSVGElement>) {
     if (!drawing || !pr) return;
     const p = pr.toPdf(px(e));
-    if (drawing.type === "pen") setDrawing({ ...drawing, points: [...drawing.points, p] });
+    if (drawing.type === "pen" || drawing.type === "highlight") setDrawing({ ...drawing, points: [...drawing.points, p] });
     else if ("to" in drawing) setDrawing({ ...drawing, to: p });
   }
   function onPointerUp() {
@@ -139,7 +166,7 @@ export function useCadMarkup(o: {
     const shape = drawing;
     setDrawing(null);
     const b = shapeBox(shape, pr);
-    if (Math.max(b.w, b.h) < 4) return;
+    if (Math.max(b.w, b.h) < 4 || ((shape.type === "pen" || shape.type === "highlight") && shape.points.length < 2)) return;
     void save(shape);
   }
 
@@ -237,6 +264,7 @@ export function useCadMarkup(o: {
           <span style={{ flex: 1 }}>
             {m.shapes.map((s) => t(SHAPE_LABEL_KEYS[s.type])).join(", ")}
             {m.shapes[0]?.type === "text" && <span className="muted"> “{m.shapes[0].text.slice(0, 30)}”</span>}
+            {m.shapes[0]?.type === "stamp" && <span className="muted"> {stampLabel(m.shapes[0].stamp)}</span>}
             <span className="muted"> · {m.authorName}</span>
           </span>
           <span className={`badge ${m.published ? "ok" : "warn"}`}>{m.published ? t("documents:viewer.status.published") : t("documents:viewer.status.draft")}</span>
@@ -271,7 +299,8 @@ export function useCadMarkup(o: {
           fileName={o.fileName}
           version={o.version}
           versionId={o.versionId}
-          page={PAGE}
+          page={page}
+          initialDescription={o.layoutName ? `${o.fileName} · V${o.version} · ${o.layoutName}` : undefined}
           onClose={() => setIssueFor(null)}
           onCreated={(published) => {
             if (published) setMarkups((list) => list.map((m) => (m.id === published.id ? published : m)));
@@ -282,7 +311,7 @@ export function useCadMarkup(o: {
     </div>
   );
 
-  return { tool, setTool, canMarkup, overlay, panel, count: markups.length };
+  return { tool, setTool, canMarkup, overlay, panel, count: markups.length, stamp, setStamp };
 }
 
 function SelectionRect({ markup, pr }: { markup: MarkupDto; pr: Projection }) {

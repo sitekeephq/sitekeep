@@ -121,6 +121,10 @@ export interface FolderDto {
   hasChildren?: boolean;
   /** ISO 19650 task team that owns this WIP folder (ISO-5); null = none set on this folder. */
   ownerTeamId?: string | null;
+  /** Security class (ISO 19650-5, #279): effective code, its name, and the one set on this folder. */
+  securityClass?: string;
+  securityClassName?: string;
+  securityClassOwn?: string | null;
 }
 
 export type DerivativeStatus = "none" | "pending" | "processing" | "ready" | "failed";
@@ -236,6 +240,10 @@ export interface FileDto {
   documentCode?: string | null;
   /** Status flag beside the folder state: returned, superseded, withdrawn (docs/features/CDE_STATES.md). */
   cdeStatus?: CdeFileStatus | null;
+  /** Security class (ISO 19650-5, #279): effective code, its name, and the one set on this file. */
+  securityClass?: string;
+  securityClassName?: string;
+  securityClassOwn?: string | null;
 }
 
 export interface GrantDto {

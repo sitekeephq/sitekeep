@@ -186,8 +186,10 @@ export async function saveSheets(db: Db, f: FileRow, v: VersionRow, extracted: E
 }
 
 /** View rule of the documents list: view right on the folder, or the uploader on an upload-only folder. */
-export function canSeeFile(tree: FolderTree, a: ProjectAccess, file: Pick<FileRow, "folderId" | "createdBy">): boolean {
+export function canSeeFile(tree: FolderTree, a: ProjectAccess, file: Pick<FileRow, "folderId" | "createdBy" | "securityClass">): boolean {
   if (!tree.byId.has(file.folderId)) return false;
+  // Security class (#279): a file whose class hides it from the caller is not shown (sheets, thumbnails).
+  if (tree.fileRestricted(a.principal, file, "hideFromOthers")) return false;
   const perm = tree.permission(a.principal, file.folderId);
   return can(perm.level, "view") || (perm.canUpload && file.createdBy === a.user.id);
 }

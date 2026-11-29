@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
@@ -46,6 +47,31 @@ function OcrBadge({ hit }: { hit?: SearchHitDto }) {
   );
 }
 
+/** "Group by document code": the other formats of the document (the DWG of a PDF), each opens its file. */
+function Siblings({ hit, onOpen }: { hit: SearchHitDto; onOpen(hit: FileDto): void }) {
+  const { t } = useTranslation("documents");
+  if (!hit.siblings?.length) return null;
+  return (
+    <div className="row wrap small search-siblings" style={{ gap: 4 }} data-testid="search-siblings">
+      <span className="muted">{t("search.otherFormats")}</span>
+      {hit.siblings.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          className="badge info"
+          title={`${s.name} · ${s.folderPath}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen({ ...hit, id: s.id, name: s.name, folderId: s.folderId });
+          }}
+        >
+          .{s.name.includes(".") ? s.name.slice(s.name.lastIndexOf(".") + 1).toLowerCase() : s.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Snippet({ hit, terms }: { hit: SearchHitDto; terms: string[] }) {
   const { t } = useTranslation("documents");
   if (!hit.snippet) return null;
@@ -86,6 +112,7 @@ export function DocsSearchResults({
   filterCount,
   phone,
   selecting,
+  filters,
 }: {
   projectId: string;
   result: SearchResultDto | null;
@@ -107,6 +134,8 @@ export function DocsSearchResults({
   filterCount: number;
   phone?: boolean;
   selecting?: boolean;
+  /** The active filters as removable tags (FilterChips). */
+  filters?: ReactNode;
 }) {
   const { t, i18n } = useTranslation(["documents", "common"]);
   const terms = result?.terms ?? [];
@@ -164,6 +193,7 @@ export function DocsSearchResults({
           {t("search.actions.close")}
         </button>
       </div>
+      {filters}
       {error && (
         <p className="error" style={{ margin: 16 }}>
           {error}
@@ -189,6 +219,7 @@ export function DocsSearchResults({
                   )}
                   {hit?.page ? <span className="badge">{t("search.page", { page: hit.page })}</span> : null}
                   <OcrBadge hit={hit} />
+                  {hit && <Siblings hit={hit} onOpen={onOpen} />}
                 </>
               );
             }}
@@ -251,6 +282,7 @@ export function DocsSearchResults({
                       </span>
                       <MatchBadges places={f.matchedIn} />
                     </div>
+                    <Siblings hit={f} onOpen={onOpen} />
                     <Snippet hit={f} terms={terms} />
                     {Object.keys(f.attributes).length > 0 && (
                       <div className="muted small">

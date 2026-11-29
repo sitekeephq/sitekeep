@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NARROW_QUERY, PHONE_QUERY, type RecordCardData, type RecordCardGroup } from "../../features/works/record-cards";
 import { GroupBar, GroupButton } from "./GroupToggle";
+import { EmptyState, type EmptyAction } from "./EmptyState";
 import { useGroupOpen } from "./useGroupOpen";
 
 function useMediaQuery(query: string): boolean {
@@ -63,6 +64,7 @@ export function RecordCards({
   selectedId,
   onOpen,
   emptyText,
+  emptyActions,
   label,
 }: {
   groups: RecordCardGroup[];
@@ -70,6 +72,8 @@ export function RecordCards({
   onOpen(id: string): void;
   /** Shown when there is no row at all (null: nothing, e.g. while loading). */
   emptyText?: string | null;
+  /** Next steps under the empty text ("İlk Sorunu Aç"), #207 §2. */
+  emptyActions?: EmptyAction[];
   /** Accessible name of the list, e.g. "İşler". */
   label: string;
 }) {
@@ -78,6 +82,12 @@ export function RecordCards({
   const labeled = groups.filter((g) => g.label);
   const selectedKey = labeled.find((g) => selectedId && g.rows.some((r) => r.id === selectedId))?.key ?? null;
   const openGroups = useGroupOpen(labeled.map((g) => g.key), selectedKey);
+  if (!count && emptyText && emptyActions?.length)
+    return (
+      <div className="card muted record-cards-empty">
+        <EmptyState text={emptyText} actions={emptyActions} />
+      </div>
+    );
   if (!count) return emptyText ? <div className="card muted record-cards-empty">{emptyText}</div> : null;
   return (
     <div className="record-cards-wrap">

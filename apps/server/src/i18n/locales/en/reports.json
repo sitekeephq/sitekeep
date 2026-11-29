@@ -16,12 +16,14 @@
         "uploaderCompany": "Last Uploader's Company",
         "uploadedAt": "Last Upload Date",
         "createdBy": "First Uploaded By",
-        "createdAt": "First Upload Date"
+        "createdAt": "First Upload Date",
+        "securityClass": "Security Class"
       },
       "hints": {
         "extension": "lower case, without the dot: pdf, ifc, dwg",
         "folderPath": "without the root folder, separated by ' / '",
-        "size": "size of the current version"
+        "size": "size of the current version",
+        "securityClass": "ISO 19650-5 security class (the file's own or the one from its folder)."
       },
       "dynamicDescription": "File attributes, e.g. attributes.Status, attributes.Revision, attributes.Discipline"
     },

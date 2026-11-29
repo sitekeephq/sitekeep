@@ -7,12 +7,13 @@ import { TaskTeamsSection } from "./TaskTeamsSection";
 import { CdeCodesSettings } from "./CdeCodesSettings";
 import { CdeTransitionsEditor } from "./CdeTransitionsEditor";
 import { SheetSettingsSection } from "./SheetSettingsSection";
+import { SecurityClassesSettings } from "./SecurityClassesSettings";
 
 /**
  * Proje Ayarları → CDE: the project's ISO 19650 settings (docs/features/CDE_STATES.md): the codes
  * (ISO-2, CdeCodesSettings), the transitions with the enforcement switch and the archive folder
  * (ISO-1, CdeTransitionsEditor), task teams (ISO-5, TaskTeamsSection) and the folders scanned for
- * drawing sheets (FP-2, SheetSettingsSection).
+ * drawing sheets (FP-2, SheetSettingsSection); the security classes (ISO 19650-5, #279, SecurityClassesSettings).
  */
 export function CdeSettings() {
   const { t } = useTranslation("cde");
@@ -33,6 +34,8 @@ export function CdeSettings() {
       <CdeTransitionsEditor key={s.updatedAt ?? "new"} settings={s} workflows={workflows} onSaved={setSettings} />
 
       <TaskTeamsSection settings={s} onSettings={setSettings} />
+
+      <SecurityClassesSettings />
 
       <SheetSettingsSection />
 

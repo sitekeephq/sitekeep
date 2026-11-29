@@ -41,6 +41,11 @@ export interface PrivacySettings {
   disabledConnections: string[];
   /** Connections that are off until turned on (a module's defaultEnabled: false) and were turned on. */
   enabledConnections: string[];
+  /**
+   * "Kullanım Ölçümü" (#207 §11): count page views and exits per day and page pattern, in this database,
+   * without users or projects. Off by default.
+   */
+  usageMetrics: boolean;
 }
 
 export interface KillSwitchState {
@@ -61,6 +66,7 @@ export const PRIVACY_DEFAULTS: PrivacySettings = {
   redactNames: true,
   disabledConnections: [],
   enabledConnections: [],
+  usageMetrics: false,
 };
 
 const KILL_DEFAULT: KillSwitchState = { on: false, at: null, by: null };
@@ -124,6 +130,7 @@ function clean(s: Partial<PrivacySettings> | undefined): PrivacySettings {
     redactNames: v.redactNames !== false,
     disabledConnections: Array.isArray(v.disabledConnections) ? [...new Set(v.disabledConnections.map(String))] : [],
     enabledConnections: Array.isArray(v.enabledConnections) ? [...new Set(v.enabledConnections.map(String))] : [],
+    usageMetrics: v.usageMetrics === true,
   };
 }
 

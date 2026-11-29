@@ -2,24 +2,27 @@
  * PDF viewing and markups (Sprint B): inline content for viewers, markups per file version
  * (drafts private to their author until published, like Forma) and issue links.
  */
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { logClassAccess, requireClassAllows } from "../../core/security/security-classes.js";
+import { canDownloadFile } from "../../modules/documents/files.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { can, MARKUP_STAMPS, splitExtension, type IssueLinkDto, type IssueLinkKind, type MarkupDto, type VersionInfoDto } from "@sitekeep/shared";
+import { can, MARKUP_STAMPS, splitExtension, type IssueFormLinkDto, type IssueLinkDto, type IssueLinkKind, type MarkupDto, type VersionInfoDto } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import { isUuid, projectAccess, userNames, type AuthUser } from "../../core/security/access.js";
 import { audit } from "../../core/platform/audit.js";
 import type { Db } from "../../db/index.js";
 import { fileMarkups, issueLinks, issues } from "../../db/schema.js";
-import { forbidden, notFound } from "../../core/platform/http.js";
+import { conflict, forbidden, notFound } from "../../core/platform/http.js";
 import { loadVersion, requireView } from "../../modules/documents/public.js";
+import { projectModules } from "../../projects/modules.js";
 import { capability } from "../../sdk/capabilities.js";
 import { DEFAULT_LANGUAGE, msg, render } from "../../i18n/index.js";
 
 type MarkupRow = typeof fileMarkups.$inferSelect;
 
 /** Inline types; anything else is served as a download-only octet stream. */
-const INLINE_TYPES: Record<string, string> = {
+export const INLINE_TYPES: Record<string, string> = {
   pdf: "application/pdf",
   png: "image/png",
   jpg: "image/jpeg",
@@ -75,7 +78,10 @@ export const shapesSchema = z
   .max(200)
   // An area needs at least three corners.
   .refine((list) => list.every((s) => s.type !== "measure" || !s.area || s.points.length >= 3), render(DEFAULT_LANGUAGE, msg("coordination:errors.areaPoints")));
-const pageSchema = z.number().int().min(1).max(100_000);
+export const pageSchema = z.number().int().min(1).max(100_000);
+
+/** Markups of the file itself: review markups (#207) only once released to it. */
+const fileScope = or(isNull(fileMarkups.reviewId), isNotNull(fileMarkups.releasedAt));
 
 export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
   const { db, storage } = deps;
@@ -84,6 +90,8 @@ export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
   api.get<{ Params: { pid: string; vid: string } }>("/projects/:pid/versions/:vid/content", async (req, reply) => {
     const { a, file, version, tree } = await loadVersion(db, req.params.pid, req.params.vid, req.user!);
     requireView(tree, a, file);
+    requireClassAllows(tree, a, file, "restrictDownload");
+    await logClassAccess(db, tree, a, file, "content", { versionId: version.id });
     const ext = splitExtension(file.name).extension.toLowerCase();
     const type = INLINE_TYPES[ext];
     const ascii = file.name.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
@@ -115,7 +123,7 @@ export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
       extension: splitExtension(file.name).extension.toLowerCase(),
       size: version.size,
       uploadedAt: version.uploadedAt.toISOString(),
-      canDownload: can(perm.level, "download") || (perm.canUpload && file.createdBy === a.user.id),
+      canDownload: canDownloadFile(tree, a, file),
       canMarkup: can(perm.level, "markup"),
     };
   });
@@ -131,6 +139,7 @@ export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
         and(
           eq(fileMarkups.versionId, version.id),
           or(eq(fileMarkups.published, true), eq(fileMarkups.authorId, a.user.id)),
+          fileScope,
         ),
       )
       .orderBy(asc(fileMarkups.createdAt));
@@ -234,6 +243,7 @@ export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
           eq(fileMarkups.versionId, version.id),
           eq(fileMarkups.authorId, a.user.id),
           eq(fileMarkups.published, false),
+          fileScope,
           body.ids ? (body.ids.length ? inArray(fileMarkups.id, body.ids) : sql`false`) : undefined,
         ),
       )
@@ -262,6 +272,7 @@ export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
         and(
           eq(fileMarkups.versionId, version.id),
           or(eq(fileMarkups.published, true), eq(fileMarkups.authorId, a.user.id)),
+          fileScope,
         ),
       );
     const markupIds = visible.map((r) => r.id);
@@ -297,6 +308,15 @@ export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
       }
     }
     return out;
+  });
+
+  /** Form items the issue was opened from (Field module; empty without it or with Formlar off). */
+  api.get<{ Params: { pid: string; iid: string } }>("/projects/:pid/issues/:iid/forms", async (req): Promise<IssueFormLinkDto[]> => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    const issue = await loadIssue(db, a.project.id, req.params.iid);
+    const issueForms = capability("field.forms")?.issueForms;
+    if (!issueForms || !projectModules(a.project).forms) return [];
+    return (await issueForms(db, a.project.id, issue.id)).map((f) => ({ ...f }));
   });
 
   api.post<{ Params: { pid: string; iid: string } }>("/projects/:pid/issues/:iid/links", async (req) => {
@@ -347,7 +367,7 @@ export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
   });
 }
 
-function requireMarkup(
+export function requireMarkup(
   tree: Awaited<ReturnType<typeof loadVersion>>["tree"],
   a: Awaited<ReturnType<typeof loadVersion>>["a"],
   file: Awaited<ReturnType<typeof loadVersion>>["file"],
@@ -362,6 +382,11 @@ async function loadOwnMarkup(db: Db, pid: string, mid: string, user: AuthUser) {
   if (!isUuid(mid)) throw notFound(msg("coordination:entities.markup"));
   const [markup] = await db.select().from(fileMarkups).where(eq(fileMarkups.id, mid));
   if (!markup) throw notFound(msg("coordination:entities.markup"));
+  // A review's own markup (#207) is changed on the review page until it is released to the file.
+  if (markup.reviewId && !markup.releasedAt) {
+    if (markup.authorId !== user.id) throw notFound(msg("coordination:entities.markup"));
+    throw conflict(msg("coordination:errors.markupInReview"));
+  }
   const v = await loadVersion(db, pid, markup.versionId, user);
   requireView(v.tree, v.a, v.file);
   if (!markup.published && markup.authorId !== user.id) throw notFound(msg("coordination:entities.markup"));
@@ -382,7 +407,8 @@ async function resolveTarget(db: Db, projectId: string, user: AuthUser, kind: Is
   let page: number | undefined;
   if (kind === "markup") {
     const [markup] = await db.select().from(fileMarkups).where(eq(fileMarkups.id, targetId));
-    if (!markup || (!markup.published && markup.authorId !== user.id)) throw notFound(msg("coordination:entities.markup"));
+    if (!markup || (!markup.published && markup.authorId !== user.id) || (markup.reviewId && !markup.releasedAt))
+      throw notFound(msg("coordination:entities.markup"));
     versionId = markup.versionId;
     page = markup.page;
   }
@@ -406,7 +432,7 @@ function requireIssueEdit(a: { isProjectAdmin: boolean; user: AuthUser }, issue:
   throw forbidden(msg("coordination:errors.issueLinksRole"));
 }
 
-function toMarkupDto(r: MarkupRow, names: Map<string, string>): MarkupDto {
+export function toMarkupDto(r: MarkupRow, names: Map<string, string>): MarkupDto {
   return {
     id: r.id,
     versionId: r.versionId,
@@ -415,6 +441,8 @@ function toMarkupDto(r: MarkupRow, names: Map<string, string>): MarkupDto {
     authorId: r.authorId,
     authorName: names.get(r.authorId),
     published: r.published,
+    reviewId: r.reviewId,
+    releasedAt: r.releasedAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };

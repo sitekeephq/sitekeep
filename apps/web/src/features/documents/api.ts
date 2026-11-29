@@ -18,6 +18,7 @@ import type {
   GrantDto,
   NamingResult,
   NamingStandard,
+  SearchFacetsDto,
   SearchNameFieldsDto,
   SearchResultDto,
   SubjectType,
@@ -26,6 +27,7 @@ import type {
   VersionApprovalDto,
   WhoCanSeeDto,
   ZipRequest,
+  SecurityClassDto,
   NamingSuggestionDto,
   SubmittalRegisterDto,
   SuggestFileResultDto,
@@ -36,7 +38,13 @@ import { searchParamsToQuery } from "@sitekeep/shared";
 import { ApiError, del, get, patch, post, put, request, safeJson } from "../../shared/api/client";
 
 export type FolderWithPath = FolderDto & { path: FolderDto[] };
-export type FileDetail = FileDto & { versions: FileVersionDto[] };
+export type FileDetail = FileDto & {
+  versions: FileVersionDto[];
+  /** False when the folder permission or the security class (#279) does not allow a download. */
+  canDownload?: boolean;
+  /** The security class's watermark line (class · person · time); null = none. */
+  watermark?: string | null;
+};
 export type FolderContents = {
   folder: FolderDto;
   folders: FolderDto[];
@@ -147,8 +155,12 @@ export const documentsApi = {
   updateFolder: (
     projectId: string,
     folderId: string,
-    input: Partial<Pick<FolderDto, "name" | "description" | "state" | "namingStandardId" | "namingMode">>,
+    input: Partial<Pick<FolderDto, "name" | "description" | "state" | "namingStandardId" | "namingMode">> & { securityClass?: string | null },
   ) => patch<FolderDto>(`/projects/${projectId}/folders/${folderId}`, input),
+  /** Security classes of the project (ISO 19650-5, #279). */
+  securityClasses: (projectId: string) => get<SecurityClassDto[]>(`/projects/${projectId}/security-classes`),
+  saveSecurityClasses: (projectId: string, classes: SecurityClassDto[]) =>
+    put<SecurityClassDto[]>(`/projects/${projectId}/security-classes`, { classes }),
   deleteFolder: (projectId: string, folderId: string) =>
     del(`/projects/${projectId}/folders/${folderId}`),
   permissions: (projectId: string, folderId: string) =>
@@ -200,7 +212,7 @@ export const documentsApi = {
   updateFile: (
     projectId: string,
     fileId: string,
-    input: { name?: string; folderId?: string; attributes?: Record<string, string>; description?: string | null },
+    input: { name?: string; folderId?: string; attributes?: Record<string, string>; description?: string | null; securityClass?: string | null },
   ) => patch<FileDto>(`/projects/${projectId}/files/${fileId}`, input),
   copyFile: (projectId: string, fileId: string, input: { folderId: string; name?: string }) =>
     post<FileDto>(`/projects/${projectId}/files/${fileId}/copy`, input),
@@ -264,6 +276,11 @@ export const documentsApi = {
     const ext = typeof params.ext === "string" ? params.ext.split(",").map((e) => e.trim()).filter(Boolean) : params.ext;
     const query = searchParamsToQuery({ ...params, ext });
     return get<SearchResultDto>(`/projects/${projectId}/search?${query.toString()}`, { signal });
+  },
+  /** Counts beside the panel's filters and the number of files the search gives (#191). */
+  searchFacets: (projectId: string, params: DocSearchParams, signal?: AbortSignal) => {
+    const { offset: _o, limit: _l, sort: _s, dir: _d, ...rest } = params;
+    return get<SearchFacetsDto>(`/projects/${projectId}/search/facets?${searchParamsToQuery(rest).toString()}`, { signal });
   },
   /** Naming standard fields the search can filter by (#191 B7). */
   searchNameFields: (projectId: string, signal?: AbortSignal) => get<SearchNameFieldsDto>(`/projects/${projectId}/search/name-fields`, { signal }),

@@ -163,5 +163,166 @@
         "body": "Orbit and walk, sections, measurements and visibility; the cube turns to preset views."
       }
     }
+  },
+  "help": {
+    "button": "Help",
+    "open": "Help for this page",
+    "title": "Help",
+    "close": "Close help",
+    "firstSteps": "First steps",
+    "startTour": "Start the page tour",
+    "shortcuts": "Keyboard shortcuts",
+    "video": "Watch the video",
+    "glossaryTitle": "Terms: Work, Record, Task…",
+    "pages": {
+      "general": {
+        "title": "Help",
+        "body": "SiteKeep keeps your project's documents, work, issues and models in one place. Pick a page from the menu on the left; Help at the top right of every page opens this panel for that page.",
+        "tip1": "Search everything in the project with Ctrl+K.",
+        "tip2": "Press ? to see all keyboard shortcuts.",
+        "tip3": "Deleted something by mistake? Press \"Undo\" on the note at the bottom."
+      },
+      "home": {
+        "title": "Projects",
+        "body": "The projects you can open. Starred projects come first, recently opened ones right below.",
+        "tip1": "Click a card to open the project.",
+        "tip2": "Use the wizard for a new project; it sets up folders and members together.",
+        "tip3": "With many projects, type the code into the search box at the top."
+      },
+      "tasks": {
+        "title": "My Tasks",
+        "body": "Records in every project that wait for you: approvals, replies, assigned forms and issues.",
+        "tip1": "Overdue items are at the top.",
+        "tip2": "Click a row to open the record in its project.",
+        "tip3": "Every notification in the bell also opens its record directly."
+      },
+      "today": {
+        "title": "Today",
+        "body": "What matters to you in the project today: work assigned to you, upcoming due dates, open issues and pending approvals.",
+        "tip1": "Click a card to open its record.",
+        "tip2": "Work assigned to you and upcoming due dates come first.",
+        "tip3": "For your tasks in every project, see \"My Tasks\" at the top."
+      },
+      "works": {
+        "title": "Work",
+        "body": "All workflows of the project in one list: correspondence, RFIs, submittals, meetings and transmittals. Each row is a record.",
+        "tip1": "The \"Ball in court\" column shows who has to act.",
+        "tip2": "Save a filter you use often as a view.",
+        "tip3": "Press N for a new record."
+      },
+      "files": {
+        "title": "Documents",
+        "body": "The project's common data environment (CDE): folders, files, versions and their states (Work in Progress, Shared, Published, Archived).",
+        "tip1": "Drag and drop files to upload; the naming rule is checked before the upload.",
+        "tip2": "Right-click a row to move, share or rename it.",
+        "tip3": "Select several files to move, delete or download them together. A deleted file comes back from \"Deleted\"."
+      },
+      "sheets": {
+        "title": "Sheets",
+        "body": "Sheets read from PDF and DWG sets: number, title, revision and suitability code.",
+        "tip1": "Title blocks are read automatically when you upload a set.",
+        "tip2": "You can compare a sheet with its older revisions.",
+        "tip3": "Download the sheet list as Excel."
+      },
+      "delivery-plan": {
+        "title": "Delivery Plan",
+        "body": "Which document is delivered by whom and when (MIDP/TIDP).",
+        "tip1": "Late items are flagged.",
+        "tip2": "Link an item to the uploaded file and its state updates by itself."
+      },
+      "reviews": {
+        "title": "Reviews",
+        "body": "Approval chains of documents. Steps assigned to you and pending reviews are here.",
+        "tip1": "Start a new review from the file list or from here.",
+        "tip2": "Add comments and markups while you decide."
+      },
+      "viewer": {
+        "title": "Model Viewer",
+        "body": "Open IFC and Revit models in the browser; several models show together.",
+        "tip1": "Click an element to see its properties.",
+        "tip2": "Create an issue from the view, measure, or add a section.",
+        "tip3": "Saved views are linked to issues and markups."
+      },
+      "coordination": {
+        "title": "Coordination",
+        "body": "Model sets, clash tests and information requirement (IDS) checks.",
+        "tip1": "Set up a model set first, then run a clash test.",
+        "tip2": "Create an issue from a clash with one click."
+      },
+      "issues": {
+        "title": "Issues",
+        "body": "Issues raised on site, in models and on sheets. Status, priority, responsible person and location are tracked here.",
+        "tip1": "On the phone, \"Issue from Photo\" opens the camera; the new issue comes with the photo you take.",
+        "tip2": "Select several issues to edit them together; right-click a row to change its status, copy its link or delete it.",
+        "tip3": "Press N for a new issue."
+      },
+      "locations": {
+        "title": "Locations",
+        "body": "The building, level and zone tree of the project. Issues, forms and files are linked to locations.",
+        "tip1": "Import the tree from CSV.",
+        "tip2": "Levels and spaces can be read from an IFC model."
+      },
+      "assets": {
+        "title": "Assets",
+        "body": "Project equipment: location, model element and documents.",
+        "tip1": "Export the list as CSV."
+      },
+      "reports": {
+        "title": "Reports",
+        "body": "Ready-made lists, dashboards and Excel/CSV exports for every area.",
+        "tip1": "Filter a report and save it; it can be e-mailed on a schedule."
+      },
+      "bridges": {
+        "title": "Bridges",
+        "body": "Share a folder or an issue read-only into another project.",
+        "tip1": "Bridges are off by default and written to the audit log."
+      },
+      "deleted": {
+        "title": "Deleted",
+        "body": "Deleted files and folders stay here for a while; restore them or delete them for good.",
+        "tip1": "For something you have just deleted, the \"Undo\" note at the bottom is quicker."
+      },
+      "settings": {
+        "title": "Project Settings",
+        "body": "Members, roles, companies, folder structure, naming rule, modules and menu access.",
+        "tip1": "Turn off modules you do not use; the menu gets simpler.",
+        "tip2": "In menu access, choose which pages each role (site, design, consultant) sees."
+      }
+    },
+    "glossary": {
+      "is": {
+        "term": "Work",
+        "text": "The common name of the workflows under Work: correspondence, RFI, submittal, meeting, transmittal."
+      },
+      "kayit": {
+        "term": "Record",
+        "text": "One row of a list: one letter, one RFI, one form. \"New record\" opens a new row of the chosen type."
+      },
+      "gorev": {
+        "term": "Task",
+        "text": "A record waiting for you: an approval, a reply, a form to fill in, an issue assigned to you. \"My Tasks\" collects them from every project."
+      },
+      "sorun": {
+        "term": "Issue",
+        "text": "Something seen on site, in a model or on a sheet that has to be resolved. It has a status, a priority and a responsible person."
+      },
+      "inceleme": {
+        "term": "Review",
+        "text": "The approval chain of one or more files. At each step a person or a team decides."
+      },
+      "onay": {
+        "term": "Approval",
+        "text": "A positive decision in a review or a workflow. A \"submittal\" is the work type a contractor opens to get materials and workmanship approved."
+      },
+      "form": {
+        "term": "Form",
+        "text": "A checklist or report filled in on site (daily report, safety, quality control)."
+      },
+      "durum": {
+        "term": "Status",
+        "text": "Where a record stands: Open, In Progress, In Review, Closed. For files: Work in Progress, Shared, Published, Archived."
+      }
+    },
+    "feedback": "Send feedback"
   }
 }

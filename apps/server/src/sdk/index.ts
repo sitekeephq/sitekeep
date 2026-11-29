@@ -14,6 +14,8 @@ export {
   capability,
   provideCapability,
   type Capabilities,
+  type FormIssueRef,
+  type FormPhoto,
   type FormSummary,
   type PlanningSchedule,
   type TemplateApplyContext,
@@ -47,7 +49,9 @@ export { buildLines, type Segment } from "../docintel/text.js";
 
 // Documents
 export { effectiveDefinitions, loadVersion, requireView } from "../modules/documents/public.js";
-export { loadFile } from "../modules/documents/files.js";
+export { canDownloadFile, fileVisibleTo, loadFile, requireDownload } from "../modules/documents/files.js";
+/** Security classes (ISO 19650-5, #279): modules check them before content leaves through their connections. */
+export { aiBlockedText, classAllows, logClassAccess, requireClassAllows, viaOutsideConnection } from "../core/security/security-classes.js";
 export { addVersion, afterVersionAdded, newVersionBlocker } from "../files/new-version.js";
 
 // Workflow engine and notifications

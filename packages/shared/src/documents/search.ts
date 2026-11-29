@@ -3,9 +3,11 @@
  * shared by the web panel, saved searches, the API and the MCP tools, and highlighting helpers.
  *
  * Query language: words are ANDed; `AND`, `OR`, `NOT` (also `VE`, `VEYA`, `DEĞİL`; upper case only,
- * so ordinary words stay words), parentheses, `*` as a wildcard and "quoted phrases". Every term
- * matches as a part of the name, of an attribute value or of the content (Turkish I aware).
- * Unquoted codes are split at - _ . / so "DOC-01-A" finds files holding DOC, 01 and A.
+ * so ordinary words stay words), `-word` for NOT, parentheses, `*` as a wildcard and "quoted
+ * phrases". Every term matches as a part of the name, of an attribute value or of the content
+ * (Turkish I aware). A code ("S02-000-K-401-A", "MBE_ARC.dwg") is one term: its parts in this order
+ * with any one separator between them, so "K-401 OR K-301" finds those two drawings.
+ * A query that cannot be read ("AND", "((") is an error (checkSearchQuery), never "everything".
  */
 import { foldTr } from "../kernel/attributes.js";
 import type { FolderState } from "../core/types.js";
@@ -37,6 +39,9 @@ function tokenize(q: string): Token[] {
     } else if (c === "(" || c === ")") {
       out.push({ t: c });
       i++;
+    } else if (c === "-" && /["“”(]/.test(q[i + 1] ?? "")) {
+      out.push({ t: "not" }); // -"phrase", -(group)
+      i++;
     } else if (c === '"' || c === "“" || c === "”") {
       const end = q.slice(i + 1).search(/["“”]/);
       const text = end < 0 ? q.slice(i + 1) : q.slice(i + 1, i + 1 + end);
@@ -50,26 +55,76 @@ function tokenize(q: string): Token[] {
       if (AND_WORDS.has(w)) out.push({ t: "and" });
       else if (OR_WORDS.has(w)) out.push({ t: "or" });
       else if (NOT_WORDS.has(w)) out.push({ t: "not" });
-      else out.push({ t: "word", text: w, phrase: false });
+      else if (/^-[^-]/.test(w)) {
+        // "-S02": NOT S02 (a leading minus, as in web search engines).
+        out.push({ t: "not" });
+        out.push({ t: "word", text: w.slice(1), phrase: false });
+      } else out.push({ t: "word", text: w, phrase: false });
     }
   }
   return out;
 }
 
-/** An unquoted word split at code separators; parts that are only wildcards are dropped. */
+const CODE_SEPARATORS = /[-_./\\]+/;
+
+/**
+ * An unquoted word. A code (parts joined by - _ . / \) stays one term, so "K-401" is not "K AND
+ * 401"; separators and wildcard-only parts at either end are dropped ("DOC-*" is "DOC").
+ */
 function wordNode(text: string): SearchNode | null {
-  const parts = text
-    .split(/[-_./\\]+/)
-    .map((p) => p.replace(/\*{2,}/g, "*"))
-    .filter((p) => p.replace(/\*/g, "").length > 0);
+  const parts = text.split(CODE_SEPARATORS).map((p) => p.replace(/\*{2,}/g, "*"));
+  while (parts.length && !parts[0]!.replace(/\*/g, "")) parts.shift();
+  while (parts.length && !parts[parts.length - 1]!.replace(/\*/g, "")) parts.pop();
   if (!parts.length) return null;
   if (parts.length === 1) return { kind: "term", text: parts[0]!, phrase: false };
-  return { kind: "and", items: parts.map((p) => ({ kind: "term", text: p, phrase: false }) as SearchNode) };
+  const body = text
+    .replace(/\*{2,}/g, "*")
+    .replace(/^[-_./\\*]+/, "")
+    .replace(/[-_./\\*]*[-_./\\]\**$/, "");
+  return { kind: "term", text: body, phrase: false };
+}
+
+/** True for a code-shaped term ("K-401", "2D-K-40*"): letters or digits joined by - _ . / \. */
+export function isCodeTerm(text: string): boolean {
+  return !/\s/.test(text) && /[\p{L}\p{N}*][-_./\\]+[\p{L}\p{N}*]/u.test(text);
+}
+
+/** Why a query cannot be read (shown as "Sorgu anlaşılamadı: …"). */
+export type SearchQueryError = "operator" | "parens" | "empty";
+
+/**
+ * Checks a query before it is run: an operator with nothing on one side ("AND", "a OR", "NOT"),
+ * unbalanced or empty parentheses ("((", "()") or nothing to search for ("*") are errors, so a
+ * mistyped query never silently returns every file. `token` is the offending operator or bracket.
+ */
+export function checkSearchQuery(q: string): { error: SearchQueryError; token?: string } | null {
+  if (!q.trim()) return null;
+  const tokens = tokenize(q.slice(0, SEARCH_QUERY_MAX));
+  const operandStarts = (t: Token | undefined) => !!t && (t.t === "word" || t.t === "(" || t.t === "not");
+  let depth = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i]!;
+    const prev = tokens[i - 1];
+    const next = tokens[i + 1];
+    if (tok.t === "(") {
+      depth++;
+      if (next?.t === ")") return { error: "parens", token: "()" };
+    } else if (tok.t === ")") {
+      if (--depth < 0) return { error: "parens", token: ")" };
+    } else if (tok.t === "and" || tok.t === "or") {
+      if (!prev || !(prev.t === "word" || prev.t === ")") || !operandStarts(next)) return { error: "operator", token: tok.t.toUpperCase() };
+    } else if (tok.t === "not") {
+      if (!operandStarts(next)) return { error: "operator", token: "NOT" };
+    }
+  }
+  if (depth > 0) return { error: "parens", token: "(" };
+  if (!parseSearchQuery(q)) return { error: "empty" };
+  return null;
 }
 
 /**
- * Parses a query; never throws (a stray parenthesis or operator is ignored). Returns null when
- * nothing searchable is left.
+ * Parses a query; never throws (a stray parenthesis or operator is ignored: checkSearchQuery reports
+ * those). Returns null when nothing searchable is left.
  */
 export function parseSearchQuery(q: string): SearchNode | null {
   const tokens = tokenize(q.slice(0, SEARCH_QUERY_MAX));
@@ -179,10 +234,21 @@ function wrap(n: SearchNode): string {
   return n.kind === "and" || n.kind === "or" ? `(${formatSearchQuery(n)})` : formatSearchQuery(n);
 }
 
-/** SQL LIKE pattern (folded, escaped with \) for one term: `*` becomes `%`. */
+/**
+ * The body of a term's LIKE pattern (folded, escaped with \): `*` becomes `%`, and in a code each
+ * separator becomes `_` (any one character), so "K-401" also finds "K_401" and "K.401".
+ */
+export function termLikeBody(text: string): string {
+  const esc = (v: string) =>
+    foldTr(v)
+      .replace(/[\\%_]/g, (c) => `\\${c}`)
+      .replace(/\*+/g, "%");
+  return isCodeTerm(text) ? text.split(CODE_SEPARATORS).map(esc).join("_") : esc(text);
+}
+
+/** SQL LIKE pattern for one term anywhere in a text (see termLikeBody). */
 export function termLikePattern(text: string): string {
-  const folded = foldTr(text).replace(/[\\%_]/g, (c) => `\\${c}`);
-  return `%${folded.replace(/\*+/g, "%")}%`;
+  return `%${termLikeBody(text)}%`;
 }
 
 /** The literal pieces of a term (between wildcards), folded; the longest first. */
@@ -277,6 +343,11 @@ export interface DocSearchParams {
   /** Attribute name → value (list/date/number exact, text by part). */
   attrs?: Record<string, string>;
   /**
+   * Attribute name → values, any of them (list attributes as a multi-select); SEARCH_EMPTY_VALUE
+   * stands for "no value". Query string: `attrIn.<name>=a&attrIn.<name>=b`.
+   */
+  attrValues?: Record<string, string[]>;
+  /**
    * Naming standard fields read from the file names (#191 B7): field name → codes, e.g.
    * { Disiplin: ["01"], "Aşama": ["K"] }. Codes of one field are ORed, fields are ANDed.
    */
@@ -285,8 +356,12 @@ export interface DocSearchParams {
   states?: FolderState[];
   /** Suitability codes of the current version ("S2"). */
   suitability?: string[];
+  /** Security class codes of the files (ISO 19650-5, #279): own or inherited. */
+  securityClasses?: string[];
   /** Revision code of the current version; `*` allowed ("P01*"). */
   revision?: string;
+  /** Only the latest of the files of one document (review copies share it): the one changed last. */
+  latestRevision?: boolean;
   /** Uploader of the current version (user ids). */
   uploadedBy?: string[];
   /** Company of the uploader of the current version (company ids). */
@@ -304,6 +379,8 @@ export interface DocSearchParams {
   locked?: boolean;
   /** Search the recycle bin instead (project administrators). */
   trash?: boolean;
+  /** One result per document: files with the same document code (PDF + DWG) are grouped. */
+  group?: boolean;
   sort?: SearchSort;
   dir?: "asc" | "desc";
   offset?: number;
@@ -311,6 +388,9 @@ export interface DocSearchParams {
 }
 
 const csv = (v: string[] | undefined) => (v?.length ? v.join(",") : undefined);
+
+/** The "empty" choice of an attribute filter (files without a value). */
+export const SEARCH_EMPTY_VALUE = "__empty__";
 
 /** Query string of a search (`GET /projects/:pid/search?…`). */
 export function searchParamsToQuery(p: DocSearchParams): URLSearchParams {
@@ -325,10 +405,13 @@ export function searchParamsToQuery(p: DocSearchParams): URLSearchParams {
   if (!p.folderId) set("folderIds", csv(p.folderIds));
   set("ext", csv(p.ext));
   for (const [k, v] of Object.entries(p.attrs ?? {})) if (v?.trim()) set(`attr.${k}`, v.trim());
+  for (const [k, v] of Object.entries(p.attrValues ?? {})) for (const x of v ?? []) if (x !== "") out.append(`attrIn.${k}`, x);
   for (const [k, v] of Object.entries(p.codes ?? {})) set(`code.${k}`, csv(v?.map((x) => x.trim()).filter(Boolean)));
   set("state", csv(p.states));
   set("suitability", csv(p.suitability));
+  set("securityClass", csv(p.securityClasses));
   set("revision", p.revision?.trim());
+  if (p.latestRevision) set("latest", "1");
   set("uploadedBy", csv(p.uploadedBy));
   set("company", csv(p.companies));
   set("updatedFrom", p.updatedFrom);
@@ -339,6 +422,7 @@ export function searchParamsToQuery(p: DocSearchParams): URLSearchParams {
   set("review", csv(p.review));
   if (p.locked) set("locked", "1");
   if (p.trash) set("trash", "1");
+  if (p.group) set("group", "1");
   if (p.sort) set("sort", p.sort);
   if (p.dir) set("dir", p.dir);
   if (p.offset) set("offset", p.offset);
@@ -368,13 +452,23 @@ export function searchParamsFromQuery(query: Record<string, string | string[] | 
   const attrs: Record<string, string> = {};
   for (const k of Object.keys(query)) if (k.startsWith("attr.") && k.length > 5 && one(k)) attrs[k.slice(5)] = one(k);
   if (Object.keys(attrs).length) p.attrs = attrs;
+  const attrValues: Record<string, string[]> = {};
+  for (const k of Object.keys(query)) {
+    if (!k.startsWith("attrIn.") || k.length <= 7) continue;
+    const v = query[k];
+    const list = (Array.isArray(v) ? v : [v ?? ""]).filter((x) => x !== "").slice(0, 100);
+    if (list.length) attrValues[k.slice(7)] = list;
+  }
+  if (Object.keys(attrValues).length) p.attrValues = attrValues;
   const codes: Record<string, string[]> = {};
   for (const k of Object.keys(query)) if (k.startsWith("code.") && k.length > 5 && list(k).length) codes[k.slice(5)] = list(k).slice(0, 50);
   if (Object.keys(codes).length) p.codes = codes;
   const states = list("state").filter((s): s is FolderState => (SEARCH_STATES as readonly string[]).includes(s));
   if (states.length) p.states = states;
   if (list("suitability").length) p.suitability = list("suitability");
+  if (list("securityClass").length) p.securityClasses = list("securityClass").slice(0, 20);
   if (one("revision")) p.revision = one("revision");
+  if (one("latest") === "1") p.latestRevision = true;
   if (list("uploadedBy").length) p.uploadedBy = list("uploadedBy");
   if (list("company").length) p.companies = list("company");
   for (const k of ["updatedFrom", "updatedTo", "addedFrom", "addedTo"] as const) if (one(k)) p[k] = one(k);
@@ -383,6 +477,7 @@ export function searchParamsFromQuery(query: Record<string, string | string[] | 
   if (review.length) p.review = review;
   if (one("locked") === "1") p.locked = true;
   if (one("trash") === "1") p.trash = true;
+  if (one("group") === "1") p.group = true;
   const sort = one("sort");
   if ((SEARCH_SORTS as readonly string[]).includes(sort)) p.sort = sort as SearchSort;
   if (one("dir") === "asc" || one("dir") === "desc") p.dir = one("dir") as "asc" | "desc";
@@ -396,9 +491,12 @@ export function searchFilterCount(p: DocSearchParams): number {
   return (
     (p.ext?.length ? 1 : 0) +
     Object.values(p.attrs ?? {}).filter((v) => v.trim()).length +
+    Object.values(p.attrValues ?? {}).filter((v) => v.length).length +
+    (p.latestRevision ? 1 : 0) +
     Object.values(p.codes ?? {}).filter((v) => v.length).length +
     (p.states?.length ? 1 : 0) +
     (p.suitability?.length ? 1 : 0) +
+    (p.securityClasses?.length ? 1 : 0) +
     (p.revision?.trim() ? 1 : 0) +
     (p.uploadedBy?.length ? 1 : 0) +
     (p.companies?.length ? 1 : 0) +
@@ -414,6 +512,35 @@ export function searchFilterCount(p: DocSearchParams): number {
 export function savedSearchParams(p: DocSearchParams): DocSearchParams {
   const { offset: _o, limit: _l, ...rest } = p;
   return rest;
+}
+
+// ---- Facets (#191: counts beside each filter value) ---------------------------------------
+
+/** One value of a filter and the files it would give (`label`: a person's or company's name). */
+export interface SearchFacetValue {
+  value: string;
+  count: number;
+  label?: string;
+}
+
+/**
+ * `GET /projects/:pid/search/facets` (same parameters as the search): the number of files the
+ * search gives and, per filter, the values found in scope with their counts. A filter's counts
+ * ignore its own selection (so its other values stay offered); values without files are left out.
+ */
+export interface SearchFacetsDto {
+  total: number;
+  ext: SearchFacetValue[];
+  states: SearchFacetValue[];
+  suitability: SearchFacetValue[];
+  /** Most used revision codes (autocomplete). */
+  revisions: SearchFacetValue[];
+  uploadedBy: SearchFacetValue[];
+  companies: SearchFacetValue[];
+  /** Attribute name → values (SEARCH_EMPTY_VALUE: files without one); list attributes and the most used text values. */
+  attrs: Record<string, SearchFacetValue[]>;
+  /** Naming field → codes. */
+  codes: Record<string, SearchFacetValue[]>;
 }
 
 // ---- Naming standard fields (#191 B7) ------------------------------------------------------

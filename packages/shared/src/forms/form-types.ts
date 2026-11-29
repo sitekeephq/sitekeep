@@ -32,7 +32,8 @@ export const FORM_ITEM_TYPE_LABELS_TR: Record<FormItemType, string> = {
   score: "Puan (hesaplanan)",
 };
 
-export const TABLE_COLUMN_TYPES = ["text", "number", "km", "date", "yes_no", "choice"] as const;
+/** "company": a company of the project (value: its id), e.g. the firm of a labour row (#207). */
+export const TABLE_COLUMN_TYPES = ["text", "number", "km", "date", "yes_no", "choice", "company"] as const;
 export type TableColumnType = (typeof TABLE_COLUMN_TYPES)[number];
 
 export interface FormTableColumn {

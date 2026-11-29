@@ -6,10 +6,11 @@ import {
   TODAY_MINE_GROUPS,
   type ProjectTodayDto,
   type TodayChangeDayDto,
+  type TodayMineGroup,
   type TodayRowDto,
   type TodaySummaryDto,
 } from "@sitekeep/shared";
-import { formatDay, intlLocale } from "../../../shared/api/api";
+import { api, formatDay, intlLocale } from "../../../shared/api/api";
 import { useLabel } from "../../../i18n";
 import { hubApi } from "../../../shared/api/api-hub";
 import { HUB_LABELS } from "../../../app/navigation/nav";
@@ -18,6 +19,10 @@ import { NewRecordDialog } from "../components/NewRecordDialog";
 import { useEmbedded } from "../../../app/context/embedded";
 import { TodaySummary } from "../components/TodaySummary";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
+import { GettingStarted } from "../../projects/components/GettingStarted";
+import { useAuth } from "../../../app/context/auth";
+import { remember, remembered } from "../../../shared/lib/remember";
+import { focusKey, guessFocus, orderGroups, TODAY_FOCI, type TodayFocus } from "../today-focus";
 
 /**
  * Project home "Bugün": what waits for me, what is late, what is due soon and what changed in the
@@ -30,6 +35,16 @@ export function ProjectTodayPage() {
   const project = useProject();
   const { data, error, reload, setData } = useLoad(() => hubApi.today(project.id), [project.id]);
   const [creating, setCreating] = useState(false);
+  // Role-based order of "Bana Düşenler" (#207 §6): guessed from the member's roles, changeable here.
+  const { user } = useAuth();
+  const { data: myRoles } = useLoad(async () => {
+    const [members, roles] = await Promise.all([api.members(project.id), api.roles(project.id)]).catch(() => [[], []] as const);
+    const mine = members.find((m) => m.userId === user?.id)?.roleIds ?? [];
+    return roles.filter((r) => mine.includes(r.id)).map((r) => r.name);
+  }, [project.id, user?.id]);
+  const [chosenFocus, setChosenFocus] = useState(() => remembered(focusKey(project.id)) as TodayFocus | null);
+  const guessed = guessFocus(myRoles ?? []);
+  const focus: TodayFocus = chosenFocus && TODAY_FOCI.includes(chosenFocus) ? chosenFocus : guessed;
   const onSummary = useCallback((summary: TodaySummaryDto) => setData((d) => (d ? { ...d, summary } : d)), [setData]);
 
   return (
@@ -38,11 +53,12 @@ export function ProjectTodayPage() {
         <h1 style={{ margin: 0 }}>{t("today.title")}</h1>
         <span className="muted small">{new Date().toLocaleDateString(intlLocale(), { weekday: "long", day: "numeric", month: "long" })}</span>
         <div className="spacer" />
-        <button className="primary" onClick={() => setCreating(true)}>
+        <button className="primary" data-shortcut="new" onClick={() => setCreating(true)}>
           {ts(HUB_LABELS.newRecord)}
         </button>
       </div>
       {error && <p className="error">{error}</p>}
+      <GettingStarted />
       {data && <TodaySummary projectId={project.id} summary={data.summary} onSummary={onSummary} />}
       {!data && !error && <LoadingIndicator />}
       {data && (
@@ -50,8 +66,25 @@ export function ProjectTodayPage() {
           <section className="card today-card" aria-labelledby="t-mine">
             <h2 id="t-mine">
               {t("today.mine.title")} <span className={`badge${data.counts.mine ? " info" : ""}`}>{data.counts.mine}</span>
+              <select
+                className="today-focus"
+                aria-label={t("today.focus.label")}
+                value={focus}
+                data-testid="today-focus"
+                onChange={(e) => {
+                  const next = e.target.value as TodayFocus;
+                  remember(focusKey(project.id), next);
+                  setChosenFocus(next);
+                }}
+              >
+                {TODAY_FOCI.map((f) => (
+                  <option key={f} value={f}>
+                    {t(`today.focus.${f}`)}
+                  </option>
+                ))}
+              </select>
             </h2>
-            <MineGroups data={data} />
+            <MineGroups data={data} order={orderGroups(focus)} />
           </section>
           <section className="card today-card" aria-labelledby="t-late">
             <h2 id="t-late">
@@ -96,10 +129,10 @@ export function MyItems({ keepSearch, refresh }: { keepSearch?: string; refresh?
   );
 }
 
-function MineGroups({ data, keepSearch }: { data: ProjectTodayDto; keepSearch?: string }) {
+function MineGroups({ data, keepSearch, order = TODAY_MINE_GROUPS }: { data: ProjectTodayDto; keepSearch?: string; order?: readonly TodayMineGroup[] }) {
   const { t } = useTranslation("works");
   const label = useLabel();
-  const groups = TODAY_MINE_GROUPS.filter((g) => data.mine[g].length);
+  const groups = order.filter((g) => data.mine[g].length);
   if (!groups.length) return <p className="muted">{t("today.mine.empty")}</p>;
   return (
     <>

@@ -82,11 +82,6 @@
 .folder-tree .tree-hit:hover .tree-hit-show, .folder-tree .tree-hit-show:focus-visible { opacity: 1; }
 .folder-tree .tree-empty { padding: 4px 14px; margin: 0; }
 /* #207: column chooser. */
-.column-chooser { position: relative; display: inline-block; }
-.column-chooser-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 220px; max-height: 60vh; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--shadow, 0 6px 24px rgba(0, 0, 0, 0.18)); }
-.column-chooser-item { display: flex; gap: 8px; align-items: center; margin: 0; padding: 4px 0; font-weight: normal; cursor: pointer; }
-.column-chooser-menu > button { align-self: flex-start; margin-top: 4px; }
-@media (max-width: 900px) { .column-chooser { display: none; } }
 /* #207: folder picker (Move / Copy). */
 .folder-picker input[type="search"] { margin-bottom: 6px; }
 .folder-picker-list { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; display: flex; flex-direction: column; gap: 1px; }

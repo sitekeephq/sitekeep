@@ -162,7 +162,7 @@ export function WorksHub() {
                 {ts(HUB_LABELS.saveView)}
               </button>
             )}
-            <button className="primary" onClick={() => setDialog("new")}>
+            <button className="primary" data-shortcut="new" onClick={() => setDialog("new")}>
               {ts(HUB_LABELS.newRecord)}
             </button>
           </div>

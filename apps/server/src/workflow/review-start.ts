@@ -100,6 +100,8 @@ export async function prepareReview(ctx: ReviewCtx, a: ProjectAccess, input: Sta
   const tree = await FolderTree.load(db, a.project.id);
   for (const r of rows) {
     if (!tree.byId.has(r.files.folderId)) throw notFound(msg("workflow:entities.version"));
+    // Security class (#279): a file hidden from the caller cannot be sent to review by them.
+    if (tree.fileRestricted(a.principal, r.files, "hideFromOthers")) throw notFound(msg("workflow:entities.version"));
     const perm = tree.permission(a.principal, r.files.folderId);
     if (!can(perm.level, "view")) {
       if (!tree.visible(a.principal, r.files.folderId)) throw notFound(msg("workflow:entities.version"));

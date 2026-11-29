@@ -23,6 +23,12 @@ import { MarkupLayer } from "../model-markup/MarkupLayer";
 import { MarkupPanel } from "../model-markup/MarkupPanel";
 import { ISSUE_TYPES } from "../components/NewIssueDialog";
 import { useModelMarkups } from "../model-markup/useModelMarkups";
+import { ViewerSharingDialog, ViewerToolPanels, type ViewerToolPanel } from "../viewer-saved/ViewerPanels";
+import { viewerSavedApi } from "../viewer-saved/api";
+import { SplitDrawing } from "../components/SplitDrawing";
+import { ClashList } from "../components/ClashList";
+import { ElementMeasures } from "../components/ElementMeasures";
+import { COMPARE_COLORS } from "@sitekeephq/bim-viewer";
 
 const PIN_COLORS: Record<string, string> = {
   open: "#d92d20",
@@ -86,6 +92,16 @@ export function ViewerPage() {
   const appliedView = useRef<string | null>(null);
   // Narrow screens (≤ 900px, CSS) hide the left panel; "Modeller" opens it as a bottom sheet.
   const [modelsOpen, setModelsOpen] = useState(false);
+  // Model tree, element search (selection sets) and saved views (#207): one floating panel at a time.
+  const [toolPanel2, setToolPanel2] = useState<ViewerToolPanel | null>(null);
+  const [sharing, setSharing] = useState(false);
+  // A saved view of the project (`?view=<id>` without `set=`; with `set=` it is a model set's view).
+  const savedViewId = !params.get("set") ? viewParam : null;
+  const appliedSaved = useRef<string | null>(null);
+  // 2D/3D split view: ?split=<drawing version id> ("1" = open, nothing chosen yet).
+  const splitParam = params.get("split");
+  // Clash list beside the 3D view (?clashlist=1 with ?ct=).
+  const clashListOpen = params.get("clashlist") === "1";
   // Model markups (?markup=<id> opens one): list beside the viewer, pins and drawings on the canvas.
   const markupParam = params.get("markup");
   const [markupsOpen, setMarkupsOpen] = useState(!!markupParam);
@@ -209,6 +225,33 @@ export function ViewerPage() {
       await engine.applyRules(view.state.rules, modelFiles);
     })().catch((e: Error) => setError(t("viewer.errors.view", { error: e.message })));
   }, [engine, modelSet, viewParam, loaded, requested, modelFiles]);
+
+  // Saved view (?view= without set=): load its models, then apply camera, visibility, colours and sections once.
+  useEffect(() => {
+    if (!engine || !savedViewId) return;
+    let alive = true;
+    viewerSavedApi.view(project.id, savedViewId).then(
+      async (view) => {
+        if (!alive) return;
+        const missing = view.versionIds.filter((v) => !requested.includes(v));
+        if (missing.length) {
+          setParams((p) => {
+            p.set("v", [...requested, ...missing].join(","));
+            return p;
+          });
+          return;
+        }
+        const key = `${savedViewId}|${loaded.join(",")}`;
+        if (!view.versionIds.every((v) => loaded.includes(v)) || appliedSaved.current === key) return;
+        appliedSaved.current = key;
+        await engine.applyViewpoint(view.viewpoint);
+      },
+      (e: Error) => alive && setError(t("viewerSaved.openFailed", { error: e.message })),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [engine, savedViewId, project.id, requested, loaded, setParams]);
 
   // Clash: load both versions, isolate and colour the pair.
   useEffect(() => {
@@ -376,6 +419,22 @@ export function ViewerPage() {
     });
   }
 
+  function setSplit(value: string | null) {
+    setParams((p) => {
+      if (value) p.set("split", value);
+      else p.delete("split");
+      return p;
+    });
+  }
+
+  function setClashList(on: boolean) {
+    setParams((p) => {
+      if (on) p.set("clashlist", "1");
+      else p.delete("clashlist");
+      return p;
+    });
+  }
+
   function toggleModel(id: string, on: boolean) {
     const next = on ? [...requested, id] : requested.filter((x) => x !== id);
     setParams((p) => {
@@ -435,14 +494,14 @@ export function ViewerPage() {
     return () => window.removeEventListener("keydown", onEsc);
   }, [toolPanel, setToolPanel]);
 
-  const rightOpen = !!(selected || comparing || clash || showAsk || markupsOpen);
+  const rightOpen = !!(selected || comparing || clash || showAsk || markupsOpen || (clashListOpen && viewerClash && ctParam));
 
   const byFolder = groupBy(models ?? [], (m) => m.folderPath);
 
   const versionsByFile = groupBy(allVersions ?? [], (m) => m.fileId);
 
   return (
-    <div className={`viewer model-viewer${rightOpen ? "" : " no-right"}${showAsk || comparing || markupsOpen ? " right-on-phone" : ""}`}>
+    <div className={`viewer model-viewer${rightOpen ? "" : " no-right"}${showAsk || comparing || markupsOpen || selected ? " right-on-phone" : ""}${selected && !showAsk && !comparing && !markupsOpen && !clash && !clashListOpen ? " props-on-phone" : ""}${splitParam ? " split-on" : ""}`}>
       {modelsOpen && <div className="viewer-sheet-backdrop" onClick={() => setModelsOpen(false)} />}
       <aside className={`panel left${modelsOpen ? " sheet-open" : ""}`} aria-label={t("viewer.models")} data-tour="viewer-models">
         <div className="viewer-sheet-head">
@@ -531,6 +590,25 @@ export function ViewerPage() {
           <button className={`wide-tool${markupsOpen ? " primary" : ""}`} onClick={() => (markupsOpen ? closeMarkups() : setMarkupsOpen(true))} disabled={!loaded.length}>
             {t("modelMarkup:toggle")}
           </button>
+          {(["tree", "search", "views"] as const).map((k) => (
+            <button
+              key={k}
+              className={`wide-tool${toolPanel2 === k ? " primary" : ""}`}
+              aria-pressed={toolPanel2 === k}
+              onClick={() => setToolPanel2((cur) => (cur === k ? null : k))}
+              disabled={!loaded.length && k !== "views"}
+            >
+              {t(`viewerSaved.panels.${k}`)}
+            </button>
+          ))}
+          <button className={`wide-tool${splitParam ? " primary" : ""}`} aria-pressed={!!splitParam} onClick={() => setSplit(splitParam ? null : "1")}>
+            {t("split.toggle")}
+          </button>
+          {viewerClash && ctParam && (
+            <button className={`wide-tool${clashListOpen ? " primary" : ""}`} aria-pressed={clashListOpen} onClick={() => setClashList(!clashListOpen)}>
+              {t("clashList.toggle")}
+            </button>
+          )}
           <button className={askOpen ? "primary" : ""} onClick={() => setAskOpen((v) => !v)} disabled={!loaded.length} title={t("viewer.askHint")}>
             {t("viewer.actions.ask")}
           </button>
@@ -538,12 +616,21 @@ export function ViewerPage() {
             <MoreMenu
               items={[
                 ...(loaded.length ? [{ key: "markups" as const, label: t("modelMarkup:toggle"), checked: markupsOpen }] : []),
+                ...(loaded.length
+                  ? (["tree", "search"] as const).map((k) => ({ key: `panel_${k}` as const, label: t(`viewerSaved.panels.${k}`), checked: toolPanel2 === k }))
+                  : []),
+                { key: "panel_views" as const, label: t("viewerSaved.panels.views"), checked: toolPanel2 === "views" },
+                { key: "split" as const, label: t("split.toggle"), checked: !!splitParam },
                 ...viewerMoreItems(loaded.length > 0, fourD).filter((i) => i.key !== "four_d" || planningFourD),
                 ...(loaded.length ? toolMoreItems(viewerTools.state) : []),
               ]}
               onSelect={(key) => {
                 if (isToolMoreKey(key)) viewerTools.command(key);
                 else if (key === "markups") (markupsOpen ? closeMarkups() : setMarkupsOpen(true));
+                else if (key === "panel_tree" || key === "panel_search" || key === "panel_views") {
+                  const k = key.slice(6) as ViewerToolPanel;
+                  setToolPanel2((cur) => (cur === k ? null : k));
+                } else if (key === "split") setSplit(splitParam ? null : "1");
                 else if (key === "pin_issue") void newIssue(true);
                 else if (key === "view_issue") void newIssue(false);
                 else setFourD((v) => !v);
@@ -568,6 +655,40 @@ export function ViewerPage() {
           branding={<BrandMark size={22} />}
           aboutText={viewerAboutText()}
         />
+        {toolPanel2 && (
+          <ViewerToolPanels
+            panel={toolPanel2}
+            engine={engine}
+            loaded={loaded}
+            ready={requested.length > 0 && requested.every((id) => loaded.includes(id))}
+            activeViewId={savedViewId}
+            classLabel={viewerClassLabel}
+            onActiveView={(id) =>
+              setParams((p) => {
+                p.delete("set");
+                if (id) p.set("view", id);
+                else p.delete("view");
+                return p;
+              })
+            }
+            onShare={() => setSharing(true)}
+            onClose={() => setToolPanel2(null)}
+          />
+        )}
+        {comparing && cmpResult && (
+          <div className="cmp-canvas-legend" role="group" aria-label={t("compareLegend.label")} data-testid="compare-legend">
+            {(["added", "changed", "removed"] as const).map((k) => (
+              <span key={k}>
+                <span className="cmp-legend" style={{ background: COMPARE_COLORS[k] }} aria-hidden="true" />
+                {t(`compareLegend.${k}`)} {cmpResult[k].length}
+              </span>
+            ))}
+            <span>
+              <span className="cmp-legend cmp-legend-unchanged" aria-hidden="true" />
+              {t("compareLegend.unchanged")} {cmpResult.unchanged}
+            </span>
+          </div>
+        )}
         {fourD && planningFourD && engine && loaded.length > 0 && (
           <planningFourD.FourDPanel engine={engine} loaded={loaded} hasSelection={!!selected} selected={selected} onClose={() => setFourD(false)} />
         )}
@@ -578,6 +699,7 @@ export function ViewerPage() {
           </div>
         )}
       </div>
+      {splitParam && <SplitDrawing versionId={splitParam === "1" ? null : splitParam} onPick={(id) => setSplit(id ?? "1")} onClose={() => setSplit(null)} />}
       {rightOpen && (
         <aside className="panel right">
           {markupsOpen && <MarkupPanel mm={markups} onClose={closeMarkups} />}
@@ -590,6 +712,19 @@ export function ViewerPage() {
               onVersion={setAskVersion}
               onIssue={(g, title, d) => void issueFor(g, title, d)}
               onClose={() => setAskOpen(false)}
+            />
+          )}
+          {clashListOpen && viewerClash && ctParam && (
+            <ClashList
+              testId={ctParam}
+              activeId={clashParam}
+              onPick={(id) =>
+                setParams((p) => {
+                  p.set("clash", id);
+                  return p;
+                })
+              }
+              onClose={() => setClashList(false)}
             />
           )}
           {clash && viewerClash && (
@@ -622,6 +757,7 @@ export function ViewerPage() {
             />
           )}
           {selected && <PropertiesPanel selected={selected} classLabel={viewerClassLabel} onClose={() => void engine?.highlighter.clear("select")} />}
+          {selected && <ElementMeasures versionId={selected.modelId} guid={selected.globalId} />}
         </aside>
       )}
       {savingView && modelSet && engine && (
@@ -645,6 +781,7 @@ export function ViewerPage() {
           }}
         />
       )}
+      {sharing && <ViewerSharingDialog onClose={() => setSharing(false)} />}
       {comparePick && <CompareDialog versions={comparePick} onClose={() => setComparePick(null)} onStart={startCompare} />}
       {creating && engine && (
         <NewIssueDialog
@@ -671,7 +808,7 @@ function ModelRow({
   onToggle(on: boolean): void;
   onCompare?: () => void;
 }) {
-  const { t } = useTranslation(["coordination", "common"]);
+  const { t } = useTranslation(["coordination", "common", "documents"]);
   return (
     <label className="model-item" style={{ margin: 0, color: "inherit", fontSize: 13 }}>
       <input type="checkbox" aria-label={`${model.fileName} V${model.version}`} checked={checked} onChange={(e) => onToggle(e.target.checked)} disabled={model.derivativeStatus !== "ready"} />
@@ -679,7 +816,7 @@ function ModelRow({
         <div style={{ wordBreak: "break-all" }}>{model.fileName}</div>
         <div className="muted small">
           V{model.version} · {formatDate(model.uploadedAt)}
-          {model.derivativeStatus !== "ready" && <span className="badge warn" style={{ marginLeft: 4 }}>{model.derivativeStatus}</span>}
+          {model.derivativeStatus !== "ready" && <span className="badge warn" style={{ marginLeft: 4 }}>{model.derivativeStatus === "failed" ? t("documents:derivative.status.failed") : t("documents:derivative.status.processing")}</span>}
         </div>
       </div>
       {onCompare && (

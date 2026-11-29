@@ -14,7 +14,8 @@
         "exported": "Proje dışa aktarıldı",
         "export_downloaded": "Proje dışa aktarımı indirildi",
         "export_deleted": "Proje dışa aktarımı silindi",
-        "imported": "Proje bir dışa aktarımdan geri yüklendi"
+        "imported": "Proje bir dışa aktarımdan geri yüklendi",
+        "security_classes_updated": "Güvenlik sınıfları değişti"
       },
       "member": {
         "added": "Üye eklendi",
@@ -35,7 +36,8 @@
         "settings_updated": "Klasör ayarı değişti",
         "materialized": "Klasör oluşturuldu (ilk dosya)",
         "owner_team_set": "Sahip görev ekibi değişti",
-        "naming_changed": "Klasörün isimlendirme standardı değişti"
+        "naming_changed": "Klasörün isimlendirme standardı değişti",
+        "security_class_changed": "Klasörün güvenlik sınıfı değişti"
       },
       "naming": {
         "created": "İsimlendirme standardı eklendi",
@@ -55,7 +57,9 @@
         "attributes_updated": "Dosya öznitelikleri değişti",
         "viewed": "Dosya görüntülendi",
         "moved": "Dosya taşındı",
-        "codes_changed": "Kodlar değişti"
+        "codes_changed": "Kodlar değişti",
+        "class_access": "Sınıflı dosyaya erişildi",
+        "security_class_changed": "Dosyanın güvenlik sınıfı değişti"
       },
       "attribute": {
         "created": "Öznitelik eklendi",
@@ -336,6 +340,9 @@
         "created": "Otomatik inceleme kuralı oluşturuldu",
         "updated": "Otomatik inceleme kuralı değişti",
         "deleted": "Otomatik inceleme kuralı silindi"
+      },
+      "share": {
+        "refused": "Paylaşım bağlantısı güvenlik sınıfı nedeniyle verilmedi"
       }
     },
     "columns": {
@@ -391,7 +398,8 @@
       "address": "Adres",
       "skipped": "Atlanan",
       "mode": "Kip",
-      "method": "Yöntem"
+      "method": "Yöntem",
+      "securityClass": "Güvenlik Sınıfı"
     },
     "detailValues": {
       "provider": {
@@ -526,6 +534,17 @@
       "hint": "Sütunlar: e-posta, ad, firma, rol. Hesabı olanlar hemen eklenir, diğerlerine davet gider. Düğmeye basana kadar hiçbir şey gönderilmez.",
       "action_one": "{{count}} kişiyi davet et",
       "action_other": "{{count}} kişiyi davet et"
+    },
+    "companyChange": {
+      "title": "Firma değiştirilsin mi?",
+      "confirm": "{{name}} \"{{from}}\" firmasından \"{{to}}\" firmasına geçecek. Firmaya verilen izinler de buna göre değişir.",
+      "go": "Firmayı Değiştir"
+    },
+    "adminChange": {
+      "grantTitle": "Proje yöneticisi yapılsın mı?",
+      "grant": "{{name}} bu projede üyeleri, izinleri ve ayarları yönetebilecek.",
+      "revokeTitle": "Proje yöneticiliği kaldırılsın mı?",
+      "revoke": "{{name}} bu projenin üyelerini, izinlerini ve ayarlarını artık yönetemeyecek."
     }
   },
   "naming": {

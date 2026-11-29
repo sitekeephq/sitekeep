@@ -206,6 +206,8 @@ export async function copyApprovedFiles(ctx: ReviewCtx, review: ReviewRow, actor
               ...(documentCode ? { documentCode } : {}),
               // A new approved version is current again (withdrawn / superseded no longer apply).
               ...(existing.cdeStatus ? { cdeStatus: null } : {}),
+              // Security class (#279): the approved copy is never less protected than its source.
+              securityClass: tree.copyClass(row.files, existing.folderId, existing.securityClass),
             })
             .where(eq(files.id, existing.id))
             .returning();
@@ -222,6 +224,8 @@ export async function copyApprovedFiles(ctx: ReviewCtx, review: ReviewRow, actor
             containerId: row.files.containerId,
             documentCode,
             nameFields,
+            // Security class (#279): a Hassas WIP file stays Hassas in Shared / Published.
+            securityClass: tree.copyClass(row.files, targetId),
             createdBy: review.createdBy,
           })
           .returning();

@@ -10,25 +10,8 @@ import "../record-list-number.css";
 /** Optional columns of the list (number, title and status are always shown). */
 export const WORK_COLUMNS = ["type", "party", "ball", "assignee", "due", "date"] as const;
 export type WorkColumn = (typeof WORK_COLUMNS)[number];
-const COLUMN_STORAGE = "works.columns";
-
-/** The columns the user picked (kept in this browser; all of them when nothing was saved). */
-export function loadColumns(): Set<WorkColumn> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(COLUMN_STORAGE) ?? "null") as unknown;
-    if (Array.isArray(raw)) return new Set(WORK_COLUMNS.filter((c) => raw.includes(c)));
-  } catch {
-    /* storage unavailable: show everything */
-  }
-  return new Set(WORK_COLUMNS);
-}
-export function saveColumns(cols: Set<WorkColumn>): void {
-  try {
-    localStorage.setItem(COLUMN_STORAGE, JSON.stringify([...cols]));
-  } catch {
-    /* a per-browser convenience only */
-  }
-}
+/** Browser storage key of the shown optional columns (a JSON array of keys). */
+export const WORK_COLUMN_STORAGE = "works.columns";
 
 interface WorkGroup {
   key: string;

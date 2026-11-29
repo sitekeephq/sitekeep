@@ -49,6 +49,36 @@ export interface FormSummary {
   assigneeUserId?: string | null;
 }
 
+/** A photo answer of a form (Fotoğraflar gallery, Field 0.10.0). */
+export interface FormPhoto {
+  attachmentId: string;
+  formId: string;
+  /** Form number and template name ("GSR-0003 Günlük Şantiye Raporu"). */
+  title: string;
+  /** The item the photo answers. */
+  itemLabel: string;
+  takenAt: Date;
+  /** Image address (same-origin API). */
+  url: string;
+  /** The form's page. */
+  link: string;
+  /** The caller may change the tags (project administrator, the form's author or assignee). */
+  canTag: boolean;
+}
+
+/** A form item an issue was opened from (issue page, Field 0.10.0). */
+export interface FormIssueRef {
+  formId: string;
+  number: string;
+  /** Template name. */
+  name: string;
+  status: FormStatus;
+  itemLabel: string;
+  /** Table row (0-based) the issue is about, or null. */
+  row: number | null;
+  link: string;
+}
+
 /**
  * What a module's project-template handler gets (template format v2, docs/features/PROJECT_TEMPLATES.md):
  * the new project and what the core created from the template. Called once per part after the project
@@ -99,6 +129,12 @@ export interface Capabilities {
     /** The user's drafts in a project (made by them, or assigned to them), newest first. */
     drafts(db: Db, projectId: string, userId: string, limit: number): Promise<FormSummary[]>;
     link(projectId: string, formId: string): string;
+    /** Photo answers of the project's forms the caller may see, newest first (Field 0.10.0; optional). */
+    photos?(db: Db, access: ProjectAccess, limit: number): Promise<FormPhoto[]>;
+    /** One photo answer of the project's forms (tag rights), or null (Field 0.10.0; optional). */
+    photo?(db: Db, access: ProjectAccess, attachmentId: string): Promise<FormPhoto | null>;
+    /** Form items the issue was opened from (Field 0.10.0; optional). */
+    issueForms?(db: Db, projectId: string, issueId: string): Promise<FormIssueRef[]>;
   };
   /** Planning: programmes (İş Programı) and their 4D links, for 5D cost and labels. */
   "planning.schedules": {

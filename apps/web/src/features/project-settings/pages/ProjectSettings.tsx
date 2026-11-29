@@ -391,7 +391,17 @@ function Members() {
               <td data-label={t("members.columns.company")}>
                 <select
                   value={m.companyId ?? ""}
-                  onChange={(e) => void act(() => api.updateMember(project.id, m.userId, { companyId: e.target.value || null }))}
+                  onChange={(e) => {
+                    // A change of company moves the person's rights with it: asked first (#207 §5).
+                    const companyId = e.target.value || null;
+                    const to = companies?.find((c) => c.id === companyId)?.name ?? "—";
+                    const from = companies?.find((c) => c.id === m.companyId)?.name ?? "—";
+                    void confirm({
+                      title: t("members.companyChange.title"),
+                      message: t("members.companyChange.confirm", { name: m.name, from, to }),
+                      confirmLabel: t("members.companyChange.go"),
+                    }).then((ok) => void (ok && act(() => api.updateMember(project.id, m.userId, { companyId }))));
+                  }}
                 >
                   <option value="">—</option>
                   {companies?.map((c) => (
@@ -415,7 +425,14 @@ function Members() {
                   style={{ width: "auto" }}
                   aria-label={t("members.projectAdminLabel", { name: m.name })}
                   checked={m.isProjectAdmin}
-                  onChange={(e) => void act(() => api.updateMember(project.id, m.userId, { isProjectAdmin: e.target.checked }))}
+                  onChange={(e) => {
+                    const isProjectAdmin = e.target.checked;
+                    void confirm({
+                      title: t(isProjectAdmin ? "members.adminChange.grantTitle" : "members.adminChange.revokeTitle"),
+                      message: t(isProjectAdmin ? "members.adminChange.grant" : "members.adminChange.revoke", { name: m.name }),
+                      danger: !isProjectAdmin,
+                    }).then((ok) => void (ok && act(() => api.updateMember(project.id, m.userId, { isProjectAdmin }))));
+                  }}
                 />
               </td>
               <td className="pc-actions">

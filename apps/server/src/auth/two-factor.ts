@@ -10,12 +10,12 @@
  */
 import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
-import type { SignInSecuritySettings, TwoFactorSetupDto } from "@sitekeep/shared";
+import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import type { SignInSecuritySettings, TwoFactorRequiredBy, TwoFactorSetupDto } from "@sitekeep/shared";
 import { decryptSecret, encryptSecret } from "../core/platform/secrets.js";
 import { registerAnonymiseHook } from "../privacy/subject/anonymise.js";
 import type { Db } from "../db/index.js";
-import { userTwoFactor } from "../db/schema.js";
+import { projectMembers, users, userTwoFactor } from "../db/schema.js";
 import { hashRecoveryCode, newRecoveryCodes, newTotpSecret, otpauthUrl, qrDataUrl, verifyTotp } from "./totp.js";
 
 export type TwoFactorRow = typeof userTwoFactor.$inferSelect;
@@ -34,9 +34,47 @@ export async function twoFactorEnabled(db: Db, userId: string): Promise<boolean>
   return !!(await twoFactorOf(db, userId))?.enabledAt;
 }
 
-/** The administrator's rule ("admins" / "all") covers this user. */
+/** The administrator's global rule ("admins" / "all") covers this user. */
 export function twoFactorRequired(settings: SignInSecuritySettings, user: { isAdmin: boolean }): boolean {
   return settings.requireTwoFactor === "all" || (settings.requireTwoFactor === "admins" && user.isAdmin);
+}
+
+/**
+ * Which of the administrator's rules requires two-factor for this user, or null: everyone,
+ * administrators, their company (their own, or one they represent in a project) or a project they
+ * are a member of.
+ */
+export async function twoFactorRequiredBy(
+  db: Db,
+  settings: SignInSecuritySettings,
+  user: { id: string; isAdmin: boolean },
+): Promise<TwoFactorRequiredBy | null> {
+  if (settings.requireTwoFactor === "all") return "all";
+  if (settings.requireTwoFactor === "admins" && user.isAdmin) return "admins";
+  const companyIds = settings.requireTwoFactorCompanyIds;
+  const projectIds = settings.requireTwoFactorProjectIds;
+  if (companyIds.length) {
+    const [own] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.id, user.id), inArray(users.companyId, companyIds)));
+    if (own) return "company";
+    const [represented] = await db
+      .select({ id: projectMembers.projectId })
+      .from(projectMembers)
+      .where(and(eq(projectMembers.userId, user.id), inArray(projectMembers.companyId, companyIds)))
+      .limit(1);
+    if (represented) return "company";
+  }
+  if (projectIds.length) {
+    const [member] = await db
+      .select({ id: projectMembers.projectId })
+      .from(projectMembers)
+      .where(and(eq(projectMembers.userId, user.id), inArray(projectMembers.projectId, projectIds)))
+      .limit(1);
+    if (member) return "project";
+  }
+  return null;
 }
 
 /**

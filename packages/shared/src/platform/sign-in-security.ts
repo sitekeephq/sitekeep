@@ -19,7 +19,20 @@ export interface SignInSecuritySettings {
   sessionIdleHours: number;
   /** "admins": system administrators; "all": everyone. They enrol at their next sign-in. */
   requireTwoFactor: TwoFactorRequirement;
+  /**
+   * Also required for the people of these companies: their own company, or the company they represent
+   * in a project. Applies whatever `requireTwoFactor` says.
+   */
+  requireTwoFactorCompanyIds: string[];
+  /** Also required for the members of these projects. */
+  requireTwoFactorProjectIds: string[];
 }
+
+/** Why two-factor is required for an account (GET /auth/two-factor); null when it is not. */
+export type TwoFactorRequiredBy = "all" | "admins" | "company" | "project";
+
+/** At most this many companies and projects in each list. */
+export const TWO_FACTOR_SCOPE_MAX = 500;
 
 export const SIGN_IN_SECURITY_DEFAULTS: SignInSecuritySettings = {
   failureLimit: 10,
@@ -28,6 +41,8 @@ export const SIGN_IN_SECURITY_DEFAULTS: SignInSecuritySettings = {
   sessionAbsoluteDays: 14,
   sessionIdleHours: 12,
   requireTwoFactor: "off",
+  requireTwoFactorCompanyIds: [],
+  requireTwoFactorProjectIds: [],
 };
 
 /** Allowed range of each number (inclusive). */
@@ -37,7 +52,20 @@ export const SIGN_IN_SECURITY_LIMITS = {
   failureWindowMinutes: [1, 1440],
   sessionAbsoluteDays: [1, 90],
   sessionIdleHours: [0, 720],
-} as const satisfies Record<Exclude<keyof SignInSecuritySettings, "requireTwoFactor">, readonly [number, number]>;
+} as const satisfies Record<
+  Exclude<keyof SignInSecuritySettings, "requireTwoFactor" | "requireTwoFactorCompanyIds" | "requireTwoFactorProjectIds">,
+  readonly [number, number]
+>;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A stored list of ids → unique, lower-case UUIDs, at most TWO_FACTOR_SCOPE_MAX. */
+export function normalizeIdList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out = new Set<string>();
+  for (const v of value) if (typeof v === "string" && UUID.test(v.trim())) out.add(v.trim().toLowerCase());
+  return [...out].slice(0, TWO_FACTOR_SCOPE_MAX);
+}
 
 export const TWO_FACTOR_REQUIREMENTS: readonly TwoFactorRequirement[] = ["off", "admins", "all"];
 
@@ -49,6 +77,8 @@ export function normalizeSignInSecurity(stored: Partial<SignInSecuritySettings> 
     if (typeof v === "number" && Number.isFinite(v)) out[key] = Math.min(max, Math.max(min, Math.round(v)));
   }
   if (stored?.requireTwoFactor && TWO_FACTOR_REQUIREMENTS.includes(stored.requireTwoFactor)) out.requireTwoFactor = stored.requireTwoFactor;
+  out.requireTwoFactorCompanyIds = normalizeIdList(stored?.requireTwoFactorCompanyIds);
+  out.requireTwoFactorProjectIds = normalizeIdList(stored?.requireTwoFactorProjectIds);
   return out;
 }
 
@@ -70,6 +100,8 @@ export interface TwoFactorStatusDto {
   enabled: boolean;
   /** Required for this account by the administrator (it cannot be turned off). */
   required: boolean;
+  /** Which rule requires it: everyone, administrators, the person's company or one of their projects. */
+  requiredBy: TwoFactorRequiredBy | null;
   recoveryCodesLeft: number;
   enabledAt: string | null;
 }

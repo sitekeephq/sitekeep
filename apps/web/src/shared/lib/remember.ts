@@ -66,3 +66,11 @@ export function rememberHubFilters(pid: string, view: string, filters: Record<st
   const clean = filtersOfSearch(new URLSearchParams(filters));
   write(HUB_FILTERS_KEY(pid, view), Object.keys(clean).length ? JSON.stringify(clean) : null);
 }
+
+/** A small per-browser flag or value under its own key (closed hints, dismissed lists). */
+export function remembered(key: string): string | null {
+  return read(key);
+}
+export function remember(key: string, value: string | null) {
+  write(key, value);
+}

@@ -591,8 +591,6 @@
     "more_other": "{{count}} klasör daha var: aramayı daraltın."
   },
   "columnsChooser": {
-    "button": "Sütunlar",
-    "hint": "Listenin sütunlarını seçin",
     "reset": "Hepsini göster, genişlikleri sıfırla"
   },
   "bulk": {
@@ -695,7 +693,8 @@
     "deletedAt": "Silinme",
     "snippet": "<m>İçerikte: </m>{{snippet}}",
     "ocr": "OCR",
-    "ocrHint": "Bu metin taranmış sayfadan OCR ile okundu; harf hataları olabilir."
+    "ocrHint": "Bu metin taranmış sayfadan OCR ile okundu; harf hataları olabilir.",
+    "otherFormats": "Diğer biçimler:"
   },
   "description": {
     "placeholder": "Açıklama girin",
@@ -810,7 +809,11 @@
       "truncated": "Bir klasörde {{max}} dosyadan fazlası var: yalnız ilk {{max}} dosya alındı. Kalanını ikinci turda yükleyin.",
       "emptyFolder": "Klasörde yüklenecek dosya yok."
     },
-    "linkCopied": "Bağlantı kopyalandı."
+    "linkCopied": "Bağlantı kopyalandı.",
+    "emptyActions": {
+      "upload": "Dosya Yükle",
+      "newFolder": "Klasör Oluştur"
+    }
   },
   "transfer": {
     "moveTitle": "Dosyayı taşı",
@@ -1116,7 +1119,8 @@
       "not": "NOT (DEĞİL) dışarıda bırakır — istasyon NOT taslak. Parantez gruplar: (A OR B) NOT C.",
       "phrase": "\"Tırnak\" tam ifadeyi bulur: \"zemin etüdü\".",
       "wildcard": "* herhangi karakterlerin yerini tutar: rapor*, P01*. İçerikte kelime, * ile başlamıyorsa terimle başlamalıdır.",
-      "codes": "Kodlar - _ . / işaretlerinden bölünür: DOC-01-A, içinde DOC, 01 ve A geçen dosyaları bulur."
+      "minus": "Kelimenin başına - koymak da dışarıda bırakır: istasyon -taslak.",
+      "codes": "Kodlar tek terim olarak aranır: K-401, adında ya da içeriğinde K-401 (K_401, K.401) geçen dosyaları bulur. Kodu ya da adı tam tutan dosya en üstte gelir."
     },
     "scope": {
       "title": "Nerede",
@@ -1132,6 +1136,12 @@
     "contentHint": "Dosyaların metninde de ara (PDF, Office, çizim, tablo, metin).",
     "trash": "Silinen Öğeler",
     "trashHint": "Bunun yerine çöp kutusunda ara (proje yöneticileri).",
+    "group": "Aynı Doküman Koduna Göre Grupla",
+    "groupHint": "Aynı kodlu dosyalar (PDF ve DWG gibi) tek sonuç olarak listelenir; diğer biçimler altında görünür.",
+    "invalid": "Sorgu anlaşılamadı: {{detail}}",
+    "invalidOperator": "\"{{token}}\" tek başına ya da sonda kullanılamaz; yanına aranacak bir kelime yazın.",
+    "invalidParens": "parantezler eşleşmiyor ya da boş.",
+    "invalidEmpty": "aranacak bir kelime yok.",
     "recent": "Son aramalar",
     "filtersOnly": "(yalnız filtre)",
     "filterCount_one": "{{count}} filtre",
@@ -1139,7 +1149,6 @@
     "filters": {
       "title": "Filtreler",
       "fileTypes": "Dosya türleri",
-      "otherTypes": "Diğer türler (ör. rvt, zip) + Enter",
       "state": "ISO 19650 durumu",
       "suitability": "Statü (suitability)",
       "revision": "Revizyon",
@@ -1163,7 +1172,22 @@
       "nameFields": "İsimlendirme alanları",
       "nameFieldsHint": "Dosya adından okunan kodlar (projenin isimlendirme standardı). Aynı alanda birden çok kod: biri yeterli; farklı alanlar: hepsi.",
       "nameFieldAdd": "+ Kod seç",
-      "nameFieldsPending": "{{count}} dosyanın adı henüz okunuyor; sonuçlar birkaç dakika içinde tamamlanır."
+      "nameFieldsPending": "{{count}} dosyanın adı henüz okunuyor; sonuçlar birkaç dakika içinde tamamlanır.",
+      "noValues": "Kapsamda değer yok.",
+      "removeValue": "{{value}} filtresini kaldır",
+      "findValue": "{{name}} içinde bul",
+      "closeList": "Listeyi Kapat",
+      "emptyValue": "(boş)",
+      "latest": "Yalnız Son Revizyon",
+      "latestHint": "Aynı dokümanın kopyalarından (inceleme kopyaları) yalnız en son değişeni listelenir.",
+      "preset_week": "Son 7 gün",
+      "preset_month": "Bu ay",
+      "preset_year": "Bu yıl",
+      "clearAll": "Tümünü temizle",
+      "findPlaceholder_one": "{{count}} değer içinde ara…",
+      "findPlaceholder_other": "{{count}} değer içinde ara…",
+      "moreValues_one": "+{{count}} değer daha; yazarak daraltın.",
+      "moreValues_other": "+{{count}} değer daha; yazarak daraltın."
     },
     "save": "Aramayı Kaydet",
     "saveName": "Aramanın adı",
@@ -1195,7 +1219,10 @@
       "apply_other": "{{count}} klasörü kullan",
       "expand": "Aç",
       "collapse": "Kapat"
-    }
+    },
+    "liveCountHint": "Şu anki metin ve filtrelerle bulunacak dosya sayısı.",
+    "liveCount_one": "~{{count}} dosya",
+    "liveCount_other": "~{{count}} dosya"
   },
   "quick": {
     "favourites": "Favoriler",
@@ -1211,6 +1238,7 @@
   "stamps": {
     "approved": "Onaylandı",
     "approved_with_comments": "Şartlı Onaylandı",
+    "revise": "Revize",
     "rejected": "Reddedildi",
     "reviewed": "İncelendi",
     "for_information": "Bilgi İçin",
@@ -1290,5 +1318,47 @@
     },
     "noRecord": "— Kayda bağlama —",
     "recordHint": "Dış gönderim bu kaydın altında görünür; alıcı bazında görüldü / indirildi bilgisi kayıtta da izlenir."
+  },
+  "undo": {
+    "fileDeleted": "\"{{name}}\" silindi.",
+    "filesDeleted_one": "{{count}} dosya silindi.",
+    "filesDeleted_other": "{{count}} dosya silindi.",
+    "filesMoved_one": "{{count}} dosya \"{{folder}}\" klasörüne taşındı.",
+    "filesMoved_other": "{{count}} dosya \"{{folder}}\" klasörüne taşındı.",
+    "folderDeleted": "\"{{name}}\" klasörü silindi."
+  },
+  "securityClass": {
+    "label": "Güvenlik sınıfı",
+    "inherit": "Üst klasörden ({{name}})",
+    "inheritFile": "Klasörden ({{name}})",
+    "inheritedSuffix": "(klasörden)",
+    "help": "Sınıfı yükseltebilirsiniz; düşürmeyi ve gizleyen bir sınıf (Hassas) vermeyi yalnız proje yöneticisi yapar.",
+    "helpAdmin": "Sınıfı düşürmek yalnız proje yöneticisine açık; her değişiklik aktivite kaydına yazılır.",
+    "column": "Sınıf",
+    "any": "Tümü",
+    "shareWarning": "{{names}}: {{class}} sınıfında. Dışarıya paylaşım yalnız sınıfın izin verdiği rollere açık.",
+    "downloadBlocked": "Bu dosyanın güvenlik sınıfı indirmeye izin vermiyor.",
+    "settings": {
+      "title": "Güvenlik sınıfları (ISO 19650-5)",
+      "intro": "Klasör ve belgelere verilen sınıflar. Klasörün sınıfı alt klasörlere ve dosyalara geçer; bir dosya daha yükseğe çıkarılabilir, düşürmeyi yalnız proje yöneticisi yapar. Proje yöneticileri her kuraldan muaftır.",
+      "code": "Kod",
+      "name": "Ad",
+      "rank": "Sıra",
+      "rules": "Kurallar",
+      "allowedRoles": "İzin verilen roller",
+      "noRoles": "Yalnız proje yöneticileri",
+      "add": "Sınıf ekle",
+      "remove": "Kaldır",
+      "save": "Kaydet",
+      "saved": "Kaydedildi.",
+      "rule": {
+        "hideFromOthers": "Diğerlerinden gizle",
+        "restrictDownload": "İndirme kısıtlı",
+        "restrictShare": "Paylaşım kısıtlı",
+        "restrictOutbound": "Dış bağlantı kısıtlı (MCP, Forma, yapay zekâ)",
+        "watermark": "Filigran",
+        "logAccess": "Her erişimi kaydet"
+      }
+    }
   }
 }

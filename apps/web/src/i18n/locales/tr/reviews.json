@@ -48,6 +48,9 @@
     "chips": {
       "search": "Ara: \"{{query}}\"",
       "field": "{{field}}: {{value}}"
+    },
+    "emptyActions": {
+      "files": "Dokümanlara Git"
     }
   },
   "detail": {
@@ -57,7 +60,9 @@
     },
     "actions": {
       "cancel": "İptal Et",
-      "reassign": "Atananları Değiştir"
+      "reassign": "Atananları Değiştir",
+      "returnStep": "Önceki Adıma Döndür",
+      "addFiles": "Dosya Ekle"
     },
     "approvedTo": "Onaylananlar →",
     "marks": {
@@ -67,6 +72,10 @@
     "timeline": {
       "title": "Zaman Çizelgesi",
       "system": "Sistem"
+    },
+    "returnStep": {
+      "title": "Önceki Adıma Döndür",
+      "message": "İnceleme \"{{step}}\" adımına döner. O adımın ve bu adımın yanıtları geri alınır (geçmişte kalır), o adımdakilere yeniden sorulur. Gerekçe:"
     }
   },
   "behalf": {
@@ -88,7 +97,11 @@
     "completed": "İnceleme tamamlandı",
     "cancel": "İnceleme iptal edildi",
     "reassign": "\"{{step}}\" atananları değişti",
-    "note": "Not eklendi"
+    "note": "Not eklendi",
+    "returnStep": "\"{{from}}\" adımından \"{{step}}\" adımına geri gönderildi",
+    "filesAdded_one": "{{count}} dosya eklendi",
+    "filesAdded_other": "{{count}} dosya eklendi",
+    "filesRemoved": "Dosya çıkarıldı: {{name}}"
   },
   "steps": {
     "badges": {
@@ -155,5 +168,43 @@
     "waiting": "Henüz SiteKeep'te olmayan dosya: {{count}}. Her biri geldiğinde bağlanır (Autodesk'ten Getir ya da klasör eşlemesi).",
     "linked": "SiteKeep'te",
     "fileWaiting": "Dosya Bekleniyor"
+  },
+  "workspace": {
+    "title": "İnceleme Görünümü",
+    "hint": "Bu incelemenin dosyaları yan yana. Burada yapılan işaretlemeler ve kaşeler incelemede kalır; yalnız aktarılınca dosyaya geçer.",
+    "open": "Yan Yana Göster",
+    "close": "Gizle",
+    "left": "Sol",
+    "right": "Sağ",
+    "none": "—",
+    "syncScroll": "Birlikte Kaydır",
+    "noPreview": "Bu dosya türü için önizleme yok.",
+    "openViewer": "Görüntüleyicide Aç",
+    "cadUnavailable": "Çizim bu bölmede gösterilemiyor (önizleme hazır değil ya da dosyayı görme yetkiniz yok).",
+    "download": "İndir",
+    "tools": {
+      "none": "Seç",
+      "stamp": "Kaşe",
+      "cloud": "Bulut",
+      "text": "Not"
+    },
+    "stampKind": "Kaşe türü",
+    "notePrompt": "Not metni",
+    "markups": {
+      "title": "İnceleme İşaretlemeleri",
+      "empty": "Bu dosyada henüz işaretleme yok.",
+      "release": "Dosyaya Aktar",
+      "released": "Aktarıldı",
+      "delete": "Sil",
+      "page": "s. {{page}}",
+      "releaseTitle": "İşaretlemeyi Aktar",
+      "releaseMessage": "İşaretleme dosyanın kendi işaretlemelerine katılır ve inceleme dışında da görünür. Bu işlem denetim kaydına yazılır."
+    },
+    "files": {
+      "remove": "Çıkar",
+      "removeTitle": "Dosyayı İncelemeden Çıkar",
+      "removeMessage": "\"{{name}}\" incelemeden çıkar; yanıtları geçmişte kalır. Gerekçe:",
+      "added": "Dosyalar incelemeye eklendi."
+    }
   }
 }

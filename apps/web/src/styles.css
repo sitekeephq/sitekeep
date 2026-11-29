@@ -833,6 +833,7 @@ tr:hover .project-delete { opacity: 1; }
 .overlay { position: fixed; inset: 0; background: rgba(16, 24, 32, 0.5); display: flex; justify-content: center; align-items: flex-start; padding: 6vh 16px; z-index: 50; overflow: auto; }
 .overlay.confirm { z-index: 60; }
 .dialog { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-pop); width: min(720px, 100%); padding: 20px 24px; }
+.dialog:focus { outline: none; } /* Dialog.tsx focuses the dialog itself when it opens */
 .dialog.wide { width: min(980px, 100%); }
 .issue-dialog-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px); gap: 16px; }
 .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 20px -24px -20px; padding: 14px 24px; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); }
@@ -2401,8 +2402,77 @@ button.qty-toggle { text-decoration: none; font-weight: 600; text-align: left; }
 @media (max-width: 900px) { .pdf-thumbs { width: 96px; padding: 4px; } }
 
 /* İşler list: column chooser and bulk-edit bar. */
-.works-columns { position: relative; display: inline-block; }
-.works-columns-menu { position: absolute; right: 0; top: 100%; z-index: 20; min-width: 190px; padding: 8px 12px; background: var(--card, #fff); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
-.works-columns-menu .check { display: flex; gap: 8px; padding: 4px 0; }
+/* Shared list column chooser (shared/ui/ColumnChooser). */
+.column-chooser { position: relative; display: inline-block; }
+.column-chooser-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 220px; max-height: 60vh; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--shadow, 0 6px 24px rgba(0, 0, 0, 0.18)); }
+.column-chooser-item { display: flex; gap: 8px; align-items: center; margin: 0; padding: 4px 0; font-weight: normal; cursor: pointer; }
+.column-chooser-menu > button { align-self: flex-start; margin-top: 4px; }
 .works-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 8px; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary-soft); }
 .works-bulk select, .works-bulk input[type="date"] { width: auto; min-width: 150px; }
+/* Review page (#207; features/reviews/components/ReviewWorkspace.tsx): files side by side. */
+.review-workspace { margin: 12px 0; }
+.review-ws-files { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.review-ws-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .review-ws-panes { grid-template-columns: minmax(0, 1fr); } }
+.review-ws-pane { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--bg); }
+.review-ws-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-ws-scroll { height: min(70vh, 900px); overflow: auto; margin: 8px 0; }
+.review-ws-pane .pdf-overlay { touch-action: auto; cursor: default; }
+.review-ws-overlay { position: absolute; inset: 0; }
+.review-ws-overlay svg { display: block; pointer-events: none; }
+.review-ws-overlay.drawing { touch-action: none; cursor: crosshair; }
+.review-ws-markups ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.review-ws-cad { height: 100%; display: flex; flex-direction: column; gap: 4px; }
+.review-ws-cad > .vw { flex: 1; min-height: 0; }
+.review-ws-cad-note { padding: 12px; display: grid; gap: 6px; }
+
+/* Security class watermark (ISO 19650-5, #279): laid over viewers, never blocks the pointer. */
+.security-watermark {
+  position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden;
+  display: grid; grid-template-columns: repeat(3, 1fr); align-content: space-around; gap: 64px 24px;
+}
+.security-watermark span {
+  transform: rotate(-30deg); white-space: nowrap; font-size: 15px; font-weight: 600;
+  color: var(--danger); opacity: 0.14; user-select: none; text-align: center;
+}
+@media print { .security-watermark span { opacity: 0.3; } }
+/* Model viewer (#207 P2): tree / search / saved views panel, 2D/3D split, clash list, compare legend. */
+.viewer-tool-panel .vt-panel { top: 54px; left: 10px; right: auto; z-index: 7; max-height: calc(100% - 64px); }
+.viewer-tool-panel .viewer-share-btn { position: absolute; left: 22px; bottom: 20px; z-index: 8; }
+.viewer.split-on { grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1fr) 320px; }
+.viewer.split-on.no-right { grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1fr); }
+.viewer-split { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--border); background: var(--surface); }
+.viewer-split-head { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.viewer-split-head select { flex: 1; min-width: 0; }
+.viewer-split-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
+.viewer-split-empty { padding: 12px; }
+.viewer-clash-list { margin-bottom: 16px; }
+.viewer-clash-list ul { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 2px; }
+.viewer-clash-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 4px 6px; border: 1px solid transparent; background: transparent; box-shadow: none; }
+.viewer-clash-item:hover, .viewer-clash-item.active { border-color: var(--primary); background: var(--primary-soft); }
+.cmp-canvas-legend { position: absolute; left: 10px; bottom: 44px; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 10px; border-radius: 6px; background: var(--surface); box-shadow: var(--shadow); font-size: 12px; }
+.cmp-legend-unchanged { background: var(--border); }
+.viewer-share-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.viewer-share-targets { margin: 6px 0 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); display: grid; gap: 2px; }
+@media (max-width: 900px) {
+  .viewer.split-on, .viewer.split-on.no-right { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .viewer-split { border-left: 0; border-top: 1px solid var(--border); }
+  .viewer-tool-panel .vt-panel { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 55%; }
+  .viewer-tool-panel .viewer-share-btn { left: auto; right: 22px; bottom: 20px; }
+}
+/* ?embed=1: no app chrome (the page sits inside another one). */
+html.embed .topbar, html.embed .sidenav, html.embed .breadcrumbs { display: none !important; }
+html.embed .project-layout { grid-template-columns: minmax(0, 1fr); }
+.element-measures { margin-top: 8px; }
+/* Phones: the selected element's properties sit under the model (right-on-phone); its name, then the
+   measures (volume, area …), then the property groups, so the numbers are seen without scrolling. */
+@media (max-width: 900px) {
+  .viewer.props-on-phone .panel.right { display: flex; flex-direction: column; gap: 4px; }
+  .viewer.props-on-phone .panel.right > * { flex-shrink: 0; }
+  .viewer.props-on-phone .panel.right > .row:first-child { order: -2; position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 6px 0; }
+  .viewer.props-on-phone .panel.right > .element-measures { order: -1; margin-top: 0; }
+}
+.multi-select-list { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; background: var(--surface); }
+.multi-select-option { gap: 6px; margin: 0; padding: 3px 0; font-weight: 400; cursor: pointer; }
+.multi-select-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-filter-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 16px; }

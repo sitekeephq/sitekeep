@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SecurityClassBadge } from "./components/SecurityClass";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
@@ -139,7 +140,12 @@ export function FolderRow({
       )}
       {shown("version") && <td className="muted">--</td>}
       {blank > 0 && <td colSpan={blank} />}
-      {shown("status") && <td>{folder.state && <span className="badge info">{folder.stateLabel ?? label("folderState", folder.state)}</span>}</td>}
+      {shown("status") && (
+        <td>
+          {folder.state && <span className="badge info">{folder.stateLabel ?? label("folderState", folder.state)}</span>}{" "}
+          <SecurityClassBadge item={folder} />
+        </td>
+      )}
     </tr>
   );
 }

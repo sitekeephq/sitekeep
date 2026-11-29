@@ -363,7 +363,7 @@ async function requireLinkPermission(db: Db, a: ProjectAccess, kind: LocationLin
     const [f] = await db.select().from(files).where(and(eq(files.id, targetId), eq(files.projectId, a.project.id)));
     if (!f || f.deletedAt) throw notFound(msg("locations:entities.file"));
     const tree = await FolderTree.load(db, a.project.id);
-    if (!tree.byId.has(f.folderId)) throw notFound(msg("locations:entities.file"));
+    if (!tree.byId.has(f.folderId) || tree.fileRestricted(a.principal, f, "hideFromOthers")) throw notFound(msg("locations:entities.file"));
     const perm = tree.permission(a.principal, f.folderId);
     if (!can(perm.level, "edit")) {
       if (!can(perm.level, "view")) throw notFound(msg("locations:entities.file"));
@@ -385,7 +385,8 @@ async function labelLinks(db: Db, a: ProjectAccess, rows: (typeof locationLinks.
   if (fileIds.length) {
     const tree = await FolderTree.load(db, a.project.id);
     for (const f of await db.select().from(files).where(inArray(files.id, fileIds))) {
-      const visible = !f.deletedAt && tree.byId.has(f.folderId) && can(tree.permission(a.principal, f.folderId).level, "view");
+      const visible =
+        !f.deletedAt && tree.byId.has(f.folderId) && can(tree.permission(a.principal, f.folderId).level, "view") && !tree.fileRestricted(a.principal, f, "hideFromOthers");
       if (visible) labels.set(f.id, f.name);
       else hidden.add(f.id);
     }

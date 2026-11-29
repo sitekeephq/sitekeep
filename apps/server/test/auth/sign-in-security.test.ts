@@ -10,7 +10,7 @@ import { PROVISION_PASSWORD } from "@sitekeep/shared";
 import { buildApp } from "../../src/app/build-app.js";
 import { hashPassword, isCommonPassword, passwordProblem } from "../../src/core/security/auth.js";
 import { openDb, type DbHandle } from "../../src/db/index.js";
-import { auditLog, auditPersonal, invitations, tokens, users, userTwoFactor } from "../../src/db/schema.js";
+import { auditLog, auditPersonal, companies, invitations, projectMembers, projects, tokens, users, userTwoFactor } from "../../src/db/schema.js";
 import { JobQueue } from "../../src/jobs/queue.js";
 import { LocalStorage } from "../../src/core/platform/storage.js";
 import { SignInSecurity } from "../../src/auth/sign-in-security.js";
@@ -349,6 +349,70 @@ describe("G-2 two-factor authentication", () => {
     expect(await auditActions("auth.two_factor_enabled")).toHaveLength(1);
   });
 
+  it("requires it for the people of chosen companies (own or represented in a project) and the members of chosen projects", async () => {
+    const db = c.handle.db;
+    const admin = session(await login("admin@7d.test"));
+    const [adminRow] = await db.select().from(users).where(eq(users.email, "admin@7d.test"));
+    const [acme, other] = await db.insert(companies).values([{ name: "Acme Yapı" }, { name: "Other Ltd" }]).returning();
+    const [hq, site] = await db
+      .insert(projects)
+      .values([
+        { code: "HQ", name: "Head office", createdBy: adminRow!.id },
+        { code: "SITE", name: "Site", createdBy: adminRow!.id },
+      ])
+      .returning();
+    const passwordHash = await hashPassword(PW);
+    const [own, rep, mem, free] = await db
+      .insert(users)
+      .values([
+        { email: "own@7d.test", name: "Own Company", passwordHash, companyId: acme!.id },
+        { email: "rep@7d.test", name: "Represents", passwordHash, companyId: other!.id },
+        { email: "mem@7d.test", name: "Project Member", passwordHash },
+        { email: "free@7d.test", name: "Not Covered", passwordHash, companyId: other!.id },
+      ])
+      .returning();
+    await db.insert(projectMembers).values([
+      { projectId: site!.id, userId: rep!.id, companyId: acme!.id },
+      { projectId: hq!.id, userId: mem!.id },
+      { projectId: site!.id, userId: free!.id, companyId: other!.id },
+    ]);
+
+    // Unknown ids are refused (a typo must not silently require nothing).
+    const bad = await call("PUT", "/admin/sign-in-security", { cookie: admin, payload: { requireTwoFactorProjectIds: ["00000000-0000-4000-8000-000000000000"] } });
+    expect(bad.status).toBe(400);
+    const put = await call("PUT", "/admin/sign-in-security", {
+      cookie: admin,
+      payload: { requireTwoFactorCompanyIds: [acme!.id], requireTwoFactorProjectIds: [hq!.id] },
+    });
+    expect(put.status).toBe(200);
+    expect(put.body).toMatchObject({ requireTwoFactor: "off", requireTwoFactorCompanyIds: [acme!.id], requireTwoFactorProjectIds: [hq!.id] });
+    const [changed] = await auditActions("auth.security_settings");
+    expect(changed!.details).toMatchObject({ requireTwoFactorCompanyIds: { from: [], to: [acme!.id] }, requireTwoFactorProjectIds: { from: [], to: [hq!.id] } });
+
+    expect((await login(own!.email)).body).toEqual({ twoFactor: "enrol" });
+    expect((await login(rep!.email)).body).toEqual({ twoFactor: "enrol" });
+    expect((await login(mem!.email)).body).toEqual({ twoFactor: "enrol" });
+    // Not covered: own company not listed, member of another project only.
+    const freeLogin = await login(free!.email);
+    expect(cookieOf(freeLogin, "cde_session")).toBeDefined();
+    expect((await call("GET", "/auth/two-factor", { cookie: session(freeLogin) })).body).toMatchObject({ required: false, requiredBy: null });
+    // Administrators are not covered by "off" either.
+    expect((await call("GET", "/auth/two-factor", { cookie: admin })).body).toMatchObject({ required: false, requiredBy: null });
+
+    // Saving the same lists again writes no audit row.
+    await call("PUT", "/admin/sign-in-security", { cookie: admin, payload: { requireTwoFactorCompanyIds: [acme!.id] } });
+    expect(await auditActions("auth.security_settings")).toHaveLength(1);
+
+    // After enrolment the status names the rule; turning it off is refused.
+    const challenge = `cde_2fa=${cookieOf(await login(mem!.email), "cde_2fa")}`;
+    const setup = await call("POST", "/auth/two-factor/challenge/enrol", { cookie: challenge });
+    const done = await call("POST", "/auth/two-factor/challenge/verify", { cookie: challenge, payload: { code: codeAt(setup.body.secret) } });
+    expect(done.status).toBe(200);
+    const memCookie = session(done);
+    expect((await call("GET", "/auth/two-factor", { cookie: memCookie })).body).toMatchObject({ enabled: true, required: true, requiredBy: "project" });
+    expect((await call("POST", "/auth/two-factor/disable", { cookie: memCookie, payload: { code: codeAt(setup.body.secret, 1) } })).status).toBe(403);
+  });
+
   it("requires it for everyone, including a person accepting an invitation", async () => {
     const admin = session(await login("admin@7d.test"));
     await call("PUT", "/admin/sign-in-security", { cookie: admin, payload: { requireTwoFactor: "all" } });
@@ -394,6 +458,37 @@ describe("G-2 two-factor authentication", () => {
     const res = await call("POST", `/admin/users/${member!.id}/anonymise`, { cookie: admin, payload: { confirmEmail: "member@7d.test" } });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await c.handle.db.select().from(userTwoFactor).where(eq(userTwoFactor.userId, member!.id))).toHaveLength(0);
+  });
+
+  it("is off by default: password sign-in starts a session for everyone, nobody must enrol (#280)", async () => {
+    const admin = session(await login("admin@7d.test"));
+    expect((await call("GET", "/admin/sign-in-security", { cookie: admin })).body).toMatchObject({
+      requireTwoFactor: "off",
+      requireTwoFactorCompanyIds: [],
+      requireTwoFactorProjectIds: [],
+    });
+    const member = await login("member@7d.test");
+    expect(member.status).toBe(200);
+    expect(cookieOf(member, "cde_session")).toBeDefined();
+    expect(cookieOf(member, "cde_2fa")).toBeUndefined();
+    expect((await call("GET", "/auth/two-factor", { cookie: session(member) })).body).toMatchObject({ enabled: false, required: false, requiredBy: null });
+  });
+
+  it("does not cut off API tokens (MCP keys) of people a new requirement covers", async () => {
+    const db = c.handle.db;
+    const admin = session(await login("admin@7d.test"));
+    const [adminRow] = await db.select().from(users).where(eq(users.email, "admin@7d.test"));
+    const [member] = await db.select().from(users).where(eq(users.email, "member@7d.test"));
+    const [p] = await db.insert(projects).values({ code: "TOK", name: "Tokens", createdBy: adminRow!.id }).returning();
+    await db.insert(projectMembers).values({ projectId: p!.id, userId: member!.id });
+    const token = await call("POST", "/auth/tokens", { cookie: admin, payload: { name: "mcp", scope: "read" } });
+    expect(token.status).toBe(200);
+    await call("PUT", "/admin/sign-in-security", { cookie: admin, payload: { requireTwoFactor: "admins", requireTwoFactorProjectIds: [p!.id] } });
+    const viaToken = await c.app.inject({ method: "GET", url: "/api/v1/auth/me", headers: { authorization: `Bearer ${token.body.token}` } });
+    expect(viaToken.statusCode).toBe(200);
+    // The open browser session continues too; only the next sign-in asks for the set-up.
+    expect((await call("GET", "/auth/me", { cookie: admin })).status).toBe(200);
+    expect((await login("member@7d.test")).body).toEqual({ twoFactor: "enrol" });
   });
 
   it("does not affect API tokens", async () => {

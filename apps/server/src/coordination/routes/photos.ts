@@ -1,8 +1,10 @@
 /**
- * Fotoğraflar (#207): the project's photos in one gallery — issue photos and image files of the
- * document store — with date, location (the record's linked location) and tags. Only what the
- * caller may see: issues of the project (Sorunlar module on), files in folders they may view.
- * Tags: whoever may change the issue (project admin, creator, assignee) or edit the file's folder.
+ * Fotoğraflar (#207): the project's photos in one gallery — issue photos, image files of the
+ * document store and form photos (Field module, capability field.forms.photos) — with date, location
+ * (the record's linked location) and tags. Only what the caller may see: issues of the project
+ * (Sorunlar module on), files in folders they may view, forms of the project (Formlar module on).
+ * Tags: whoever may change the issue (project admin, creator, assignee), edit the file's folder or
+ * change the form (project admin, author, assignee).
  */
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -15,13 +17,14 @@ import { badRequest, forbidden, notFound } from "../../core/platform/http.js";
 import { fileVersions, files, issuePhotos, issues, locationLinks, locations, photoTags } from "../../db/schema.js";
 import { msg, requestLanguage } from "../../i18n/index.js";
 import { projectModules } from "../../projects/modules.js";
+import { capability } from "../../sdk/capabilities.js";
 import { folderPath } from "../../workflow/chain-service.js";
 
 /** Most photos one answer carries (newest first). */
 const LIMIT = 1000;
 
 const query = z.object({
-  source: z.enum(["issue", "file"]).optional(),
+  source: z.enum(["issue", "file", "form"]).optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   tag: z.string().max(40).optional(),
@@ -36,7 +39,7 @@ export async function photoRoutes(api: FastifyInstance, { db }: AppDeps) {
   /** Photos the caller may see, newest first, with tags and locations; filters: source, from, to, tag, location. */
   async function visiblePhotos(a: ProjectAccess, lang: string): Promise<PhotoDto[]> {
     const pid = a.project.id;
-    const out: (PhotoDto & { targetKind: "issue" | "file"; targetId: string })[] = [];
+    const out: (PhotoDto & { targetKind: "issue" | "file" | "form"; targetId: string })[] = [];
     if (projectModules(a.project).issues) {
       const rows = await db
         .select({ p: issuePhotos, i: issues })
@@ -62,6 +65,25 @@ export async function photoRoutes(api: FastifyInstance, { db }: AppDeps) {
           targetId: i.id,
         });
     }
+    const formPhotos = capability("field.forms")?.photos;
+    if (formPhotos && projectModules(a.project).forms) {
+      for (const p of await formPhotos(db, a, LIMIT))
+        out.push({
+          key: `form:${p.attachmentId}`,
+          source: "form",
+          title: p.title,
+          subtitle: p.itemLabel,
+          takenAt: p.takenAt.toISOString(),
+          locationId: null,
+          locationName: null,
+          tags: [],
+          url: p.url,
+          link: p.link,
+          canTag: p.canTag,
+          targetKind: "form",
+          targetId: p.formId,
+        });
+    }
     const tree = await FolderTree.load(db, pid);
     const fileRows = await db
       .select({ f: files, v: fileVersions })
@@ -70,7 +92,7 @@ export async function photoRoutes(api: FastifyInstance, { db }: AppDeps) {
       .where(and(eq(files.projectId, pid), isNull(files.deletedAt)))
       .orderBy(desc(fileVersions.uploadedAt));
     for (const { f, v } of fileRows) {
-      if (!isImageFileName(f.name) || !tree.byId.has(f.folderId)) continue;
+      if (!isImageFileName(f.name) || !tree.byId.has(f.folderId) || tree.fileRestricted(a.principal, f, "hideFromOthers")) continue;
       const level = tree.permission(a.principal, f.folderId).level;
       if (!can(level, "view")) continue;
       out.push({
@@ -139,8 +161,13 @@ export async function photoRoutes(api: FastifyInstance, { db }: AppDeps) {
     const a = await projectAccess(db, req.params.pid, req.user!);
     const body = z.object({ key: z.string().max(80), tags: z.array(z.string().max(80)).max(30) }).parse(req.body);
     const [kind, id] = body.key.split(":");
-    if ((kind !== "issue" && kind !== "file") || !id || !/^[0-9a-f-]{36}$/.test(id)) throw badRequest(msg("coordination:errors.photoKey"));
-    if (kind === "issue") {
+    if ((kind !== "issue" && kind !== "file" && kind !== "form") || !id || !/^[0-9a-f-]{36}$/.test(id)) throw badRequest(msg("coordination:errors.photoKey"));
+    if (kind === "form") {
+      const one = capability("field.forms")?.photo;
+      const p = one && projectModules(a.project).forms ? await one(db, a, id) : null;
+      if (!p) throw notFound(msg("coordination:entities.photo"));
+      if (!p.canTag) throw forbidden(msg("coordination:errors.formPhotoTagRole"));
+    } else if (kind === "issue") {
       const [row] = await db
         .select({ i: issues })
         .from(issuePhotos)
@@ -153,7 +180,7 @@ export async function photoRoutes(api: FastifyInstance, { db }: AppDeps) {
       if (!f || !isImageFileName(f.name)) throw notFound(msg("coordination:entities.photo"));
       const tree = await FolderTree.load(db, a.project.id);
       const level = tree.permission(a.principal, f.folderId).level;
-      if (!can(level, "view")) throw notFound(msg("coordination:entities.photo"));
+      if (!can(level, "view") || tree.fileRestricted(a.principal, f, "hideFromOthers")) throw notFound(msg("coordination:entities.photo"));
       if (!can(level, "edit")) throw forbidden(msg("coordination:errors.photoTagRole"));
     }
     const tags = [...new Set(body.tags.map(normalizePhotoTag).filter(Boolean))];

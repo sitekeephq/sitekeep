@@ -5,6 +5,7 @@ import { formatDate } from "../../../shared/api/api";
 import { shareApi, type CreatedShare, type ShareLinkDto, type SharingSettingsDto } from "../../../shared/api/api-share";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { LoadingSpinner } from "../../../shared/ui/LoadingIndicator";
+import { useSecurityClasses } from "./SecurityClass";
 
 type Mode = "members" | "external" | "recipients";
 
@@ -14,6 +15,9 @@ export interface ShareFile {
   folderId: string;
   /** The version a link opens: the current one. */
   versionId: string;
+  /** Security class (ISO 19650-5, #279). */
+  securityClass?: string;
+  securityClassName?: string;
 }
 
 const DAYS = [1, 7, 14, 30, 90];
@@ -46,6 +50,9 @@ export function ShareDialog({
   const { t } = useTranslation(["documents", "common"]);
   const [settings, setSettings] = useState<SharingSettingsDto | null>(null);
   const [mode, setMode] = useState<Mode>(initialMode);
+  // Files whose security class limits sharing (#279): the server refuses a link unless the caller's role is allowed.
+  const classes = useSecurityClasses(projectId);
+  const restricted = files.filter((f) => classes?.find((c) => c.code === f.securityClass)?.restrictShare);
   const [title, setTitle] = useState(files.length === 1 ? files[0]!.name : t("share.defaultTitle", { count: files.length }));
   const [message, setMessage] = useState("");
   const [days, setDays] = useState(7);
@@ -164,6 +171,12 @@ export function ShareDialog({
       {settings && !active && (
         <p className="notice small" data-testid="share-disabled">
           {t("share.disabledNotice")}
+        </p>
+      )}
+
+      {mode !== "members" && restricted.length > 0 && (
+        <p className="notice small" data-testid="share-class-warning">
+          {t("securityClass.shareWarning", { names: restricted.map((f) => f.name).join(", "), class: [...new Set(restricted.map((f) => f.securityClassName ?? f.securityClass))].join(", ") })}
         </p>
       )}
 

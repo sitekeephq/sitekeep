@@ -1,4 +1,6 @@
 import { and, eq } from "drizzle-orm";
+import { logClassAccess } from "../../core/security/security-classes.js";
+import { requireLinkedDownload } from "../../modules/documents/files.js";
 import { z } from "zod";
 import { WORK_STATUS } from "@sitekeep/shared";
 import { projectAccess } from "../../core/security/access.js";
@@ -88,6 +90,8 @@ export function registerWorkLinkRoutes(r: WorksRouteContext) {
         .innerJoin(files, eq(files.id, fileVersions.fileId))
         .where(and(eq(fileVersions.id, link.targetId), eq(files.projectId, a.project.id)));
       if (!row) throw notFound(msg("works:entities.file"));
+      const tree = await requireLinkedDownload(db, a, row.f, msg("works:entities.file"));
+      await logClassAccess(db, tree, a, row.f, "download", { version: row.v.version, workId: work.id });
       await audit(db, {
         projectId: a.project.id,
         userId: a.user.id,

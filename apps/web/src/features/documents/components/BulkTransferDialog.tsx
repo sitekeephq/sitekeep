@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FolderSearchHitDto } from "@sitekeep/shared";
 import { documentsApi } from "../api";
+import { showToast } from "../../../shared/ui/Toast";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { LoadingSpinner } from "../../../shared/ui/LoadingIndicator";
 import { FolderPicker } from "./FolderPicker";
@@ -56,6 +57,15 @@ export function BulkTransferDialog({
     setBusy(false);
     setResults(out);
     if (out.some((r) => !r.error)) onDone();
+    const moved = mode === "move" ? movable.filter((f) => out.some((r) => r.id === f.id && !r.error)) : [];
+    if (moved.length)
+      showToast({
+        message: t("undo.filesMoved", { count: moved.length, folder: target.name }),
+        undo: async () => {
+          for (const f of moved) await documentsApi.updateFile(projectId, f.id, { folderId: f.folderId });
+          onDone();
+        },
+      });
   }
 
   const failed = results?.filter((r) => r.error) ?? [];

@@ -23,6 +23,11 @@
     "issueLink": "Sorun #{{number}} →",
     "assignedCompany": "Atanan firma: {{company}}"
   },
+  "issueForms": {
+    "title": "Bağlı Formlar",
+    "item": "Madde: {{item}}",
+    "itemRow": "Madde: {{item}}, {{row}}. satır"
+  },
   "issueLinks": {
     "title": "Bağlı Dokümanlar",
     "clashGroup": "Çakışma Grubu",
@@ -161,9 +166,10 @@
       "new": "+ Yeni Sorun",
       "bulkEdit": "Seçilenleri düzenle ({{count}})",
       "exportExcel": "Excel",
-      "exportExcelCount": "Excel ({{count}})"
+      "exportExcelCount": "Excel ({{count}})",
+      "fromPhoto": "Fotoğraftan Sorun"
     },
-    "empty": "Henüz sorun yok. \"+ Yeni\" ile ya da Model → Görüntüleyici'de \"📍 Noktadan Sorun\" ile oluşturun.",
+    "empty": "Henüz sorun yok. Sahada, modelde ya da paftada gördüğünüz bir sorunu buradan açın; telefonda fotoğrafla birlikte açabilirsiniz.",
     "columns": {
       "number": "No",
       "title": "Başlık",
@@ -202,6 +208,25 @@
       "imported": "{{email}} (BCF, eşleşmedi)",
       "formerMember": "Projede olmayan kişi",
       "notMember": "{{name}} (projede değil)"
+    },
+    "hints": {
+      "priority": "Ne kadar acil olduğu. Kritik sorunlar Bugün sayfasında ve bildirimlerde öne çıkar.",
+      "assignee": "Sorunu çözmekten sorumlu kişi. Atanan kişiye bildirim gider ve sorun onun Görevlerim listesine düşer.",
+      "due": "Sorunun en geç ne zaman çözülmesi gerektiği. Geçince sorun gecikmiş olarak işaretlenir.",
+      "rootCause": "Sorunun neden oluştuğu (tasarım hatası, imalat hatası, eksik bilgi…). Raporlarda tekrar eden nedenleri bulmaya yarar."
+    },
+    "emptyActions": {
+      "first": "İlk Sorunu Aç",
+      "clearFilters": "Filtreleri Temizle"
+    },
+    "rowMenu": {
+      "label": "#{{number}} sorunu için işlemler",
+      "copyLink": "Bağlantıyı Kopyala",
+      "copied": "Bağlantı kopyalandı.",
+      "select": "Seç",
+      "unselect": "Seçimi Kaldır",
+      "status": "Durumu: {{status}}",
+      "statusChanged": "#{{number}} sorunu: {{status}}"
     }
   },
   "issue": {
@@ -219,7 +244,8 @@
     "noComments": "Henüz yorum yok.",
     "commentPlaceholder": "Yorum yazın…",
     "deleteTitle": "Sorunu Sil",
-    "deleteConfirm": "#{{number}} \"{{title}}\" sorunu yorumları ve bağlantılarıyla silinsin mi? Bu geri alınamaz; denetim kaydında iz kalır."
+    "deleteConfirm": "#{{number}} \"{{title}}\" sorunu yorumları ve bağlantılarıyla silinsin mi? Bu geri alınamaz; denetim kaydında iz kalır.",
+    "deleted": "#{{number}} sorunu silindi."
   },
   "paramChanges": {
     "title": "Parametre Değişiklikleri",
@@ -482,12 +508,13 @@
   },
   "photos": {
     "title": "Fotoğraflar",
-    "intro": "Sorun fotoğrafları ve doküman alanındaki görsel dosyalar tek yerde; tarih, konum ve etiketle süzün.",
+    "intro": "Sorun ve form fotoğrafları ile doküman alanındaki görsel dosyalar tek yerde; tarih, konum ve etiketle süzün.",
     "source": "Kaynak",
     "allSources": "Tüm kaynaklar",
     "sources": {
       "issue": "Sorun fotoğrafı",
-      "file": "Görsel dosya"
+      "file": "Görsel dosya",
+      "form": "Form fotoğrafı"
     },
     "from": "Başlangıç",
     "to": "Bitiş",
@@ -510,5 +537,74 @@
     "count_one": "{{count}} fotoğraf",
     "count_other": "{{count}} fotoğraf",
     "noLocation": "Konum yok"
+  },
+  "viewerSaved": {
+    "panels": {
+      "tree": "🌳 Model Ağacı",
+      "search": "🔍 Ara",
+      "views": "★ Görünümler"
+    },
+    "openFailed": "Kayıtlı görünüm açılamadı: {{error}}",
+    "share": {
+      "open": "Paylaşım…",
+      "title": "Görünümleri ve Seçim Kümelerini Paylaş",
+      "help": "Kimin görebileceğini seçin. Yalnız kaydı oluşturan ve proje yöneticileri değiştirip silebilir. Görünüm, kişinin açamadığı bir modeli içeriyorsa o kişiye gösterilmez.",
+      "empty": "Değiştirebileceğiniz bir görünüm ya da seçim kümesi yok.",
+      "visibilityOf": "{{name}} kimlerle paylaşılsın",
+      "visibility": {
+        "private": "Yalnız Ben",
+        "project": "Proje Üyeleri",
+        "restricted": "Seçili Roller ve Firmalar"
+      },
+      "targets": "Roller ve firmalar",
+      "pickTarget": "En az bir rol ya da firma seçin; seçene kadar eski paylaşım geçerli kalır.",
+      "kind": {
+        "view": "görünüm",
+        "set": "seçim kümesi"
+      }
+    }
+  },
+  "split": {
+    "toggle": "◧ 2B/3B",
+    "label": "2B çizim",
+    "pick": "Yan yana açılacak çizim",
+    "choose": "Çizim seçin…",
+    "loading": "Çizimler yükleniyor…",
+    "none": "Bu projede erişebildiğiniz PDF, DXF ya da DWG çizimi yok.",
+    "hint": "Model ile yan yana görmek için bir çizim seçin.",
+    "close": "2B görünümü kapat",
+    "frameTitle": "{{name}} çizimi"
+  },
+  "clashList": {
+    "toggle": "☰ Çakışma Listesi",
+    "title": "Çakışmalar",
+    "close": "Çakışma listesini kapat",
+    "showClosed": "Çözülenleri de Göster",
+    "empty": "Açık çakışma yok.",
+    "ungrouped": "Grupsuz",
+    "status": {
+      "new": "Yeni",
+      "active": "Etkin",
+      "resolved": "Çözüldü",
+      "approved": "Onaylandı"
+    }
+  },
+  "compareLegend": {
+    "label": "Karşılaştırma renkleri",
+    "added": "Eklenen",
+    "changed": "Değişen",
+    "removed": "Silinen",
+    "unchanged": "Değişmeyen"
+  },
+  "measures": {
+    "title": "Ölçüler",
+    "loading": "Ölçüler okunuyor…",
+    "preparing": "Modelin metraj dizini hazırlanıyor; birazdan yeniden seçin.",
+    "unavailable": "Bu eleman için ölçü okunamadı.",
+    "volume": "Hacim",
+    "area": "Alan (tek yüz)",
+    "length": "Eksen uzunluğu",
+    "box": "Kutu boyutları",
+    "none": "Elemanın kapalı bir gövdesi yok; hacim ve alan ölçülemedi."
   }
 }

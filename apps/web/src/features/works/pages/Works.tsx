@@ -12,7 +12,8 @@ import { RecordCards, usePhoneWidth } from "../../../shared/ui/RecordCards";
 import { ReportShortcut, worksSectionModule } from "../../documents/components/ReportShortcut";
 import { MyItems } from "../components/MyItems";
 import { WorkDetail } from "../components/WorkDetail";
-import { WORK_COLUMNS, WorksTable, loadColumns, saveColumns, type WorkColumn } from "../components/WorksList";
+import { WORK_COLUMNS, WORK_COLUMN_STORAGE, WorksTable, type WorkColumn } from "../components/WorksList";
+import { ColumnChooser, useColumnPrefs } from "../../../shared/ui/ColumnChooser";
 import { CreateWorkDialog, MemberSelect } from "../components/CreateWorkDialog";
 import { workCard } from "../record-cards";
 import { webCapability } from "../../../sdk/capabilities";
@@ -143,19 +144,13 @@ export function WorksPage() {
   const { data: memberList } = useLoad(() => api.members(project.id), [project.id]);
   const mname = useMemo(() => new Map(memberList?.map((m) => [m.userId, m.name])), [memberList]);
   const members = memberList;
-  const [columns, setColumns] = useState<Set<WorkColumn>>(loadColumns);
-  const [columnMenu, setColumnMenu] = useState(false);
+  const columnDefs = WORK_COLUMNS.map((c) => ({ key: c, label: t(`list.columns.names.${c}`) }));
+  const columnPrefs = useColumnPrefs(WORK_COLUMN_STORAGE, columnDefs, WORK_COLUMNS);
+  const columns = useMemo(() => new Set(columnPrefs.shown as WorkColumn[]), [columnPrefs.shown]);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [bulkAssignee, setBulkAssignee] = useState("");
   const [bulkDue, setBulkDue] = useState("");
   const [bulkMsg, setBulkMsg] = useState<string | null>(null);
-  const toggleColumn = (c: WorkColumn, on: boolean) => {
-    const next = new Set(columns);
-    if (on) next.add(c);
-    else next.delete(c);
-    setColumns(next);
-    saveColumns(next);
-  };
   const check = (ids: string[], on: boolean) =>
     setChecked((cur) => {
       const next = new Set(cur);
@@ -368,18 +363,7 @@ export function WorksPage() {
                 </Link>
               )}
               {!phone && (
-                <div className="works-columns">
-                  <button className="btn" aria-expanded={columnMenu} onClick={() => setColumnMenu((v) => !v)}>{t("list.columns.choose")}</button>
-                  {columnMenu && (
-                    <div className="works-columns-menu" role="group" aria-label={t("list.columns.choose")}>
-                      {WORK_COLUMNS.map((c) => (
-                        <label key={c} className="check">
-                          <input type="checkbox" checked={columns.has(c)} onChange={(e) => toggleColumn(c, e.target.checked)} /> {t(`list.columns.names.${c}`)}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <ColumnChooser columns={columnDefs} shown={columnPrefs.shown} onToggle={columnPrefs.toggle} />
               )}
               <a
                 className="btn"

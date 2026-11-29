@@ -26,6 +26,7 @@ import { z } from "zod";
 import { can, OPENCDE_DOCS_LIMITS, validateAttributes, validateName } from "@sitekeep/shared";
 import type { ResolvedDeps } from "../app/deps.js";
 import { FolderTree, projectAccess, requireAction, userNames, type AuthUser } from "../core/security/access.js";
+import { logClassAccess, requireClassAllows } from "../core/security/security-classes.js";
 import { audit } from "../core/platform/audit.js";
 import type { Db } from "../db/index.js";
 import { attributeDefinitions, files, fileVersions, opencdeDocSessionFiles, opencdeDocSessions, opencdeUploadParts, tokens } from "../db/schema.js";
@@ -178,6 +179,7 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
     const perm = tree.permission(a.principal, file.folderId);
     const own = perm.canUpload && file.createdBy === user.id;
     if (!can(perm.level, "view") && !own) throw notFound(msg("opencde:entities.document"));
+    if (tree.fileRestricted(a.principal, file, "hideFromOthers")) throw notFound(msg("opencde:entities.document"));
     return { a, tree, file, perm, own };
   }
 
@@ -216,6 +218,7 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
       if (!t || !t.tree.byId.has(r.files.folderId)) continue;
       const perm = t.tree.permission(t.a.principal, r.files.folderId);
       if (!can(perm.level, "view") && !(perm.canUpload && r.files.createdBy === user.id)) continue;
+      if (t.tree.fileRestricted(t.a.principal, r.files, "hideFromOthers")) continue;
       out.push({ file: r.files, version: r.file_versions });
     }
     // Keep the order of the selection.
@@ -364,8 +367,11 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
 
     docs.get<{ Params: { did: string; n: string } }>("/documents/1.0/documents/:did/versions/:n/download", async (req, reply) => {
       const user = requireDocumentsAccess(req, "read");
-      const { a, file, version, perm, own } = await loadDocumentVersion(user, req.params.did, req.params.n);
+      const { a, tree, file, version, perm, own } = await loadDocumentVersion(user, req.params.did, req.params.n);
       if (!can(perm.level, "download") && !own) throw forbidden(msg("opencde:errors.noDownloadPermission"));
+      // Security class (#279): download limits, and a class closed to outside connections (OAuth / API clients).
+      requireClassAllows(tree, a, file, "restrictDownload");
+      await logClassAccess(db, tree, a, file, "download", { version: version.version, via: "opencde-documents" });
       await audit(db, {
         projectId: a.project.id,
         userId: user.id,

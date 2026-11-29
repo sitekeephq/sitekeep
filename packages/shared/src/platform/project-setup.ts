@@ -475,3 +475,19 @@ export function setupFolderOptions(template: ProjectTemplate): { parents: string
   walk(template.folders, "");
   return { parents, removable };
 }
+
+/** "Başlangıç" list of a new project (#207 §2): which of the five first steps are done. */
+export interface GettingStartedDto {
+  /** Someone besides the creator is a member. */
+  members: boolean;
+  /** A folder below the top-level (state) folders. */
+  folderStructure: boolean;
+  /** A naming standard is set up. */
+  naming: boolean;
+  /** A file is uploaded. */
+  upload: boolean;
+  /** A review was started. */
+  review: boolean;
+}
+
+export const GETTING_STARTED_STEPS = ["members", "folderStructure", "naming", "upload", "review"] as const satisfies readonly (keyof GettingStartedDto)[];

@@ -109,6 +109,18 @@ describe("imported reviews", () => {
     expect((await call("admin@ext.test", "POST", `/projects/${pid}/reviews/${rid}/reassign`, { assignees: [{ type: "user", id: namedId }] })).statusCode).toBe(409);
   });
 
+  it("take none of the review page's actions (#207): previous step, files, markups", async () => {
+    const detail = (await call("admin@ext.test", "GET", `/projects/${pid}/reviews/${rid}`)).json();
+    expect(detail).toMatchObject({ canReturn: false, canEditFiles: false, canMarkup: false });
+    const uuid = "00000000-0000-4000-8000-000000000000";
+    expect((await call("admin@ext.test", "POST", `/projects/${pid}/reviews/${rid}/return`, {})).statusCode).toBe(409);
+    expect((await call("admin@ext.test", "POST", `/projects/${pid}/reviews/${rid}/files`, { versionIds: [uuid] })).statusCode).toBe(409);
+    const shapes = [{ type: "stamp", color: "#d92d20", width: 2, at: [10, 10], stamp: "approved", note: "", size: 12 }];
+    expect((await call("admin@ext.test", "POST", `/projects/${pid}/reviews/${rid}/markups`, { versionId: uuid, page: 1, shapes })).statusCode).toBe(409);
+    expect((await call("admin@ext.test", "POST", `/projects/${pid}/reviews/${rid}/markups/${uuid}/release`, {})).statusCode).toBe(409);
+    expect((await call("admin@ext.test", "GET", `/projects/${pid}/reviews/${rid}/markups`)).json()).toEqual([]);
+  });
+
   it("never remind or appear as anyone's task", async () => {
     expect(await runDueReminders(handle.db, new Date())).toEqual({ dueSoon: 0, overdue: 0 });
     expect(await handle.db.select().from(notifications)).toHaveLength(0);

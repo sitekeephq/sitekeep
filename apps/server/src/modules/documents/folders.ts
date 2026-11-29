@@ -25,6 +25,7 @@ import { requireProjectCompanies } from "../../projects/companies.js";
 import { toFileDto } from "./mapper.js";
 import { invalidateNameFields } from "./name-fields.js";
 import { virtualFolderDtos } from "../../projects/project-templates.js";
+import { requireClassChangeAllowed, requireClassCode } from "../../core/security/security-classes.js";
 
 export const folderName = z
   .string()
@@ -66,11 +67,13 @@ export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
           and(eq(fileVersions.fileId, files.id), eq(fileVersions.version, files.currentVersion)),
         )
         .where(and(eq(files.folderId, fid), isNull(files.deletedAt)));
-      // Upload-only users see just their own files.
-      const visible = can(perm.level, "view") ? rows : rows.filter((r) => r.files.createdBy === a.user.id);
+      // Upload-only users see just their own files; a file's own security class can hide it (#279).
+      const visible = (can(perm.level, "view") ? rows : rows.filter((r) => r.files.createdBy === a.user.id)).filter(
+        (r) => !tree.fileRestricted(a.principal, r.files, "hideFromOthers"),
+      );
       const names = await userNames(db, visible.map((r) => r.file_versions.uploadedBy));
       fileDtos = visible
-        .map((r) => toFileDto(r.files, r.file_versions, names))
+        .map((r) => toFileDto(r.files, r.file_versions, names, tree))
         .sort((x, y) => x.name.localeCompare(y.name, "tr"));
     }
     // Folders a project template planned here but created only when their first file arrives.
@@ -80,12 +83,23 @@ export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
 
   api.post<{ Params: { pid: string } }>("/projects/:pid/folders", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
-    const body = z.object({ parentId: z.string().uuid(), name: folderName }).parse(req.body);
+    const body = z
+      .object({
+        parentId: z.string().uuid(),
+        name: folderName,
+        /** Security class of the new folder (#279); omitted = inherited from the parent. */
+        securityClass: z.string().trim().min(1).max(40).nullable().optional(),
+      })
+      .parse(req.body);
     const tree = await FolderTree.load(db, a.project.id);
     requireAction(tree, a, body.parentId, "manage");
+    if (body.securityClass) {
+      requireClassCode(tree, body.securityClass);
+      requireClassChangeAllowed(tree, a, tree.folderClassCode(body.parentId), body.securityClass);
+    }
     const [row] = await db
       .insert(folders)
-      .values({ projectId: a.project.id, parentId: body.parentId, name: body.name, createdBy: a.user.id })
+      .values({ projectId: a.project.id, parentId: body.parentId, name: body.name, securityClass: body.securityClass || null, createdBy: a.user.id })
       .returning();
     await audit(db, {
       projectId: a.project.id,
@@ -111,6 +125,8 @@ export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
         namingMode: z.enum(FOLDER_NAMING_MODES).optional(),
         parentId: z.string().uuid().optional(),
         description: z.string().trim().max(500).nullable().optional(),
+        /** Security class set on the folder (#279); null = inherited from the folder above. */
+        securityClass: z.string().trim().min(1).max(40).nullable().optional(),
       })
       .parse(req.body);
     const tree = await FolderTree.load(db, a.project.id);
@@ -131,7 +147,21 @@ export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
         .where(and(eq(namingStandards.id, body.namingStandardId), eq(namingStandards.projectId, a.project.id)));
       if (!std) throw notFound(msg("documents:entities.namingStandard"));
     }
-    const { stateLabel, description, namingMode, namingStandardId, ...rest } = body;
+    // Security class (#279): raised by whoever manages the folder, lowered only by project
+    // administrators. A move that would lower a folder that only inherits its class keeps the class.
+    const classBefore = tree.folderClassCode(folder.id);
+    let securityClass = folder.securityClass;
+    if (body.securityClass !== undefined) {
+      if (body.securityClass) requireClassCode(tree, body.securityClass);
+      securityClass = body.securityClass;
+    }
+    const inheritedAfter = body.parentId !== undefined ? tree.folderClassCode(body.parentId) : tree.inheritedFolderClassCode(folder.id);
+    const classAfter = securityClass || inheritedAfter;
+    if (classAfter !== classBefore) {
+      if (body.securityClass !== undefined) requireClassChangeAllowed(tree, a, classBefore, classAfter);
+      else if (tree.securityClass(classAfter).rank < tree.securityClass(classBefore).rank && !a.isProjectAdmin) securityClass = classBefore;
+    }
+    const { stateLabel, description, namingMode, namingStandardId, securityClass: _requested, ...rest } = body;
     const naming = namingUpdate(folder, namingMode, namingStandardId);
     await db
       .update(folders)
@@ -140,8 +170,20 @@ export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
         ...naming,
         ...(stateLabel !== undefined ? { stateLabel: stateLabel || null } : {}),
         ...(description !== undefined ? { description: description || null } : {}),
+        securityClass,
       })
       .where(eq(folders.id, folder.id));
+    if (classAfter !== classBefore || (securityClass ?? null) !== (folder.securityClass ?? null)) {
+      const classNow = securityClass || inheritedAfter;
+      await audit(db, {
+        projectId: a.project.id,
+        userId: a.user.id,
+        action: "folder.security_class_changed",
+        targetType: "folder",
+        targetId: folder.id,
+        details: { name: folder.name, from: classBefore, to: classNow, fromOwn: folder.securityClass ?? null, toOwn: securityClass ?? null, ...(body.parentId !== undefined ? { moved: true } : {}) },
+      });
+    }
     // Another standard applies to the files below (#191 B7): their names are read again.
     if (Object.keys(body).some((k) => k === "namingStandardId" || k === "namingMode" || k === "parentId")) await invalidateNameFields(db, a.project.id);
     await audit(db, {
@@ -407,6 +449,7 @@ export function toFolderDto(tree: FolderTree, principal: Principal, id: string):
     canUpload: perm.canUpload,
     hasChildren: (tree.children.get(id) ?? []).some((c) => tree.visible(principal, c.id)),
     ownerTeamId: f.ownerTeamId ?? null,
+    ...tree.folderClassFields(id),
   };
 }
 

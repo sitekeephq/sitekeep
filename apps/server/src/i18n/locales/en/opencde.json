@@ -69,7 +69,8 @@
     "uploadedBy": "Uploaded By",
     "uploadedAt": "Upload Date",
     "size": "Size",
-    "description": "Description"
+    "description": "Description",
+    "securityClass": "Security class"
   },
   "defaults": {
     "accessToken": "API access token"

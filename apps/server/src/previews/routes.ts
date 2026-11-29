@@ -29,7 +29,9 @@ import { HttpError, badRequest, conflict, forbidden, notFound } from "../core/pl
 import { officePdfAvailable, previewsOf, queuePreview, registerPreviewJobs, sceneWanted } from "../previews/service.js";
 import { registerSearchOcrJobs } from "./search-ocr.js";
 import { SCENE_VERSION } from "../previews/scene-worker.js";
-import { loadVersion, requireView } from "../modules/documents/files.js";
+import { canDownloadFile, loadVersion, requireView } from "../modules/documents/files.js";
+import { logClassAccess, requireClassAllows, watermarkText } from "../core/security/security-classes.js";
+import { watermarkPdf } from "./watermark.js";
 import { clientInfo, recordView } from "../cde/events.js";
 import { msg, requestLanguage } from "../i18n/index.js";
 
@@ -138,8 +140,11 @@ export async function previewRoutes(api: FastifyInstance, deps: ResolvedDeps) {
         const s = previews.find((p) => p.kind === k)?.status;
         return !s || s === "failed" || s === "unavailable";
       }),
-      canDownload: can(perm.level, "download") || (perm.canUpload && file.createdBy === a.user.id),
+      canDownload: canDownloadFile(tree, a, file),
       pdfConverter: await officePdfAvailable(office),
+      // ISO 19650-5 (#279): the class and the line the viewer lays over the content.
+      ...tree.fileClassFields(file),
+      watermark: watermarkText(tree, a, file),
     };
   }
 
@@ -153,6 +158,8 @@ export async function previewRoutes(api: FastifyInstance, deps: ResolvedDeps) {
       kind: "preview",
       client: clientInfo(req),
     });
+    const { a, file, tree } = await loadVersion(db, req.params.pid, req.params.vid, req.user!);
+    await logClassAccess(db, tree, a, file, "preview", { versionId: out.versionId });
     return out;
   });
 
@@ -174,6 +181,9 @@ export async function previewRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     const kind = parseKind(req.params.kind);
     const { a, file, version, tree } = await loadVersion(db, req.params.pid, req.params.vid, req.user!);
     requireView(tree, a, file);
+    // Content of a class closed to outside connections is not served to API / OAuth tokens (#279).
+    requireClassAllows(tree, a, file, "restrictDownload");
+    await logClassAccess(db, tree, a, file, "content", { versionId: version.id, preview: kind });
     const [row] = await db
       .select()
       .from(versionPreviews)
@@ -221,8 +231,33 @@ export async function previewRoutes(api: FastifyInstance, deps: ResolvedDeps) {
   api.get<{ Params: { pid: string; vid: string } }>("/projects/:pid/versions/:vid/pdf", async (req, reply) => {
     const { a, file, version, tree } = await loadVersion(db, req.params.pid, req.params.vid, req.user!);
     requireView(tree, a, file);
+    requireClassAllows(tree, a, file, "restrictDownload");
     await recordView(db, { projectId: a.project.id, userId: a.user.id, fileId: file.id, versionId: version.id, kind: "pdf", client: clientInfo(req) });
+    await logClassAccess(db, tree, a, file, "pdf", { versionId: version.id });
     const ext = splitExtension(file.name).extension.toLowerCase();
+    // ISO 19650-5 (#279): the PDF of a watermarked class carries the class, the person and the time.
+    const mark = watermarkText(tree, a, file);
+    if (mark) {
+      let key: string | null = ext === "pdf" ? version.storageKey : null;
+      if (!key) {
+        const [pdf] = await db
+          .select()
+          .from(versionPreviews)
+          .where(and(eq(versionPreviews.versionId, version.id), eq(versionPreviews.kind, "pdf")));
+        if (!pdf) throw notFound(msg("previews:entities.pdfPreview"));
+        if (pdf.status !== "ready" || !pdf.storageKey) throw conflict(msg("previews:errors.pdfNotReady", { status: pdf.status }));
+        key = pdf.storageKey;
+      }
+      // Fail closed: no unstamped PDF for a class that asks for a watermark.
+      const stamped = await watermarkPdf(storage.get(key), mark).catch((err: unknown) => {
+        req.log.warn({ err, fileId: file.id }, "watermark failed");
+        throw new HttpError(422, "watermark_failed", msg("documents:securityClass.watermarkFailed"));
+      });
+      inlineHeaders(reply, ext === "pdf" ? file.name : `${splitExtension(file.name).base}.pdf`, "application/pdf");
+      reply.header("Cache-Control", "private, no-store");
+      reply.header("Content-Length", String(stamped.byteLength));
+      return reply.send(Buffer.from(stamped));
+    }
     if (ext === "pdf") {
       inlineHeaders(reply, file.name, "application/pdf");
       reply.header("Content-Length", String(version.size));
@@ -246,7 +281,10 @@ export async function previewRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     const ext = splitExtension(file.name).extension.toLowerCase();
     const spec = viewerFor(file.name);
     if (!MEDIA_VIEWERS.has(spec.kind)) throw new HttpError(415, "unsupported", msg("previews:errors.unsupportedType"));
+    requireClassAllows(tree, a, file, "restrictDownload");
     await recordView(db, { projectId: a.project.id, userId: a.user.id, fileId: file.id, versionId: version.id, kind: "media", client: clientInfo(req) });
+    // Byte-range requests of one playback are logged once (the first range).
+    if (!req.headers.range || /^bytes=0-/.test(req.headers.range)) await logClassAccess(db, tree, a, file, "media", { versionId: version.id });
     const binary = spec.kind === "cad" || spec.kind === "sheet" || spec.kind === "document" || spec.kind === "slides";
     const type = MEDIA_TYPES[ext] ?? (binary ? "application/octet-stream" : "text/plain; charset=utf-8");
     inlineHeaders(reply, file.name, type);

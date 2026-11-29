@@ -63,6 +63,7 @@ export function PhotosPage() {
             <option value="">{t("photos.allSources")}</option>
             <option value="issue">{t("photos.sources.issue")}</option>
             <option value="file">{t("photos.sources.file")}</option>
+            <option value="form">{t("photos.sources.form")}</option>
           </select>
         </label>
         <label>

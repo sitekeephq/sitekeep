@@ -1,17 +1,17 @@
 /**
- * Fotoğraflar (#207): one gallery of the project's photos — issue photos and image files in the
- * document store (form photos follow when the Field module offers them) — with date, location and tags.
+ * Fotoğraflar (#207): one gallery of the project's photos — issue photos, image files in the
+ * document store and form photos (when the Field module is on) — with date, location and tags.
  */
-export const PHOTO_SOURCES = ["issue", "file"] as const;
+export const PHOTO_SOURCES = ["issue", "file", "form"] as const;
 export type PhotoSource = (typeof PHOTO_SOURCES)[number];
 
 export interface PhotoDto {
-  /** "issue:<photo id>" or "file:<file id>": the key tags are stored under. */
+  /** "issue:<photo id>", "file:<file id>" or "form:<attachment id>": the key tags are stored under. */
   key: string;
   source: PhotoSource;
-  /** Issue number and title, or the file name. */
+  /** Issue number and title, the file name, or the form number and template. */
   title: string;
-  /** Folder path of a file, or the issue's status. */
+  /** Folder path of a file, or the form item the photo answers. */
   subtitle: string | null;
   /** When the photo was taken or added (ISO). */
   takenAt: string;

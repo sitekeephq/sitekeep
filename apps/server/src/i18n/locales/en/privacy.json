@@ -148,5 +148,12 @@
       "invitations": "Invitations not accepted (expired or revoked)",
       "personal_exports": "Personal data exports (ZIP)"
     }
+  },
+  "feedback": {
+    "notifyTitle": "Feedback: {{name}}",
+    "tooMany": "Too much feedback in one hour. Try again later.",
+    "tooManyPages": "Too many pages sent.",
+    "adminOnly": "Only system administrators can see feedback and usage.",
+    "entity": "Feedback"
   }
 }

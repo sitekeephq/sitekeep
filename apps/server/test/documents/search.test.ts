@@ -241,7 +241,7 @@ describe("Document search", () => {
     pm = api(await login("pm@s.test"));
   });
 
-  it("parses AND / OR / NOT, parentheses, wildcards, phrases and split codes", async () => {
+  it("parses AND / OR / NOT, parentheses, wildcards, phrases and codes", async () => {
     expect(await names(murat, { q: "istasyon" })).toEqual(["DOC-01-A Kolon detay.pdf", "Eski taslak.txt", "Kiriş raporu.docx"]);
     expect(await names(murat, { q: "istasyon NOT taslak" })).toEqual(["DOC-01-A Kolon detay.pdf", "Kiriş raporu.docx"]);
     expect(await names(murat, { q: "kolon OR zemin" })).toEqual(["DOC-01-A Kolon detay.pdf", "Kiriş raporu.docx"]);
@@ -515,12 +515,62 @@ describe("Document search", () => {
     expect(hidden).toEqual({ total: 0, more: false, results: [] });
   });
 
-  it("plans content matching: word prefixes by the full-text index, the rest exactly", () => {
-    expect(contentPlan("istasyon")).toEqual({ prefix: "istasyon", check: "none" });
-    expect(contentPlan("Rapor*")).toEqual({ prefix: "rapor", check: "none" });
-    expect(contentPlan("ista*on")).toEqual({ prefix: "ista", check: "lexeme" });
-    expect(contentPlan("zemin etüdü")).toEqual({ prefix: "zemin", check: "like" });
-    expect(contentPlan("*tasyon")).toEqual({ prefix: null, check: "like" });
+  it("counts facet values in scope, each ignoring its own choice, and filters by several attribute values", async () => {
+    const def = await admin.post(`${P()}/attribute-definitions`, { name: "Disiplin", type: "list", options: ["STATİK", "MİMARİ", "ELEKTRİK"] });
+    expect(def.status, JSON.stringify(def.body)).toBe(200);
+    const facets = async (who: Api, qs: Record<string, string> | URLSearchParams) => {
+      const r = await who.get(`${P()}/search/facets?${new URLSearchParams(qs)}`);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body;
+    };
+    const count = (list: { value: string; count: number }[], v: string) => list.find((x) => x.value === v)?.count ?? 0;
+
+    const all = await facets(admin, {});
+    expect(all.total).toBe((await search(admin, {})).total);
+    expect(count(all.ext, "pdf")).toBe(3);
+    expect(count(all.ext, "rvt")).toBe(0);
+    expect(all.ext.every((x: { count: number }) => x.count > 0)).toBe(true);
+    expect(count(all.suitability, "S2")).toBe(1);
+    expect(all.uploadedBy).toContainEqual({ value: muratId, count: 1, label: "Murat" });
+    expect(all.companies).toContainEqual(expect.objectContaining({ value: poyraz, label: "Poyraz İnşaat" }));
+    expect(count(all.states, "wip")).toBe((await search(admin, { state: "wip" })).total);
+    expect(count(all.attrs.Disiplin, "STATİK")).toBe(2);
+    expect(count(all.attrs.Disiplin, "__empty__")).toBe(all.total - 3);
+    expect(all.attrs.Disiplin.some((x: { value: string }) => x.value === "ELEKTRİK")).toBe(false);
+
+    // A type chosen: the total follows it, the type counts do not (the other types stay offered).
+    const pdf = await facets(admin, { ext: "pdf" });
+    expect(pdf.total).toBe(3);
+    expect(count(pdf.ext, "dwg")).toBe(1);
+    expect(count(pdf.suitability, "S2")).toBe(0);
+    // With text: only what the query finds; permissions apply (Murat does not see Gizli).
+    const text = await facets(murat, { q: "istasyon" });
+    expect(text.total).toBe((await search(murat, { q: "istasyon" })).total);
+    expect(text.ext.reduce((n: number, x: { count: number }) => n + x.count, 0)).toBe(text.total);
+    expect(count(text.ext, "dwg")).toBe(0);
+    // The state filter is counted the same way.
+    const shared = await facets(admin, { state: "shared" });
+    expect(shared.total).toBe((await search(admin, { state: "shared" })).total);
+    expect(count(shared.states, "wip")).toBe(count(all.states, "wip"));
+
+    // Several values of a list attribute, and "empty".
+    const qs = new URLSearchParams();
+    qs.append("attrIn.Disiplin", "MİMARİ");
+    qs.append("attrIn.Disiplin", "__empty__");
+    qs.set("ext", "pdf,dwg");
+    const r = await admin.get(`${P()}/search?${qs}`);
+    expect(r.body.results.map((x: { name: string }) => x.name).sort()).toEqual(["Arşiv kolon.pdf", "Mimari plan.dwg", "Onaylı istasyon.pdf"]);
+    expect((await facets(admin, qs)).total).toBe(3);
+  });
+
+  it("plans content matching: prefixes and phrases by the full-text index, the rest exactly", () => {
+    expect(contentPlan("istasyon")).toEqual({ tsquery: "istasyon:*", check: "none" });
+    expect(contentPlan("Rapor*")).toEqual({ tsquery: "rapor:*", check: "none" });
+    expect(contentPlan("ista*on")).toEqual({ tsquery: "ista:*", check: "lexeme" });
+    expect(contentPlan("zemin etüdü")).toEqual({ tsquery: "zemin <-> etüdü:*", check: "none" });
+    expect(contentPlan("2D-K-40*")).toEqual({ tsquery: "2d <-> k <-> 40:*", check: "none" });
+    expect(contentPlan("zemin et*dü")).toEqual({ tsquery: "zemin:*", check: "like" });
+    expect(contentPlan("*tasyon")).toEqual({ tsquery: null, check: "like" });
   });
 
   it("reads day boundaries in the reporting time zone", () => {

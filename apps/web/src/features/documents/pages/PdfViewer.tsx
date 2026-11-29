@@ -127,6 +127,8 @@ export function PdfViewerPage() {
   const [issueFor, setIssueFor] = useState<{ markup: MarkupDto | null } | null>(null);
   const [stamp, setStamp] = useState<MarkupStamp>("approved");
   const [filter, setFilter] = useState<"all" | "published" | "drafts">("all");
+  /** Where a point-by-point tool was pressed, in viewport (client) pixels: the sheet may move under the finger
+   *  between pointer-down and pointer-up, so overlay pixels would turn a tap into a drag. */
   const downAt = useRef<Px | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -430,7 +432,7 @@ export function PdfViewerPage() {
     }
     if (MULTI_POINT.has(tool)) {
       e.preventDefault();
-      downAt.current = pointerPx(e);
+      downAt.current = [e.clientX, e.clientY];
       if (drawing && (drawing.type === "polyline" || drawing.type === "measure")) {
         // Fix the moving point here and start a new moving point.
         setDrawing({ ...drawing, points: [...drawing.points.slice(0, -1), p, p] });
@@ -465,9 +467,8 @@ export function PdfViewerPage() {
     if (drawing.type === "polyline" || drawing.type === "measure") {
       // A drag with the measuring tool is a distance at once; clicks go on adding points.
       const start = downAt.current;
-      const px = pointerPx(e);
-      if (drawing.type === "measure" && !drawing.area && drawing.points.length === 2 && start && Math.hypot(px[0] - start[0], px[1] - start[1]) > 6) {
-        const shape = { ...drawing, points: [drawing.points[0]!, pr.toPdf(px)] };
+      if (drawing.type === "measure" && !drawing.area && drawing.points.length === 2 && start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) {
+        const shape = { ...drawing, points: [drawing.points[0]!, pr.toPdf(pointerPx(e))] };
         setDrawing(null);
         downAt.current = null;
         void save(shape);
@@ -753,8 +754,10 @@ export function PdfViewerPage() {
               ))}
             </select>
           )}
-          {canMarkup && drawing && (drawing.type === "polyline" || drawing.type === "measure") && (
-            <button className="small primary" onClick={finishMulti} data-testid="pdf-finish">
+          {/* Shown (disabled) as soon as a point-by-point tool is chosen: appearing on the first tap would reflow the
+              toolbar and move the sheet under the finger (44 px touch buttons on phones). */}
+          {canMarkup && MULTI_POINT.has(tool) && (
+            <button className="small primary" onClick={finishMulti} disabled={!drawing || (drawing.type !== "polyline" && drawing.type !== "measure")} data-testid="pdf-finish">
               {t("viewer.actions.finish")}
             </button>
           )}

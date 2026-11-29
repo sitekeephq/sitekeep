@@ -65,11 +65,11 @@ async function visibleFiles(db: Db, a: ProjectAccess, ids: string[]): Promise<Ma
   const list = [...new Set(ids.filter(isUuid))];
   if (!list.length) return new Map();
   const rows = await db
-    .select({ id: files.id, name: files.name, folderId: files.folderId })
+    .select({ id: files.id, name: files.name, folderId: files.folderId, securityClass: files.securityClass })
     .from(files)
     .where(and(inArray(files.id, list), eq(files.projectId, a.project.id), isNull(files.deletedAt)));
   const tree = await FolderTree.load(db, a.project.id);
-  return new Map(rows.filter((r) => tree.byId.has(r.folderId) && can(tree.permission(a.principal, r.folderId).level, "view")).map((r) => [r.id, r.name]));
+  return new Map(rows.filter((r) => tree.byId.has(r.folderId) && can(tree.permission(a.principal, r.folderId).level, "view") && !tree.fileRestricted(a.principal, r, "hideFromOthers")).map((r) => [r.id, r.name]));
 }
 
 async function checkLocation(db: Db, a: ProjectAccess, id: string | null | undefined): Promise<void> {

@@ -35,7 +35,7 @@ export type MarkupShape =
 
 export type MarkupShapeType = MarkupShape["type"];
 
-export const MARKUP_STAMPS = ["approved", "approved_with_comments", "rejected", "reviewed", "for_information", "void"] as const;
+export const MARKUP_STAMPS = ["approved", "approved_with_comments", "revise", "rejected", "reviewed", "for_information", "void"] as const;
 export type MarkupStamp = (typeof MARKUP_STAMPS)[number];
 
 /** Metres in one PDF point on paper (1/72 inch). */
@@ -93,6 +93,10 @@ export interface MarkupDto {
   authorName?: string;
   /** Drafts are visible only to their author (like Forma). */
   published: boolean;
+  /** Made inside a review (#207): seen only there until released to the file's markups. */
+  reviewId?: string | null;
+  /** When a review markup was released to the file's general markups (explicit, audited). */
+  releasedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -109,6 +113,21 @@ export interface IssueLinkDto {
   issue?: { number: number; title: string; status: IssueStatus; priority: IssuePriority };
   /** Where the target lives (issue page). */
   target?: { fileId: string; fileName: string; versionId: string; version: number; page?: number; clashTestId?: string; title?: string };
+}
+
+/** A form item an issue was opened from (issue page; Field module). */
+export interface IssueFormLinkDto {
+  formId: string;
+  /** Form number ("GSR-0003"). */
+  number: string;
+  /** Template name. */
+  name: string;
+  status: string;
+  itemLabel: string;
+  /** Table row (0-based) the issue is about, or null. */
+  row: number | null;
+  /** The form's page. */
+  link: string;
 }
 
 /** File version with the caller's rights, for viewer pages that start from a version id. */

@@ -116,7 +116,8 @@ async function sharedFiles(db: Db, b: Bridge): Promise<{ tree: FolderTree; rows:
     .innerJoin(fileVersions, and(eq(fileVersions.fileId, files.id), eq(fileVersions.version, files.currentVersion)))
     .where(and(eq(files.projectId, b.sourceProjectId), inArray(files.folderId, folderIds), isNull(files.deletedAt)))
     .orderBy(asc(files.name));
-  return { tree, rows };
+  // Security class (#279): a class that limits sharing or hides its files stays in its project.
+  return { tree, rows: rows.filter((r) => !tree.fileClass(r.file).restrictShare && !tree.fileClass(r.file).hideFromOthers) };
 }
 
 function relative(tree: FolderTree, rootId: string, folderId: string): string {

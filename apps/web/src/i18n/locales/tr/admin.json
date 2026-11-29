@@ -25,7 +25,8 @@
     "security": "Giriş Güvenliği",
     "securityLog": "Güvenlik Kaydı",
     "projects": "Projeler",
-    "smtp": "E-posta (SMTP)"
+    "smtp": "E-posta (SMTP)",
+    "feedback": "Geri Bildirim"
   },
   "users": {
     "companyOf": "{{name}} için firma",
@@ -564,7 +565,8 @@
       "title": "Ayarlar",
       "options": {
         "redactLocal": "Yerel Modelde de Maskele",
-        "redactNames": "Proje Üyelerinin Adlarını Maskele"
+        "redactNames": "Proje Üyelerinin Adlarını Maskele",
+        "usageMetrics": "Kullanım Ölçümü"
       },
       "redactLocalHint": "(kişisel veriler yerel modele de yer tutucuyla gider)",
       "redactNamesHint": "(ad yerine rol ve firma gider, ör. \"Proje Müdürü (Poyraz)\")",
@@ -576,7 +578,8 @@
       },
       "lanPlaceholder": "ai.firma.com.tr\n*.firma.local\n100.64.0.0/10",
       "lanHelp": "Adı genel görünse de sizin ağınızda olan sunucular (her satıra bir ad, \"*.alan\" ya da IPv4 aralığı). Özel IP aralıkları ve tek parçalı adlar zaten yereldir. Bu listedekiler yerel sayılır: tüm dış bağlantılar kapalıyken de çalışır, yapay zekâ istemleri maskelenmez.",
-      "auditRetentionHelp": "Denetim kaydındaki IP adresleri, tarayıcı bilgileri ve e-posta adresleri bu süre dolunca silinir ({{min}}–{{max}} ay). Kayıtların kendisi kalır, zincir denetimi yine geçer."
+      "auditRetentionHelp": "Denetim kaydındaki IP adresleri, tarayıcı bilgileri ve e-posta adresleri bu süre dolunca silinir ({{min}}–{{max}} ay). Kayıtların kendisi kalır, zincir denetimi yine geçer.",
+      "usageMetricsHint": "Hangi sayfaların açıldığını ve kullanıcıların hangi sayfada uygulamadan çıktığını günlük toplam olarak sayar. Kişi, proje, kayıt adı ve saat tutulmaz; sayılar yalnız bu sunucuda kalır. Varsayılan olarak kapalıdır."
     },
     "location": {
       "local": "Yerel Ağ",
@@ -1090,7 +1093,13 @@
         "admins": "Tüm sistem yöneticileri için",
         "all": "Tüm kullanıcılar için"
       },
-      "help": "Kapsamdaki kişilerden henüz kurmamış olanlar bir sonraki girişte, oturumları başlamadan önce kurar. Açık oturumlar devam eder. API erişim anahtarları ve OAuth uygulamaları bundan etkilenmez."
+      "help": "Kapsamdaki kişilerden henüz kurmamış olanlar bir sonraki girişte, oturumları başlamadan önce kurar. Açık oturumlar devam eder. API erişim anahtarları ve OAuth uygulamaları bundan etkilenmez.",
+      "companies": "Ayrıca bu firmaların kişileri için zorunlu",
+      "companiesHelp": "Kişinin kendi firması ya da bir projede temsil ettiği firma listedeyse.",
+      "projects": "Ayrıca bu projelerin üyeleri için zorunlu",
+      "projectsHelp": "Kişi bu projelerden birinin üyesiyse; projeye sonradan eklenen kişi bir sonraki girişinde kurar.",
+      "add": "Ekle…",
+      "remove": "{{name}} listeden çıkar"
     },
     "limits": {
       "heading": "Hatalı girişler ve oturumlar"
@@ -1462,5 +1471,39 @@
     "maxDays": "Bağlantının en uzun geçerliliği:",
     "days_one": "{{count}} gün",
     "days_other": "{{count}} gün"
+  },
+  "feedback": {
+    "title": "Geri Bildirimler",
+    "description": "Kullanıcıların \"Geri bildirim gönder\" ile ilettikleri; en yenisi üstte. Ekran görüntüleri yalnız bu sunucuda saklanır.",
+    "empty": "Henüz geri bildirim yok. Kullanıcılar hesap menüsünden ya da Yardım panelinden gönderebilir.",
+    "screenshot": "Ekran Görüntüsü",
+    "delete": "Sil",
+    "columns": {
+      "date": "Tarih",
+      "user": "Gönderen",
+      "page": "Sayfa",
+      "message": "Mesaj",
+      "status": "Durum"
+    },
+    "status": {
+      "new": "Yeni",
+      "read": "Okundu",
+      "done": "Tamamlandı"
+    }
+  },
+  "usage": {
+    "title": "Kullanım Ölçümü",
+    "period": "Dönem",
+    "days_one": "Son {{count}} gün",
+    "days_other": "Son {{count}} gün",
+    "off": "Kullanım ölçümü kapalı. Gizlilik Merkezi → Ayarlar'dan açabilirsiniz.",
+    "empty": "Bu dönemde sayım yok.",
+    "columns": {
+      "page": "Sayfa",
+      "views": "Açılma",
+      "exits": "Çıkış",
+      "exitRate": "Çıkış oranı"
+    },
+    "note": "Yalnız sayfa kalıpları ve günlük toplamlar tutulur; kişi, proje ve kayıt bilgisi yoktur. Çıkış: kullanıcının uygulamadan ayrıldığı son sayfa."
   }
 }

@@ -310,6 +310,12 @@ export interface VersionPreviewDto {
    * Without it office files are still viewed in the browser.
    */
   pdfConverter: boolean;
+  /** Security class of the file (#279): effective code, its name, the one set on the file. */
+  securityClass?: string;
+  securityClassName?: string;
+  securityClassOwn?: string | null;
+  /** The line laid over the content when the class watermarks it (class · person · time); null = none. */
+  watermark?: string | null;
 }
 
 /** Spreadsheet preview (JSON derivative). */

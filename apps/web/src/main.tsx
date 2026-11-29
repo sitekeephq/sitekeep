@@ -5,18 +5,25 @@ import { App } from "./app/App";
 import { AuthProvider, startSessionCheck } from "./app/context/auth";
 import { QueryProvider } from "./app/providers/QueryProvider";
 import { AskProvider } from "./shared/ui/Ask";
+import { Toaster } from "./shared/ui/Toast";
 import { initI18n, preloadRememberedLanguage } from "./i18n";
 import { loadEnabledModules } from "./app/modules";
 import "@fontsource-variable/inter";
 import "./styles.css";
 import "./theme.css";
+import "./theme-dark.css";
+import "./touch.css";
+import { startTheme } from "./shared/lib/theme";
 // 4D / 5D panels (Planning, Cost modules) style with these classes.
 import "./sim.css";
 
 // The session check starts now, beside the module list and the texts (#206 "Load time"): they used to
 // run one after the other before the first paint.
 startSessionCheck();
+startTheme();
 preloadRememberedLanguage();
+// `?embed=1`: a page shown inside another one (the model viewer's 2D/3D split view) without the menus.
+if (new URLSearchParams(window.location.search).get("embed") === "1") document.documentElement.classList.add("embed");
 
 /**
  * The modules the server runs, then the texts (with theirs): the remembered language is loaded before
@@ -35,6 +42,7 @@ async function start() {
           <AuthProvider>
             <AskProvider>
               <App />
+              <Toaster />
             </AskProvider>
           </AuthProvider>
         </BrowserRouter>

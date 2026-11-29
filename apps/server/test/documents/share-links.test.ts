@@ -16,11 +16,12 @@ const PW = "Sifre-1234567";
 let handle: DbHandle;
 let app: FastifyInstance;
 let dataDir: string;
+let storage: LocalStorage;
 
 beforeAll(async () => {
   dataDir = mkdtempSync(path.join(os.tmpdir(), "sk-share-"));
   handle = await openDb("memory://");
-  const storage = new LocalStorage(path.join(dataDir, "storage"));
+  storage = new LocalStorage(path.join(dataDir, "storage"));
   app = await buildApp({ db: handle.db, storage, jobs: new JobQueue(handle.db, storage) });
   for (const [email, isAdmin] of [["admin@sh.test", true], ["member@sh.test", false], ["outsider@sh.test", false]] as const)
     await handle.db.insert(users).values({ email, name: email.split("@")[0]!, passwordHash: await hashPassword(PW), isAdmin });
@@ -147,7 +148,7 @@ describe("external links and external transmittals", () => {
     expect(other.statusCode).toBe(404);
   });
 
-  it("protects with a password: nothing is listed before it, the hash is stored, wrong tries are limited per link", async () => {
+  it("protects with a password: nothing is listed before it, the hash is stored, wrong tries are limited per address and link", async () => {
     const created = await call(admin, "POST", `${P()}/shares`, { versionIds: [versionId], title: "Gizli", password: "gizli-parola-1" });
     const token = tokenOf(created.body.links[0].url);
     const [row] = await handle.db.select().from(shareLinks).where(eq(shareLinks.id, created.body.links[0].id));
@@ -161,9 +162,71 @@ describe("external links and external transmittals", () => {
     // A ticket needs the password too.
     const noPw = await app.inject({ method: "POST", url: "/api/v1/public/shares/ticket", remoteAddress: "10.2.0.1", payload: { token, itemId: versionId } });
     expect(noPw.statusCode).toBe(401);
-    // Guessing from many addresses locks the link itself: even the right password waits.
-    for (let i = 0; i < SHARE_LINK_FAILURES; i++) await open(`10.2.1.${i + 1}`, token, `falsch-${i}-xxxx`);
-    expect((await open("10.2.2.1", token, "gizli-parola-1")).status).toBe(429);
+    // Guessing from one address locks that address out of the link: even the right password waits there.
+    for (let i = 0; i < SHARE_LINK_FAILURES; i++) expect((await open("10.2.1.1", token, `falsch-${i}-xxxx`)).status).toBe(401);
+    expect((await open("10.2.1.1", token, "gizli-parola-1")).status).toBe(429);
+    // ... but not the real recipient, who comes from another address.
+    expect((await open("10.2.2.1", token, "gizli-parola-1")).status).toBe(200);
+  });
+
+  it("cannot be used to lock the real recipient out: guesses from many addresses leave the link open", async () => {
+    const created = await call(admin, "POST", `${P()}/shares`, { versionIds: [versionId], title: "Kilit", password: "gizli-parola-2" });
+    const token = tokenOf(created.body.links[0].url);
+    for (let i = 0; i < SHARE_LINK_FAILURES * 2; i++) expect((await open(`10.2.3.${i + 1}`, token, `falsch-${i}-yyyy`)).status).toBe(401);
+    const good = await open("10.2.4.1", token, "gizli-parola-2");
+    expect(good.status).toBe(200);
+    expect(good.body.items).toHaveLength(1);
+    // Each guessing address is still limited on its own.
+    for (let i = 1; i < SHARE_LINK_FAILURES; i++) await open("10.2.3.1", token, `nochmal-${i}-zzzz`);
+    expect((await open("10.2.3.1", token, "gizli-parola-2")).status).toBe(429);
+  });
+
+  it("stops working once the person who made the link is deactivated, with the same answer as an unknown link", async () => {
+    await handle.db.insert(users).values({ email: "leaver@sh.test", name: "leaver", passwordHash: await hashPassword(PW), isAdmin: true });
+    const leaver = await login("leaver@sh.test");
+    const created = await call(leaver, "POST", `${P()}/shares`, { versionIds: [versionId], title: "Ayrılanın bağlantısı" });
+    expect(created.status).toBe(200);
+    const token = tokenOf(created.body.links[0].url);
+    const ask = () => app.inject({ method: "POST", url: "/api/v1/public/shares/ticket", remoteAddress: "10.3.5.1", payload: { token, itemId: versionId } });
+    expect((await open("10.3.5.1", token)).status).toBe(200);
+    const ticket = (await ask()).json().url as string;
+    await handle.db.update(users).set({ disabled: true }).where(eq(users.email, "leaver@sh.test"));
+    const refused = await open("10.3.5.1", token);
+    const unknown = await open("10.3.5.1", "sitekeep_share_" + "C".repeat(43));
+    expect(refused.status).toBe(404);
+    expect(refused.body.error).toBe("share_unavailable");
+    expect(refused.body.error).toBe(unknown.body.error);
+    expect(refused.body.message).toBe(unknown.body.message);
+    expect((await ask()).statusCode).toBe(404);
+    // A ticket issued before the deactivation is refused too, and nothing is counted.
+    expect((await app.inject({ method: "GET", url: ticket, remoteAddress: "10.3.5.1" })).statusCode).toBe(404);
+    const [row] = await handle.db.select().from(shareLinks).where(eq(shareLinks.id, created.body.links[0].id));
+    expect(row!.downloadCount).toBe(0);
+    // A link whose creator was deleted (created_by set to null) does not open either.
+    await handle.db.update(shareLinks).set({ createdBy: null }).where(eq(shareLinks.id, created.body.links[0].id));
+    await handle.db.update(users).set({ disabled: false }).where(eq(users.email, "leaver@sh.test"));
+    expect((await open("10.3.5.1", token)).status).toBe(404);
+  });
+
+  it("answers 410 for a file missing from the storage and does not count it as downloaded", async () => {
+    const lostVersionId = await upload("kayip.txt", "kayip v1");
+    const created = await call(admin, "POST", `${P()}/shares`, { versionIds: [lostVersionId], title: "Kayıp dosya" });
+    const token = tokenOf(created.body.links[0].url);
+    const ask = () => app.inject({ method: "POST", url: "/api/v1/public/shares/ticket", remoteAddress: "10.3.6.1", payload: { token, itemId: lostVersionId } });
+    const ticket = (await ask()).json().url as string;
+    const [version] = await handle.db.select().from(fileVersions).where(eq(fileVersions.id, lostVersionId));
+    await storage.remove(version!.storageKey);
+    const file = await app.inject({ method: "GET", url: ticket, remoteAddress: "10.3.6.1" });
+    expect(file.statusCode).toBe(410);
+    expect(file.json().error).toBe("share_file_missing");
+    const again = await ask();
+    expect(again.statusCode).toBe(410);
+    expect(again.json().error).toBe("share_file_missing");
+    const [row] = await handle.db.select().from(shareLinks).where(eq(shareLinks.id, created.body.links[0].id));
+    expect(row!.downloadCount).toBe(0);
+    expect(row!.lastDownloadAt).toBeNull();
+    const audits = await handle.db.select().from(auditLog).where(eq(auditLog.action, "share.downloaded"));
+    expect(audits.some((a) => (a.details as { shareId?: string }).shareId === created.body.links[0].id)).toBe(false);
   });
 
   it("refuses an expired link, a revoked link and an unknown token with the same answer", async () => {

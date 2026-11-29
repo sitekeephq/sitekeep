@@ -13,6 +13,7 @@ import { Dialog } from "../../../shared/ui/Dialog";
 import { useLabel } from "../../../i18n";
 import { FilePickerDialog } from "../../works/components/WorkDialogs";
 import { LocationSelect } from "../../../shared/ui/LocationSelect";
+import { FieldLabel, hintId } from "../../../shared/ui/FieldLabel";
 import { AssignedParty, CustomFieldInputs, PhotoButton, WatcherPicker, type CustomValues } from "./IssueFields";
 
 /** Issue type values as stored on the issue (Turkish, like existing data); labels: `newIssue.types.<key>`. */
@@ -62,7 +63,7 @@ interface PickedDoc {
   name: string;
 }
 
-export function NewIssueDialog({ onClose, onCreated }: { onClose(): void; onCreated(issue: IssueDto): void }) {
+export function NewIssueDialog({ onClose, onCreated, initialPhotos }: { onClose(): void; onCreated(issue: IssueDto): void; /** "Fotoğraftan Sorun": the photo just taken. */ initialPhotos?: string[] }) {
   const { t } = useTranslation(["coordination", "common"]);
   const label = useLabel();
   const project = useProject();
@@ -82,7 +83,7 @@ export function NewIssueDialog({ onClose, onCreated }: { onClose(): void; onCrea
   const [roleId, setRoleId] = useState("");
   const [watchers, setWatchers] = useState<string[]>([]);
   const [custom, setCustom] = useState<CustomValues>({});
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<string[]>(initialPhotos ?? []);
   const [docs, setDocs] = useState<PickedDoc[]>([]);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -146,8 +147,8 @@ export function NewIssueDialog({ onClose, onCreated }: { onClose(): void; onCrea
             <IssueTypeSelect id="new-issue-type" value={type} onChange={setType} />
           </div>
           <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-            <label htmlFor="new-issue-priority">{t("common:fields.priority")}</label>
-            <select id="new-issue-priority" value={priority} onChange={(e) => setPriority(e.target.value as IssuePriority)}>
+            <FieldLabel htmlFor="new-issue-priority" text={t("common:fields.priority")} hint={t("issues.hints.priority")} />
+            <select id="new-issue-priority" aria-describedby={hintId("new-issue-priority")} value={priority} onChange={(e) => setPriority(e.target.value as IssuePriority)}>
               {(["low", "normal", "high", "critical"] as IssuePriority[]).map((p) => (
                 <option key={p} value={p}>
                   {label("issuePriority", p)}
@@ -158,8 +159,8 @@ export function NewIssueDialog({ onClose, onCreated }: { onClose(): void; onCrea
         </div>
         <div className="row wrap">
           <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-            <label htmlFor="new-issue-assignee">{t("common:fields.assignee")}</label>
-            <select id="new-issue-assignee" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+            <FieldLabel htmlFor="new-issue-assignee" text={t("common:fields.assignee")} hint={t("issues.hints.assignee")} />
+            <select id="new-issue-assignee" aria-describedby={hintId("new-issue-assignee")} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
               <option value="">—</option>
               {members?.map((m) => (
                 <option key={m.userId} value={m.userId}>
@@ -169,8 +170,8 @@ export function NewIssueDialog({ onClose, onCreated }: { onClose(): void; onCrea
             </select>
           </div>
           <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-            <label htmlFor="new-issue-due">{t("common:fields.dueDate")}</label>
-            <input id="new-issue-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <FieldLabel htmlFor="new-issue-due" text={t("common:fields.dueDate")} hint={t("issues.hints.due")} />
+            <input id="new-issue-due" aria-describedby={hintId("new-issue-due")} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </div>
         </div>
         <AssignedParty companies={companies} roles={roles} companyId={companyId} roleId={roleId} onCompany={setCompanyId} onRole={setRoleId} />
@@ -182,8 +183,8 @@ export function NewIssueDialog({ onClose, onCreated }: { onClose(): void; onCrea
             </div>
           </>
         )}
-        <label htmlFor="new-issue-root-cause">{t("issueFields.rootCause")}</label>
-        <input id="new-issue-root-cause" maxLength={2000} value={rootCause} onChange={(e) => setRootCause(e.target.value)} />
+        <FieldLabel htmlFor="new-issue-root-cause" text={t("issueFields.rootCause")} hint={t("issues.hints.rootCause")} />
+        <input id="new-issue-root-cause" aria-describedby={hintId("new-issue-root-cause")} maxLength={2000} value={rootCause} onChange={(e) => setRootCause(e.target.value)} />
         <WatcherPicker members={members} value={watchers} onChange={setWatchers} />
         <CustomFieldInputs fields={project.issueFields ?? []} values={custom} onChange={setCustom} isNew />
         <label>{t("issueFields.photos")}</label>

@@ -1,15 +1,23 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PRIVACY_CHANGED_EVENT, privacyApi } from "../../shared/api/api-privacy";
 import { useAuth } from "../context/auth";
 import { prefetchCommonPages } from "../routes/pages";
 import { TopBar } from "./TopBar";
+import { ShortcutsHost } from "./Shortcuts";
+import { HelpHost } from "./HelpPanel";
+import { FeedbackHost } from "./Feedback";
+import { countView, startUsage } from "../../shared/lib/usage";
 
 export function Shell() {
   const { user } = useAuth();
   // After the first paint, the most used pages are fetched in the background (#206).
   useEffect(() => prefetchCommonPages(), []);
+  // Usage count (#207 §11): only page patterns, only when Gizlilik Merkezi turned it on.
+  const location = useLocation();
+  useEffect(() => void startUsage(), []);
+  useEffect(() => countView(location.pathname), [location.pathname]);
 
   return (
     <div className="app">
@@ -18,6 +26,9 @@ export function Shell() {
       <main className="main">
         <Outlet />
       </main>
+      <ShortcutsHost />
+      <HelpHost />
+      <FeedbackHost />
     </div>
   );
 }

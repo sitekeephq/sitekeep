@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { SearchNameFieldDto, SearchNameFieldsDto } from "@sitekeep/shared";
+import type { SearchFacetValue, SearchNameFieldDto, SearchNameFieldsDto } from "@sitekeep/shared";
 import { documentsApi } from "../api";
+import { MultiSelect } from "./MultiSelect";
 
 /** "01 — Kaba İnşaat": the code with its label from the standard's code list. */
 const valueText = (f: SearchNameFieldDto, code: string) => {
@@ -11,16 +12,20 @@ const valueText = (f: SearchNameFieldDto, code: string) => {
 
 /**
  * Naming standard fields as filters (#191 B7): one row per field of the project's standards
- * (Alan, Disiplin, Doküman Tipi, Aşama…). Codes picked in one field are ORed, fields ANDed.
+ * (Alan, Disiplin, Doküman Tipi, Aşama…), each a multi-select with counts. Codes picked in one
+ * field are ORed, fields ANDed.
  * Nothing is shown when the project has no naming standard.
  */
 export function NameFieldFilters({
   projectId,
   value,
+  counts,
   onChange,
 }: {
   projectId: string;
   value: Record<string, string[]> | undefined;
+  /** Facet counts per field (codes found in scope); without them every code of the list is offered. */
+  counts?: Record<string, SearchFacetValue[]>;
   onChange(next: Record<string, string[]> | undefined): void;
 }) {
   const { t } = useTranslation("documents");
@@ -56,34 +61,17 @@ export function NameFieldFilters({
     <div className="search-panel-field" data-testid="filter-name-fields">
       <label title={t("searchPanel.filters.nameFieldsHint")}>{t("searchPanel.filters.nameFields")}</label>
       {all.map((f) => {
-        const picked = codes[f.name] ?? [];
-        const rest = f.values.filter((v) => !picked.includes(v.code));
+        const found = counts?.[f.name];
+        // With counts: the codes found in scope (and those of the standard's list, at 0, are hidden).
+        const options = found
+          ? [
+              ...found.map((c) => ({ value: c.value, label: valueText(f, c.value), count: c.count })),
+              ...f.values.filter((v) => !found.some((c) => c.value === v.code)).map((v) => ({ value: v.code, label: valueText(f, v.code), count: 0 })),
+            ]
+          : f.values.map((v) => ({ value: v.code, label: valueText(f, v.code), count: counts ? 0 : undefined }));
         return (
-          <div key={f.name} className="row wrap" style={{ gap: 6, marginBottom: 6 }} data-testid={`name-field-${f.name}`}>
-            <span className="small" style={{ minWidth: 90 }}>
-              {f.name}
-            </span>
-            {picked.map((c) => (
-              <button key={c} type="button" className="active small" aria-pressed onClick={() => setField(f.name, picked.filter((x) => x !== c))}>
-                {valueText(f, c)} ✕
-              </button>
-            ))}
-            {rest.length > 0 && (
-              <select
-                className="small"
-                aria-label={f.name}
-                value=""
-                style={{ width: "auto", maxWidth: 220 }}
-                onChange={(e) => e.target.value && setField(f.name, [...picked, e.target.value])}
-              >
-                <option value="">{t("searchPanel.filters.nameFieldAdd")}</option>
-                {rest.map((v) => (
-                  <option key={v.code} value={v.code}>
-                    {valueText(f, v.code)}
-                  </option>
-                ))}
-              </select>
-            )}
+          <div key={f.name} data-testid={`name-field-${f.name}`}>
+            <MultiSelect label={f.name} options={options} selected={codes[f.name]} onChange={(list) => setField(f.name, list ?? [])} />
           </div>
         );
       })}

@@ -25,7 +25,8 @@
     "security": "Sign-in Security",
     "securityLog": "Security Log",
     "projects": "Projects",
-    "smtp": "E-mail (SMTP)"
+    "smtp": "E-mail (SMTP)",
+    "feedback": "Feedback"
   },
   "users": {
     "companyOf": "Company of {{name}}",
@@ -564,7 +565,8 @@
       "title": "Settings",
       "options": {
         "redactLocal": "Mask for the Local Model Too",
-        "redactNames": "Mask Project Members' Names"
+        "redactNames": "Mask Project Members' Names",
+        "usageMetrics": "Usage Metrics"
       },
       "redactLocalHint": "(personal data goes to the local model with placeholders too)",
       "redactNamesHint": "(role and company are sent instead of the name, e.g. \"Project Manager (Poyraz)\")",
@@ -576,7 +578,8 @@
       },
       "lanPlaceholder": "ai.company.com\n*.company.local\n100.64.0.0/10",
       "lanHelp": "Servers that are on your network even though their names look public (one name per line, \"*.domain\" or an IPv4 range). Private IP ranges and single-label names are already local. The entries in this list count as local: they keep working while all external connections are off, and AI prompts to them are not masked.",
-      "auditRetentionHelp": "IP addresses, browser details and e-mail addresses in the audit log are deleted once this period has passed ({{min}}–{{max}} months). The entries themselves stay, and the chain check still passes."
+      "auditRetentionHelp": "IP addresses, browser details and e-mail addresses in the audit log are deleted once this period has passed ({{min}}–{{max}} months). The entries themselves stay, and the chain check still passes.",
+      "usageMetricsHint": "Counts which pages are opened and on which page people leave the app, as daily totals. No person, project, record name or time of day is kept; the counts stay on this server. Off by default."
     },
     "location": {
       "local": "Local Network",
@@ -1090,7 +1093,13 @@
         "admins": "All system administrators",
         "all": "All users"
       },
-      "help": "People it covers who have not set it up yet do so at their next sign-in, before their session starts. Sessions already open continue. API access tokens and OAuth applications are not affected."
+      "help": "People it covers who have not set it up yet do so at their next sign-in, before their session starts. Sessions already open continue. API access tokens and OAuth applications are not affected.",
+      "companies": "Also require it for the people of these companies",
+      "companiesHelp": "When the person's own company, or a company they represent in a project, is in the list.",
+      "projects": "Also require it for the members of these projects",
+      "projectsHelp": "When the person is a member of one of these projects; someone added later sets it up at their next sign-in.",
+      "add": "Add…",
+      "remove": "Remove {{name}} from the list"
     },
     "limits": {
       "heading": "Failed sign-ins and sessions"
@@ -1462,5 +1471,39 @@
     "maxDays": "Longest validity of a link:",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"
+  },
+  "feedback": {
+    "title": "Feedback",
+    "description": "Messages sent with \"Send feedback\"; newest first. Screenshots are kept on this server only.",
+    "empty": "No feedback yet. People can send it from the account menu or the Help panel.",
+    "screenshot": "Screenshot",
+    "delete": "Delete",
+    "columns": {
+      "date": "Date",
+      "user": "Sender",
+      "page": "Page",
+      "message": "Message",
+      "status": "Status"
+    },
+    "status": {
+      "new": "New",
+      "read": "Read",
+      "done": "Done"
+    }
+  },
+  "usage": {
+    "title": "Usage Metrics",
+    "period": "Period",
+    "days_one": "Last {{count}} day",
+    "days_other": "Last {{count}} days",
+    "off": "Usage metrics are off. Turn them on in Privacy Center → Settings.",
+    "empty": "No counts in this period.",
+    "columns": {
+      "page": "Page",
+      "views": "Views",
+      "exits": "Exits",
+      "exitRate": "Exit rate"
+    },
+    "note": "Only page patterns and daily totals are kept; no person, project or record. Exit: the last page before the person left the app."
   }
 }

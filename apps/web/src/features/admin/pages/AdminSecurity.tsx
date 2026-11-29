@@ -2,7 +2,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SIGN_IN_SECURITY_LIMITS, type SignInSecuritySettings, type TwoFactorRequirement } from "@sitekeep/shared";
+import { api } from "../../../shared/api/api";
 import { securityApi } from "../../../shared/api/api-security";
+import { securityLogApi } from "../../../shared/api/api-security-log";
 import { useLoad } from "../../../app/context/project";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
 import { AdminOidcSection } from "./AdminOidc";
@@ -14,6 +16,8 @@ const NUMBER_FIELDS: NumberKey[] = ["failureLimit", "ipFailureLimit", "failureWi
 export function AdminSecuritySection() {
   const { t } = useTranslation(["admin", "common"]);
   const { data, reload } = useLoad(() => securityApi.settings(), []);
+  const { data: companies } = useLoad(() => api.companies(), []);
+  const { data: projects } = useLoad(() => securityLogApi.projects(), []);
   const [form, setForm] = useState<SignInSecuritySettings | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,6 +62,22 @@ export function AdminSecuritySection() {
           <option value="admins">{t("security.twoFactor.options.admins")}</option>
           <option value="all">{t("security.twoFactor.options.all")}</option>
         </select>
+        <ScopePicker
+          id="require-two-factor-companies"
+          label={t("security.twoFactor.companies")}
+          help={t("security.twoFactor.companiesHelp")}
+          options={companies?.map((c) => ({ id: c.id, label: c.name })) ?? null}
+          value={form.requireTwoFactorCompanyIds}
+          onChange={(ids) => setForm({ ...form, requireTwoFactorCompanyIds: ids })}
+        />
+        <ScopePicker
+          id="require-two-factor-projects"
+          label={t("security.twoFactor.projects")}
+          help={t("security.twoFactor.projectsHelp")}
+          options={projects?.map((p) => ({ id: p.id, label: p.code ? `${p.code} · ${p.name}` : p.name })) ?? null}
+          value={form.requireTwoFactorProjectIds}
+          onChange={(ids) => setForm({ ...form, requireTwoFactorProjectIds: ids })}
+        />
         <p className="muted small">{t("security.twoFactor.help")}</p>
 
         <h3>{t("security.limits.heading")}</h3>
@@ -106,6 +126,66 @@ export function AdminSecuritySection() {
 
       <AdminOidcSection />
       <SecurityAlertSettingsCard />
+    </div>
+  );
+}
+
+/** Chosen companies or projects as removable tags, and a list to add one more. */
+function ScopePicker({
+  id,
+  label,
+  help,
+  options,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  options: { id: string; label: string }[] | null;
+  value: string[];
+  onChange(ids: string[]): void;
+}) {
+  const { t } = useTranslation(["admin", "common"]);
+  const name = (v: string) => options?.find((o) => o.id === v)?.label ?? v;
+  const rest = (options ?? []).filter((o) => !value.includes(o.id)).sort((a, b) => a.label.localeCompare(b.label));
+  return (
+    <div style={{ marginTop: 12 }} data-testid={id}>
+      <label htmlFor={id}>{label}</label>
+      {value.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "4px 0 6px" }}>
+          {value.map((v) => (
+            <span key={v} className="badge" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              {name(v)}
+              <button
+                type="button"
+                className="link-button"
+                aria-label={t("security.twoFactor.remove", { name: name(v) })}
+                title={t("common:actions.remove")}
+                onClick={() => onChange(value.filter((x) => x !== v))}
+                style={{ lineHeight: 1, textDecoration: "none" }}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <select
+        id={id}
+        value=""
+        disabled={!options || rest.length === 0}
+        onChange={(e) => e.target.value && onChange([...value, e.target.value])}
+        style={{ maxWidth: "100%" }}
+      >
+        <option value="">{t("security.twoFactor.add")}</option>
+        {rest.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <div className="muted small">{help}</div>
     </div>
   );
 }

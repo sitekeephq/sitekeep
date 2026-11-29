@@ -5,7 +5,9 @@ import { Link } from "react-router-dom";
 import { can, docCompareKind, validateAttributes, viewerFor, viewerPath, type EffectiveAttributeDto, type IfcSummary, type PermissionLevel } from "@sitekeep/shared";
 import { formatDate, formatNumber, formatSize } from "../../../shared/api/api";
 import { documentsApi } from "../api";
+import { showToast } from "../../../shared/ui/Toast";
 import { useLoad, useProject } from "../../../app/context/project";
+import { SecurityClassBadge, SecurityClassSelect, useSecurityClasses } from "./SecurityClass";
 import { AntetPanel } from "./AntetPanel";
 import { ApprovalBadge } from "./ApprovalBadge";
 import { AttributeInput } from "../../../shared/ui/AttributeInput";
@@ -22,6 +24,7 @@ function useParamFileStatus(projectId: string, fileId: string, enabled: boolean)
   return useStatus ? useStatus(projectId, fileId, enabled) : null;
 }
 import { useAsk } from "../../../shared/ui/Ask";
+import { useEscape } from "../../../shared/ui/useEscape";
 import { FAVOURITES_CHANGED } from "../QuickAccess";
 
 export function FileDrawer({
@@ -39,6 +42,7 @@ export function FileDrawer({
 }) {
   const { t, i18n } = useTranslation(["documents", "common"]);
   const { confirm, prompt } = useAsk();
+  useEscape(onClose);
   const { data: file, error, reload } = useLoad(() => documentsApi.file(projectId, fileId), [projectId, fileId]);
   const { data: approvals } = useLoad(() => documentsApi.fileApprovals(projectId, fileId), [projectId, fileId]);
   const folderId = file?.folderId;
@@ -62,7 +66,10 @@ export function FileDrawer({
   const isProjectAdmin = !!useProject().isProjectAdmin;
   const [note, setNote] = useState<string | null>(null);
   const paramStatus = useParamFileStatus(projectId, fileId, isIfcFile);
-  const canDownload = can(level, "download");
+  // The server's answer includes the security class (#279); the folder level alone until it arrives.
+  const canDownload = file?.canDownload ?? can(level, "download");
+  const classes = useSecurityClasses(projectId);
+  const { data: fileFolder } = useLoad(() => (folderId ? documentsApi.folder(projectId, folderId) : Promise.resolve(null)), [projectId, folderId]);
   // Browser editing (WOPI, Connect module): "Düzenle" and "X düzenliyor"; reloads when the editor saved.
   // The installed modules never change while the app runs, so the hook order is stable.
   const connect = webCapability("connect.ui");
@@ -152,6 +159,9 @@ export function FileDrawer({
       {note && <p className="muted small">{note}</p>}
       {file && (
         <div className="stack" style={{ marginTop: 12 }}>
+          <div className="row wrap">
+            <SecurityClassBadge item={file} classes={classes} always />
+          </div>
           <FileCdeChips projectId={projectId} file={file} level={level} onChanged={cdeChanged} />
           <h3 style={{ margin: 0 }}>{t("page.fileActions")}</h3>
           <div className="row wrap">
@@ -254,6 +264,13 @@ export function FileDrawer({
                       void act(async () => {
                         await documentsApi.deleteFile(projectId, file.id);
                         onClose();
+                        showToast({
+                          message: t("undo.fileDeleted", { name: file.name }),
+                          undo: async () => {
+                            await documentsApi.restoreFile(projectId, file.id);
+                            onChanged();
+                          },
+                        });
                       });
                     })
                   }
@@ -305,6 +322,20 @@ export function FileDrawer({
                 onChanged();
               }}
             />
+          )}
+
+          {canEdit && (
+            <div>
+              <SecurityClassSelect
+                classes={classes}
+                value={file.securityClassOwn ?? ""}
+                inherited={fileFolder?.securityClassName ?? null}
+                inheritLabel={t("securityClass.inheritFile", { name: fileFolder?.securityClassName ?? "—" })}
+                current={file.securityClass ?? null}
+                isProjectAdmin={isProjectAdmin}
+                onChange={(code) => void act(() => documentsApi.updateFile(projectId, file.id, { securityClass: code || null }))}
+              />
+            </div>
           )}
 
           <div>

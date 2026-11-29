@@ -34,6 +34,10 @@ import { RecordCards, usePhoneWidth } from "../../../shared/ui/RecordCards";
 import { MoreMenu } from "../../../shared/ui/MoreMenu";
 import { FilterBar, type FilterChip } from "../../../shared/ui/FilterBar";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
+import { reviewPageApi } from "../api";
+import { ReviewWorkspace } from "../components/ReviewWorkspace";
+import { EmptyState, type EmptyAction } from "../../../shared/ui/EmptyState";
+import { FilePickerDialog } from "../../works/components/WorkDialogs";
 
 const STATUS_CLASS: Record<WorkflowStatus, string> = { running: "warn", completed: "ok", cancelled: "" };
 
@@ -152,6 +156,8 @@ function ReviewList() {
     ...chip("klasor", t("list.fields.folder"), options.folders.find((x) => x.id === param("klasor"))?.path),
   ];
   const emptyText = chips.length ? t("list.emptyFiltered") : mine ? t("list.emptyMine") : t("list.empty");
+  // No review yet: they start from the files (#207 §2).
+  const emptyActions: EmptyAction[] = !chips.length && !mine ? [{ label: t("list.emptyActions.files"), to: `/projects/${project.id}/files`, primary: true }] : [];
   const select = (key: FilterParam, labelText: string, allText: string, items: [string, string][]) => (
     <>
       <label>{labelText}</label>
@@ -238,6 +244,7 @@ function ReviewList() {
           label={ts("nav.hubViews.incelemeler")}
           onOpen={(id) => navigate(`/projects/${project.id}/reviews/${id}`)}
           emptyText={reviews ? emptyText : null}
+          emptyActions={emptyActions}
           groups={[
             {
               key: "",
@@ -309,8 +316,8 @@ function ReviewList() {
               })}
               {reviews?.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="muted" style={{ textAlign: "center", padding: 32 }}>
-                    {emptyText}
+                  <td colSpan={8} className="muted" style={{ padding: 0 }}>
+                    <EmptyState text={emptyText} actions={emptyActions} />
                   </td>
                 </tr>
               )}
@@ -329,7 +336,7 @@ function ReviewDetail({ reviewId }: { reviewId: string }) {
   const { prompt } = useAsk();
   const project = useProject();
   const { data: review, error, setData } = useLoad(() => api.review(project.id, reviewId), [project.id, reviewId]);
-  const [dialog, setDialog] = useState<"reassign" | null>(null);
+  const [dialog, setDialog] = useState<"reassign" | "files" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   if (error) return <div className="page error">{error}</div>;
@@ -352,6 +359,33 @@ function ReviewDetail({ reviewId }: { reviewId: string }) {
     }
   }
 
+  // Review page (#207): back one step, files added while the review runs.
+  async function returnStep() {
+    const reason = await prompt({
+      title: t("detail.returnStep.title"),
+      message: t("detail.returnStep.message", { step: r.steps[r.stepIndex - 1]?.name ?? "" }),
+      confirmLabel: t("detail.actions.returnStep"),
+    });
+    if (reason === null) return;
+    setMsg(null);
+    try {
+      setData(await reviewPageApi.returnStep(project.id, r.id, { comment: reason || null, stepIndex: r.stepIndex }));
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+
+  async function addFiles(versionIds: string[]) {
+    setDialog(null);
+    if (!versionIds.length) return;
+    setMsg(null);
+    try {
+      setData(await reviewPageApi.addFiles(project.id, r.id, versionIds));
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+
   return (
     <div className="page" style={{ maxWidth: "none" }}>
       <div className="muted small detail-back">
@@ -365,6 +399,8 @@ function ReviewDetail({ reviewId }: { reviewId: string }) {
         <span className={`badge ${STATUS_CLASS[r.status]}`}>{statusLabel("workflowStatus", r.status)}</span>
         {due && <span className={`badge ${due.overdue ? "danger" : ""}`}>{t("chain.due", { date: due.text })}</span>}
         <div className="spacer" />
+        {r.canReturn && <button onClick={() => void returnStep()}>{t("detail.actions.returnStep")}</button>}
+        {r.canEditFiles && <button onClick={() => setDialog("files")}>{t("detail.actions.addFiles")}</button>}
         {r.canReassign && <button onClick={() => setDialog("reassign")}>{t("detail.actions.reassign")}</button>}
         {r.canCancel && (
           <button className="danger" onClick={() => void cancel()}>
@@ -388,6 +424,8 @@ function ReviewDetail({ reviewId }: { reviewId: string }) {
       {r.external && <ExternalReview external={r.external} />}
 
       <StepBar review={r} />
+
+      <ReviewWorkspace review={r} onChanged={setData} />
 
       {r.canAct ? (
         <ActForm review={r} onDone={setData} />
@@ -451,6 +489,9 @@ function ReviewDetail({ reviewId }: { reviewId: string }) {
         </div>
       </div>
 
+      {dialog === "files" && (
+        <FilePickerDialog onClose={() => setDialog(null)} onPick={(ids) => void addFiles(ids)} exclude={r.files.map((f) => f.fileVersionId)} />
+      )}
       {dialog === "reassign" && (
         <ReassignDialog
           review={r}
@@ -509,6 +550,14 @@ function actionText(x: WorkflowActionDto, r: ReviewDetailDto): string {
       return t("actions.reassign", { step });
     case "note":
       return t("actions.note");
+    case "return_step":
+      return t("actions.returnStep", { step, from: r.steps[Number(x.details?.from)]?.name ?? "?" });
+    case "files_added":
+      return t("actions.filesAdded", { count: Array.isArray(x.details?.files) ? x.details.files.length : 0 });
+    case "files_removed": {
+      const list = Array.isArray(x.details?.files) ? (x.details.files as { name?: string }[]) : [];
+      return t("actions.filesRemoved", { name: list.map((f) => f.name ?? "?").join(", ") });
+    }
     default:
       return x.kind;
   }

@@ -151,6 +151,7 @@ function PrivacySummary({ data, onSaved }: { data: PrivacySummaryDto; onSaved(d:
   const [lan, setLan] = useState(data.settings.lanHosts.join("\n"));
   const [redactLocal, setRedactLocal] = useState(data.settings.redactLocal);
   const [redactNames, setRedactNames] = useState(data.settings.redactNames);
+  const [usageMetrics, setUsageMetrics] = useState(!!data.settings.usageMetrics);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function save() {
@@ -165,6 +166,7 @@ function PrivacySummary({ data, onSaved }: { data: PrivacySummaryDto; onSaved(d:
           .filter(Boolean),
         redactLocal,
         redactNames,
+        usageMetrics,
       });
       onSaved(d);
       setMsg({ ok: true, text: t("messages.saved") });
@@ -235,6 +237,10 @@ function PrivacySummary({ data, onSaved }: { data: PrivacySummaryDto; onSaved(d:
         <label className="check">
           <input type="checkbox" checked={redactNames} onChange={(e) => setRedactNames(e.target.checked)} />
           {t("privacy.settings.options.redactNames")} <span className="muted small">{t("privacy.settings.redactNamesHint")}</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={usageMetrics} data-testid="privacy-usage-metrics" onChange={(e) => setUsageMetrics(e.target.checked)} />
+          {t("privacy.settings.options.usageMetrics")} <span className="muted small">{t("privacy.settings.usageMetricsHint")}</span>
         </label>
         <p className="muted small" style={{ margin: 0 }}>
           {t("privacy.settings.always")}
@@ -490,7 +496,7 @@ function OutboundLog() {
                       ) : r.error ? (
                         <span className="badge warn">{r.error}</span>
                       ) : r.status != null ? (
-                        <span className={`badge ${r.status < 400 ? "ok" : "warn"}`}>{r.status}</span>
+                        <span className={`badge ${r.status < 400 ? "ok" : "warn"}`}>{r.status /* raw-key-ok: HTTP status number */}</span>
                       ) : (
                         <span className="badge ok">{t("privacy.log.badges.ok")}</span>
                       )}

@@ -27,6 +27,21 @@ searches with the panel's settings.
   codes of the standard with their labels ("01 — Kaba İnşaat"), text and number fields the values
   found in names the caller can see. Codes picked in one field are ORed, fields ANDed:
   DİSİPLİN = 01 and AŞAMA = K. Hidden when the project has no naming standard.
+- **Values and counts** (29.11): every filter with values is a multi-select with the number of files
+  in scope beside each value ("S2 (412)"); values without files are hidden. Up to ten values are
+  buttons, more a type-to-find list with check boxes. File types, suitability codes, uploaders and
+  companies are those found in scope (not the 71 members of the project); list attributes are
+  multi-selects of their own with **(boş)** for files without a value; naming fields likewise. A
+  filter's counts ignore its own choice, so its other values stay offered. Text attributes and the
+  revision offer the values found (autocomplete); **Yalnız Son Revizyon** keeps, of the copies of one
+  document (review copies share the container), the one changed last. Date ranges have **Son 7 gün**,
+  **Bu ay**, **Bu yıl**.
+- **Live count:** "~240 dosya" beside **Ara** follows the text and the filters as they change.
+- **Tags above the results:** the filters of the search shown, each removable, and **Tümünü
+  temizle**.
+- The panel keeps its own copy of the settings and hands them to the page after a short pause, so
+  typing does not re-render a large folder's file table on every key (the 29.11 report of a frozen
+  tab).
 - **Aramayı Kaydet** saves the search under a name.
 
 ## Query language
@@ -35,13 +50,16 @@ searches with the panel's settings.
 |---|---|
 | `kolon kiriş` | files with both words (AND; `AND` / `VE` may be written) |
 | `kolon OR kiriş` | either word (`VEYA` too) |
-| `istasyon NOT taslak` | the first without the second (`DEĞİL` too) |
+| `istasyon NOT taslak`, `istasyon -taslak` | the first without the second (`DEĞİL` too; `-` before a word, a "phrase" or a group) |
 | `(kolon OR kiriş) NOT taslak` | parentheses group |
 | `"zemin etüdü"` | the exact phrase |
 | `rapor*`, `P01*`, `*tasyon` | `*` stands for any characters |
-| `DOC-01-A` | split at `- _ . /`: files with DOC, 01 and A |
+| `S02-000-K-401-A`, `K-401 OR K-301` | a code is one term: its parts in order, any one separator between them (`K-401` also finds `K_401`, `K.401`, `K 401` in the text) |
 
-Operators count only in capitals, so ordinary words stay words. Every term matches part of the file
+Operators count only in capitals, so ordinary words stay words. A query that cannot be read (`AND`
+alone, `a OR`, `NOT` at the end, `((`, `()`, only `*`) is not run: the panel says **Sorgu
+anlaşılamadı** with the reason and the API answers 400 with the same message (before 29.11 it
+silently returned every file). Every term matches part of the file
 name or of an attribute value (Turkish İ/I/ı/i alike). In the **text**, a term finds words that start
 with it (`istasyon` finds "istasyonu", `etüt` does not find "zeminetüdü"); start it with `*` to find
 it inside words. The panel shows how a query with operators was read ("Aranan: …").
@@ -53,8 +71,13 @@ it inside words. The panel shows how a query with operators was read ("Aranan: �
 - A badge says where the file matched: **Ad** (name), **Öznitelik** (attribute), **İçerik** (content).
 - The excerpt is clean text (XML/HTML tags and entities removed) around the first match; in a PDF it
   carries the page (**s. 4**).
-- Sort by relevance (default with text: name match, name start, attribute, content, then text rank and
-  recency), name, date or size, ascending or descending.
+- Sort by relevance (default with text), in tiers: the document code or the name without extension
+  **equal** to a term (the drawing whose code was typed is first), then **starting** with one, then
+  matches in the **name**, then **attributes**, then the **content**; text rank and recency order
+  files within a tier. Name, date or size, ascending or descending, can be chosen instead.
+- **Aynı Doküman Koduna Göre Grupla** (`group=1`): one result per document (same document code, or
+  the same name without extension), the best match shown with the other formats under it (**Diğer
+  biçimler: .dwg**); the count and paging count documents.
 - Selected results: **ZIP**, **İnceleme Başlat**, **Gönderim Formu Oluştur** (the chosen files are
   linked to a new transmittal when the transmittals module is on) and delete, as in a folder.
 
@@ -88,6 +111,8 @@ The recycle bin scope needs a project administrator (403 otherwise), like the re
 | `folderIds=a,b` | selected folders |
 | `ext=pdf,dwg` | file types |
 | `attr.<name>=<value>` | attribute filter |
+| `attrIn.<name>=a&attrIn.<name>=b` | any of these values (`__empty__`: no value) |
+| `latest=1` | only the latest file of each document (container) |
 | `code.<field>=01,02` | naming standard field (codes ORed; several fields ANDed) |
 | `state=wip,shared` | ISO 19650 state |
 | `suitability=S2,A1`, `revision=P01*` | codes of the current version |
@@ -96,14 +121,21 @@ The recycle bin scope needs a project administrator (403 otherwise), like the re
 | `version=3` or `2-5` | current version number |
 | `review=approved,pending,none` | review result |
 | `locked=1`, `trash=1` | locked files; recycle bin |
+| `group=1` | one result per document code; the others in `siblings` |
 | `sort=relevance\|name\|date\|size`, `dir=asc\|desc`, `offset`, `limit` (≤ 1000, default 200) | order and paging |
 
-The answer: `results` (file, `folderPath`, `snippet`, `page`, `matchedIn`, `deletedAt` in the bin),
+The answer: `results` (file, `folderPath`, `snippet`, `page`, `matchedIn`, `deletedAt` in the bin,
+`siblings` when grouped),
 `total`, `offset`, `limit`, `truncated` (another page exists) and `terms` (to highlight).
 
 Saved searches: `GET/POST /projects/:pid/saved-searches`, `PATCH/DELETE …/:id`, `PUT …/:id/shares`
 (`{ shares: [{ subjectType: "user" | "company" | "project", subjectId }] }`, project administrators;
 audited as `saved_search.shared`).
+
+Facets: `GET /projects/:pid/search/facets` (the search's parameters) → `{ total, ext, states,
+suitability, revisions, uploadedBy, companies, attrs, codes }`, each a list of `{ value, count,
+label? }` without zero counts; one query reads the matching files with a flag per filter (at most
+50 000 files are read for the counts; `total` stays exact).
 
 Naming fields: `GET /projects/:pid/search/name-fields` → `{ fields: [{ name, type, values: [{ code,
 label? }] }], pending }` (`pending`: visible files whose names are still being read).
@@ -135,9 +167,10 @@ equality ignores case, spaces and dashes and compares numbers by value, like "Mo
 - Matching: names and attribute values with `LIKE` on folded text; on PostgreSQL the `pg_trgm` GIN
   indexes of migration 0061 serve them. Text: `version_texts.tsv`, a generated `tsvector` (simple
   configuration, folded like `foldTr`, `/ - _ . , ; :` read as spaces, the first 100 000 characters)
-  with a GIN index finds word prefixes; a phrase or a code with punctuation is then checked with
-  `LIKE`, an inner `*` against the words of the text, and a leading `*` with `LIKE` alone (trigram
-  index). Each term's text matches are computed once per query.
+  with a GIN index answers a word prefix (`istasyon:*`) and a phrase or a code as a phrase query of
+  its words in order (`2d <-> k <-> 401:*`) by the index alone; an inner `*` is checked against the
+  words of the text, and a leading `*` with `LIKE` alone (trigram index). Each term's text matches are
+  computed once per query; the excerpt query folds each text once.
 - There is no 5 000-row scan limit any more; the count is exact.
 - PGlite (tests, small installs) runs the same queries; it has no `pg_trgm`, so the trigram part
   scans.
@@ -191,10 +224,10 @@ three seconds.
 
 ## Not yet
 
-One box searching issues, RFIs and correspondence is a follow-up of issue #191. IFC property search
-is not yet in the Ctrl+K box (it joins the project search of #207 once that is merged).
+One box searching issues, RFIs and correspondence is a follow-up of issue #191. In the Ctrl+K box a
+property query (`FireRating = EI60`, `Malzeme ~ beton`) lists model elements by property value.
 
-Tests: `apps/server/test/documents/search.test.ts` (also against PostgreSQL with
-`SEARCH_TEST_DATABASE_URL`), `apps/server/test/documents/search-name-fields.test.ts`, `apps/server/test/documents/element-search.test.ts`, `apps/server/test/documents/search-ocr.test.ts`, `apps/server/test/documents/docs-plus.test.ts`,
+Tests: `apps/server/test/documents/search.test.ts` and `search-ranking.test.ts` (also against
+PostgreSQL with `SEARCH_TEST_DATABASE_URL`), `apps/server/test/documents/search-name-fields.test.ts`, `apps/server/test/documents/element-search.test.ts`, `apps/server/test/documents/search-ocr.test.ts`, `apps/server/test/documents/docs-plus.test.ts`,
 `packages/shared/test/search.test.ts`, `e2e/specs/document-search.spec.ts`,
 `e2e/specs/mobile-document-search.spec.ts`.

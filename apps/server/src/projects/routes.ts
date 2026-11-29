@@ -18,6 +18,7 @@ import { toProjectDto } from "./dto.js";
 import { projectArchivedError } from "../closeout/closed.js";
 import { assertProjectCodeFree } from "./project-templates.js";
 import { ensureDefaultProjectRoles, ensureProjectAdminsHoldAdminRole } from "../core/security/default-roles.js";
+import { gettingStartedRoutes } from "./getting-started.js";
 
 /** ISO 19650 container states as top-level folders (folder names are data, written once in the creator's language). */
 const ISO_TEMPLATE: { key: "wip" | "shared" | "published" | "archived"; state: FolderState }[] = [
@@ -28,6 +29,7 @@ const ISO_TEMPLATE: { key: "wip" | "shared" | "published" | "archived"; state: F
 ];
 
 export async function projectRoutes(api: FastifyInstance, { db }: AppDeps) {
+  gettingStartedRoutes(api, db);
   api.get("/projects", async (req) => {
     const user = req.user!;
     const rows = user.isAdmin

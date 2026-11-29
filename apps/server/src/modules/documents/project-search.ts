@@ -7,7 +7,14 @@
  */
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { canSeeWork, PROJECT_SEARCH_GROUP_LIMIT, PROJECT_SEARCH_MIN, type ProjectSearchDto, type ProjectSearchElementHit } from "@sitekeep/shared";
+import {
+  canSeeWork,
+  parseElementPropertyQuery,
+  PROJECT_SEARCH_GROUP_LIMIT,
+  PROJECT_SEARCH_MIN,
+  type ProjectSearchDto,
+  type ProjectSearchElementHit,
+} from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import type { Db } from "../../db/index.js";
 import type { Storage } from "../../core/platform/storage.js";
@@ -21,6 +28,7 @@ import { viewerOf } from "../../works/work-core.js";
 import { indexForVersionId } from "../../model/service.js";
 import { compactFold } from "../../model/model-index.js";
 import { runDocSearch } from "./search.js";
+import { runElementPropertySearch } from "./element-search.js";
 
 const likeEscape = (v: string) => v.replace(/[\\%_]/g, (c) => `\\${c}`);
 /** Model files whose elements are searched (newest first) and elements scanned per model. */
@@ -70,6 +78,24 @@ export async function runProjectSearch(db: Db, storage: Storage, a: ProjectAcces
     .filter((c) => canSeeWork(c.w, viewer) || extra.has(c.w.id))
     .slice(0, limit)
     .map((c) => ({ id: c.w.id, number: c.w.number, title: c.w.title, status: c.w.status, typeName: c.typeName }));
+
+  // A property query ("Pset_DoorCommon.FireRating = EI60", "FireRating ~ EI"): elements by property
+  // value in every visible indexed model (#191 B10), instead of names and tags.
+  const property = parseElementPropertyQuery(q);
+  if (property) {
+    const found = await runElementPropertySearch(db, storage, a, property, { limit }).catch(() => null);
+    out.elements = (found?.results ?? []).map((e) => ({
+      guid: e.guid,
+      name: e.name,
+      cls: e.cls,
+      storey: e.storey,
+      fileName: e.fileName,
+      versionId: e.versionId,
+      property: e.property,
+      value: e.value,
+    }));
+    return out;
+  }
 
   // Model elements: Name, Tag or GlobalId in the current versions of the newest visible IFC files.
   const models = await runDocSearch(db, a, { ext: ["ifc"], content: false, limit: MODEL_FILES }).catch(() => null);

@@ -82,7 +82,7 @@ test("FP-2 sheets: upload a multi-page PDF, create and publish a set, export the
   await page.getByTestId("sheets-table").getByRole("link", { name: numbers[1]! }).click();
   const drawer = page.getByRole("dialog");
   await expect(drawer).toContainText("BIRINCI KAT PLANI");
-  await expect(drawer.getByTestId("sheet-open-viewer")).toHaveAttribute("href", /\/view\/[0-9a-f-]+\?page=2$/);
+  await expect(drawer.getByTestId("sheet-open-viewer")).toHaveAttribute("href", /\/open\/[0-9a-f-]+\?page=2$/);
   await drawer.getByRole("button", { name: "Kapat" }).click();
 
   // A set from the selection.

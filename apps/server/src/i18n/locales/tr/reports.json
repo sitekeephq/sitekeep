@@ -16,12 +16,14 @@
         "uploaderCompany": "Son Yükleyenin Firması",
         "uploadedAt": "Son Yükleme Tarihi",
         "createdBy": "İlk Yükleyen",
-        "createdAt": "İlk Yükleme Tarihi"
+        "createdAt": "İlk Yükleme Tarihi",
+        "securityClass": "Güvenlik Sınıfı"
       },
       "hints": {
         "extension": "küçük harf, nokta olmadan: pdf, ifc, dwg",
         "folderPath": "kök klasör hariç, ' / ' ile ayrılmış",
-        "size": "güncel versiyonun boyutu"
+        "size": "güncel versiyonun boyutu",
+        "securityClass": "ISO 19650-5 güvenlik sınıfı (dosyanın kendi sınıfı ya da klasörden gelen)."
       },
       "dynamicDescription": "Dosya öznitelikleri, ör. attributes.Durum, attributes.Revizyon, attributes.Disiplin"
     },

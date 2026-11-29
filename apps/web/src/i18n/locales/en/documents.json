@@ -591,8 +591,6 @@
     "more_other": "{{count}} more folders: narrow the search."
   },
   "columnsChooser": {
-    "button": "Columns",
-    "hint": "Choose the columns of the list",
     "reset": "Show all, default widths"
   },
   "bulk": {
@@ -695,7 +693,8 @@
     "deletedAt": "Deleted",
     "snippet": "<m>In content: </m>{{snippet}}",
     "ocr": "OCR",
-    "ocrHint": "This text was read from a scanned page with OCR; it may contain misread letters."
+    "ocrHint": "This text was read from a scanned page with OCR; it may contain misread letters.",
+    "otherFormats": "Other formats:"
   },
   "description": {
     "placeholder": "Enter a description",
@@ -810,7 +809,11 @@
       "truncated": "A folder holds more than {{max}} files: only the first {{max}} were taken. Upload the rest in a second round.",
       "emptyFolder": "The folder has no files to upload."
     },
-    "linkCopied": "Link copied."
+    "linkCopied": "Link copied.",
+    "emptyActions": {
+      "upload": "Upload Files",
+      "newFolder": "Create Folder"
+    }
   },
   "transfer": {
     "moveTitle": "Move File",
@@ -1116,7 +1119,8 @@
       "not": "NOT leaves out — istasyon NOT taslak. Parentheses group: (A OR B) NOT C.",
       "phrase": "\"Quotes\" find the exact phrase: \"zemin etüdü\".",
       "wildcard": "* stands for any characters: rapor*, P01*. In content a word must start with the term unless it starts with *.",
-      "codes": "Codes are split at - _ . / : DOC-01-A finds files with DOC, 01 and A."
+      "minus": "A - before a word also leaves it out: station -draft.",
+      "codes": "Codes are searched as one term: K-401 finds files with K-401 (K_401, K.401) in the name or the content. The file whose code or name matches exactly comes first."
     },
     "scope": {
       "title": "Where",
@@ -1132,6 +1136,12 @@
     "contentHint": "Also search the text of the files (PDF, Office, drawings, sheets, text).",
     "trash": "Deleted Items",
     "trashHint": "Search the Recycle Bin instead (project administrators).",
+    "group": "Group by Document Code",
+    "groupHint": "Files with the same code (a PDF and a DWG) are listed as one result; the other formats show under it.",
+    "invalid": "The query could not be understood: {{detail}}",
+    "invalidOperator": "\"{{token}}\" cannot stand alone or at the end; put a word to search for next to it.",
+    "invalidParens": "the brackets do not match or are empty.",
+    "invalidEmpty": "there is no word to search for.",
     "recent": "Recent searches",
     "filtersOnly": "(filters only)",
     "filterCount_one": "{{count}} filter",
@@ -1139,7 +1149,6 @@
     "filters": {
       "title": "Filters",
       "fileTypes": "File types",
-      "otherTypes": "Other types (e.g. rvt, zip) + Enter",
       "state": "ISO 19650 state",
       "suitability": "Suitability",
       "revision": "Revision",
@@ -1163,7 +1172,22 @@
       "nameFields": "Naming fields",
       "nameFieldsHint": "Codes read from the file name (the project's naming standard). Several codes in one field: any of them; different fields: all of them.",
       "nameFieldAdd": "+ Pick a code",
-      "nameFieldsPending": "The names of {{count}} files are still being read; the results will be complete in a few minutes."
+      "nameFieldsPending": "The names of {{count}} files are still being read; the results will be complete in a few minutes.",
+      "noValues": "No values in scope.",
+      "removeValue": "Remove the {{value}} filter",
+      "findValue": "Find in {{name}}",
+      "closeList": "Close List",
+      "emptyValue": "(empty)",
+      "latest": "Latest Revision Only",
+      "latestHint": "Of the copies of one document (review copies), only the one changed last is listed.",
+      "preset_week": "Last 7 days",
+      "preset_month": "This month",
+      "preset_year": "This year",
+      "clearAll": "Clear all",
+      "findPlaceholder_one": "Search {{count}} value…",
+      "findPlaceholder_other": "Search {{count}} values…",
+      "moreValues_one": "{{count}} more value; type to narrow.",
+      "moreValues_other": "{{count}} more values; type to narrow."
     },
     "save": "Save Search",
     "saveName": "Name of the search",
@@ -1195,7 +1219,10 @@
       "apply_other": "Use {{count}} folders",
       "expand": "Expand",
       "collapse": "Collapse"
-    }
+    },
+    "liveCountHint": "Files the current text and filters would find.",
+    "liveCount_one": "~{{count}} file",
+    "liveCount_other": "~{{count}} files"
   },
   "quick": {
     "favourites": "Favourites",
@@ -1211,6 +1238,7 @@
   "stamps": {
     "approved": "Approved",
     "approved_with_comments": "Approved with comments",
+    "revise": "Revise",
     "rejected": "Rejected",
     "reviewed": "Reviewed",
     "for_information": "For information",
@@ -1290,5 +1318,47 @@
     },
     "noRecord": "— Do not file —",
     "recordHint": "The external send appears under this record; seen / downloaded per recipient can be followed there too."
+  },
+  "undo": {
+    "fileDeleted": "\"{{name}}\" deleted.",
+    "filesDeleted_one": "{{count}} file deleted.",
+    "filesDeleted_other": "{{count}} files deleted.",
+    "filesMoved_one": "{{count}} file moved to \"{{folder}}\".",
+    "filesMoved_other": "{{count}} files moved to \"{{folder}}\".",
+    "folderDeleted": "Folder \"{{name}}\" deleted."
+  },
+  "securityClass": {
+    "label": "Security class",
+    "inherit": "From the folder above ({{name}})",
+    "inheritFile": "From the folder ({{name}})",
+    "inheritedSuffix": "(from the folder)",
+    "help": "You can raise the class; only a project administrator can lower it or set a class that hides (Hassas).",
+    "helpAdmin": "Only project administrators can lower a class; every change is written to the activity log.",
+    "column": "Class",
+    "any": "All",
+    "shareWarning": "{{names}}: classified {{class}}. Sharing outside is open only to the roles the class allows.",
+    "downloadBlocked": "The security class of this file does not allow downloads.",
+    "settings": {
+      "title": "Security classes (ISO 19650-5)",
+      "intro": "Classes given to folders and documents. A folder's class passes to its subfolders and files; a file can be raised, only a project administrator can lower it. Project administrators are exempt from every rule.",
+      "code": "Code",
+      "name": "Name",
+      "rank": "Rank",
+      "rules": "Rules",
+      "allowedRoles": "Allowed roles",
+      "noRoles": "Project administrators only",
+      "add": "Add class",
+      "remove": "Remove",
+      "save": "Save",
+      "saved": "Saved.",
+      "rule": {
+        "hideFromOthers": "Hide from others",
+        "restrictDownload": "Download restricted",
+        "restrictShare": "Sharing restricted",
+        "restrictOutbound": "Outside connections restricted (MCP, Forma, AI)",
+        "watermark": "Watermark",
+        "logAccess": "Log every access"
+      }
+    }
   }
 }

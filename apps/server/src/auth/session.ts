@@ -3,7 +3,7 @@ import type { ResolvedDeps } from "../app/deps.js";
 import { SESSION_COOKIE } from "../app/deps.js";
 import { hashToken, newToken } from "../core/security/auth.js";
 import { tokens } from "../db/schema.js";
-import { setChallenge, twoFactorOf, twoFactorRequired } from "./two-factor.js";
+import { setChallenge, twoFactorOf, twoFactorRequiredBy } from "./two-factor.js";
 
 type SessionDeps = Pick<ResolvedDeps, "db" | "secureCookies" | "signInSecurity">;
 
@@ -27,7 +27,8 @@ export async function createSession(deps: SessionDeps, userId: string, reply: Fa
 
 /**
  * After the first factor (password, Google, OpenID Connect, invitation): a session, or the second step when the user
- * has two-factor on ("verify") or the administrator requires it and it is not set up yet ("enrol":
+ * has two-factor on ("verify") or the administrator requires it (for everyone, administrators, the
+ * person's company or one of their projects) and it is not set up yet ("enrol":
  * the person sets it up now, before the session starts).
  */
 export async function afterFirstFactor(
@@ -45,7 +46,7 @@ export async function afterFirstFactor(
   const tf = await twoFactorOf(deps.db, user.id);
   const mode = tf?.enabledAt
     ? "verify"
-    : twoFactorRequired(await deps.signInSecurity.settings(), user)
+    : (await twoFactorRequiredBy(deps.db, await deps.signInSecurity.settings(), user))
       ? "enrol"
       : null;
   if (!mode) {

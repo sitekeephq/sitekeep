@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../app/context/auth";
-import { bubblePosition, pageTourFor, pageTourStorageKey, type PageTourStep } from "./page-tours";
+import { bubblePosition, PAGE_TOUR_EVENT, pageTourFor, pageTourStorageKey, type PageTourStep } from "./page-tours";
 
 function visible(selector: string): HTMLElement | null {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
@@ -31,6 +31,13 @@ export function PageTourButton({ section, compact }: { section: string; compact?
   const { user } = useAuth();
   const steps = pageTourFor(section);
   useEffect(() => setOpen(false), [section]);
+  // Only the wide button listens, so one tour starts when both are mounted.
+  useEffect(() => {
+    if (compact || !steps) return;
+    const start = () => setOpen(true);
+    window.addEventListener(PAGE_TOUR_EVENT, start);
+    return () => window.removeEventListener(PAGE_TOUR_EVENT, start);
+  }, [compact, steps]);
   if (!steps) return null;
   let done = false;
   try {

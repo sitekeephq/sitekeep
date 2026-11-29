@@ -8,6 +8,7 @@
  *   the storage interface; the requester downloads it from the merge's own URL.
  */
 import { PDFDocument } from "pdf-lib";
+import { requireClassAllows } from "../core/security/security-classes.js";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
@@ -145,6 +146,7 @@ export async function sheetCheckMergeRoutes(api: FastifyInstance, deps: Resolved
       const r = byId.get(id);
       if (!r || !canSeeFile(tree, a, r.f)) throw notFound(msg("sheets:entities.sheet"));
       if (!can(tree.permission(a.principal, r.f.folderId).level, "download")) throw forbidden(msg("sheets:errors.downloadDenied"));
+      requireClassAllows(tree, a, r.f, "restrictDownload");
       if (splitExtension(r.f.name).extension.toLowerCase() !== "pdf") throw badRequest(msg("sheets:errors.mergePdfOnly", { name: r.f.name }));
       pages.push({ versionId: r.v.id, page: r.s.page });
     }

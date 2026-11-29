@@ -548,5 +548,38 @@
       "message": "{{code}} · {{name}} silinsin mi? Bu işlem geri alınamaz.",
       "action": "Sil"
     }
+  },
+  "gettingStarted": {
+    "title": "Başlangıç",
+    "progress": "{{done}} / {{total}} tamam",
+    "hide": "Gizle",
+    "done": "Tamam",
+    "steps": {
+      "members": {
+        "title": "Üyeleri ekleyin",
+        "body": "Ekibinizi ve paydaşları davet edin, firmalarını ve rollerini seçin.",
+        "action": "Üye Ekle"
+      },
+      "folderStructure": {
+        "title": "Klasör yapısını kurun",
+        "body": "Disiplin ya da bölüme göre alt klasörler açın; izinler klasöre göre verilir.",
+        "action": "Klasörlere Git"
+      },
+      "naming": {
+        "title": "İsimlendirmeyi ayarlayın",
+        "body": "Dosya adı kuralını seçin (ISO 19650, ÇŞB…); yüklemeler bu kurala göre denetlenir.",
+        "action": "İsimlendirmeyi Aç"
+      },
+      "upload": {
+        "title": "İlk dosyayı yükleyin",
+        "body": "Bir çizim, model ya da belge yükleyin; sürümler kendiliğinden tutulur.",
+        "action": "Dosya Yükle"
+      },
+      "review": {
+        "title": "İlk incelemeyi başlatın",
+        "body": "Bir dosyayı onay zincirine gönderin; adımlar ve kararlar kayda geçer.",
+        "action": "İnceleme Başlat"
+      }
+    }
   }
 }

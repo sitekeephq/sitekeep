@@ -19,6 +19,7 @@ import { rulesQuery } from "../model/rules.js";
 import { ifcVersion, preparing, versionModelIndex, type LoadedVersion } from "../model/service.js";
 import { abortOnClose, compareOf, loadComparePair } from "./compare.js";
 import { msg, render, requestLanguage } from "../i18n/index.js";
+import { aiBlockedText } from "../core/security/security-classes.js";
 
 type User = Parameters<typeof ifcVersion>[3];
 
@@ -185,6 +186,9 @@ export async function modelRoutes(api: FastifyInstance, deps: AppDeps) {
     const hit = body.refresh ? undefined : queryCache.get(key);
     if (hit) return { ...run(hit.query), question: body.question, source: "ai", model: hit.model, cached: true, ms: Date.now() - t0 };
 
+    // Security class (#279): the model of a class closed to outside connections is not sent to AI.
+    const blocked = aiBlockedText(s.v, lang);
+    if (blocked) return rules(blocked);
     let provider;
     try {
       provider =

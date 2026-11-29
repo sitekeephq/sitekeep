@@ -18,6 +18,7 @@ import { audit } from "../../core/platform/audit.js";
 import { badRequest, forbidden, notFound } from "../../core/platform/http.js";
 import { hashPassword, hashToken, newToken } from "../../core/security/auth.js";
 import { FolderTree, projectAccess, requireProjectAdmin, userNames } from "../../core/security/access.js";
+import { requireClassAllows } from "../../core/security/security-classes.js";
 import type { Db } from "../../db/index.js";
 import { fileVersions, files, shareLinkItems, shareLinks, workLinks, workTypes, works } from "../../db/schema.js";
 import { loadVisibleWork } from "../../works/work-core.js";
@@ -154,6 +155,8 @@ export async function shareRoutes(api: FastifyInstance, deps: AppDeps & { oauth:
     for (const r of rows) {
       if (!tree.byId.has(r.file.folderId)) throw notFound(msg("documents:entities.file"));
       requireDownload(tree, a, r.file);
+      // Security class (#279): a class that limits sharing allows links only to its roles.
+      requireClassAllows(tree, a, r.file, "restrictShare");
     }
     // A Works transmittal record the caller can see; only for an external transmittal.
     let workId: string | null = null;

@@ -9,7 +9,9 @@
     "link": "Link",
     "markup": "Markup",
     "modelMarkup": "Model markup",
-    "photo": "Photo"
+    "photo": "Photo",
+    "savedView": "Saved view",
+    "selectionSet": "Selection set"
   },
   "errors": {
     "versionNotFound": "Version not found.",
@@ -49,7 +51,12 @@
     "customFieldTypeInUse": "Issues hold values for \"{{name}}\"; its type cannot change.",
     "customFieldOptionInUse": "The option \"{{option}}\" of \"{{name}}\" is used by issues; it cannot be removed.",
     "photoKey": "Unknown photo.",
-    "photoTagRole": "Only people who may edit the file's folder can change its tags."
+    "formPhotoTagRole": "Only a project administrator, the form's author or its assignee may change the tags of a form photo.",
+    "photoTagRole": "Only people who may edit the file's folder can change its tags.",
+    "markupInReview": "This markup belongs to a review; change or release it on the review page.",
+    "releaseNotAllowed": "Only the author, the person who started the review or a project administrator can release this markup.",
+    "releaseReviewOnly": "Only markups made in a review can be released to the file.",
+    "markupReleased": "This markup was released to the file; change it in the file's viewer."
   },
   "modelMarkup": {
     "notIfc": "{{name}} is not an IFC file; model markups belong to IFC models.",
@@ -156,5 +163,12 @@
     "watching": "You are watching issue #{{number}}: {{title}}",
     "status": "Issue #{{number}} changed status: {{title}}",
     "commented": "New comment on issue #{{number}}: {{title}}"
+  },
+  "viewerSaved": {
+    "editRole": "Only the owner or a project administrator can change or delete it.",
+    "roleNotInProject": "The role is not a role of this project.",
+    "companyNotInProject": "The firm is not on this project.",
+    "restrictedNeedsTarget": "Choose at least one role or firm to share with.",
+    "versionNotVisible": "The view shows a model you cannot open."
   }
 }

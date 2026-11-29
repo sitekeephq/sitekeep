@@ -193,6 +193,11 @@ export const folders = pgTable(
     namingMode: text("naming_mode").$type<FolderNamingMode>().notNull().default("inherit"),
     /** Task team (project role of kind 'task_team') that owns this WIP folder (D-4). */
     ownerTeamId: uuid("owner_team_id").references((): AnyPgColumn => projectRoles.id, { onDelete: "set null" }),
+    /**
+     * Security class code set on this folder (ISO 19650-5, #279, migration 0081); NULL = inherited
+     * from the nearest folder above that sets one (project_security_classes).
+     */
+    securityClass: text("security_class"),
     createdBy: uuid("created_by").references(() => users.id),
     createdAt: createdAt(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -248,6 +253,8 @@ export const files = pgTable(
     nameFields: jsonb("name_fields").$type<Record<string, string>>(),
     /** Status flag beside the folder state: returned, superseded, withdrawn (docs/features/CDE_STATES.md). */
     cdeStatus: text("cde_status").$type<CdeFileStatus>(),
+    /** Security class code set on this file (#279, migration 0081); NULL = the folder's class. */
+    securityClass: text("security_class"),
     createdBy: uuid("created_by").references(() => users.id),
     createdAt: createdAt(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -584,6 +591,8 @@ export * from "./schema-sheets.js";
 export * from "./schema-model-markup.js";
 export * from "./schema-bridges.js";
 export * from "./schema-assets.js";
+export * from "./schema-viewer-saved.js";
+export * from "./schema-feedback.js";
 export * from "./schema-invitations.js";
 export * from "./schema-two-factor.js";
 export * from "./schema-privacy-notice.js";

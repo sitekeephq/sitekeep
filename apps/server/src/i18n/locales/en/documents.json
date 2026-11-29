@@ -20,6 +20,10 @@
     "rootFolderRename": "The root folder cannot be renamed.",
     "rootFolderDelete": "The root folder cannot be deleted.",
     "searchTooLong": "The search text is too long.",
+    "searchQueryInvalid": "The query could not be understood: {{detail}}",
+    "searchQueryOperator": "\"{{token}}\" cannot stand alone or at the end; put a word to search for next to it.",
+    "searchQueryParens": "The brackets do not match or are empty.",
+    "searchQueryEmpty": "There is no word to search for.",
     "searchBadDate": "\"{{value}}\" is not a date (YYYY-MM-DD).",
     "searchBadVersion": "\"{{value}}\" is not a version number or range (3 or 2-5).",
     "savedSearchNameRequired": "Give the search a name.",
@@ -71,6 +75,7 @@
     "unavailable": "This link is not valid or has expired.",
     "tooMany": "Too many attempts. Try again in {{seconds}} seconds.",
     "wrongPassword": "The password is wrong.",
+    "fileMissing": "This file is no longer available. Ask the sender to share it again.",
     "mail": {
       "subject": "{{sender}} shared documents with you: {{title}}",
       "body": "Hello {{name}},\n\n{{sender}} shared documents of the project {{project}} with you: {{title}}\n\n{{message}}\n\nOpen them here (valid until {{expires}}):\n{{url}}\n{{password}}\n",
@@ -82,5 +87,18 @@
   "upload": {
     "folderNotAllowed": "You cannot upload into the folder \"{{name}}\".",
     "tooManyFolders": "A folder upload can create at most {{max}} new folders at a time."
+  },
+  "securityClass": {
+    "unknownClass": "The project has no security class with the code \"{{code}}\".",
+    "lowerNeedsAdmin": "Only a project administrator can lower a security class.",
+    "downloadDenied": "This file is classified \"{{name}}\"; only allowed roles can download it.",
+    "shareDenied": "This file is classified \"{{name}}\"; only allowed roles can share it.",
+    "outboundDenied": "This file is classified \"{{name}}\"; it cannot be sent to outside connections (MCP, Forma, AI).",
+    "listInvalid": "The security class list is not valid: {{errors}}",
+    "classInUse": "The class \"{{code}}\" is used by {{count}} folders or files; move them to another class first.",
+    "unknownRole": "An allowed role is not a role of this project.",
+    "watermark": "{{class}} · {{name}} · {{at}}",
+    "hidingNeedsAdmin": "The class \"{{name}}\" hides the item from everyone outside its allowed roles; only a project administrator can set it.",
+    "watermarkFailed": "A watermark could not be added to this document; its class requires one, so the file is not served."
   }
 }

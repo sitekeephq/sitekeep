@@ -122,6 +122,7 @@ export function formatScale(shape: Extract<MarkupShape, { type: "scale" }>): str
 const STAMP_COLOURS: Record<string, string> = {
   approved: "#12b76a",
   approved_with_comments: "#f79009",
+  revise: "#dc6803",
   rejected: "#d92d20",
   reviewed: "#2e90fa",
   for_information: "#1f4e79",

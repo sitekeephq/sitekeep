@@ -47,6 +47,8 @@ export interface PrivacySettingsDto {
   redactLocal: boolean;
   /** Replace project members' names with role and company. */
   redactNames: boolean;
+  /** "Kullanım Ölçümü": page views and exits counted per day and page, no personal data (#207 §11). Off by default. */
+  usageMetrics: boolean;
 }
 
 export interface PrivacySummaryDto {
@@ -141,4 +143,25 @@ export interface AnonymiseResultDto {
   id: string;
   name: string;
   removed: { tokens: number; invitations: number; auditPersonal: number; outboundRows: number; importedAuthor: number };
+}
+
+/** One feedback message for administrators (#207 §11). */
+export interface FeedbackDto {
+  id: string;
+  userName: string | null;
+  userEmail: string | null;
+  page: string;
+  message: string;
+  client: string | null;
+  hasScreenshot: boolean;
+  status: "new" | "read" | "done";
+  createdAt: string;
+}
+
+/** Usage per page over the chosen days (#207 §11). */
+export interface UsageReportDto {
+  days: number;
+  on: boolean;
+  pages: { page: string; views: number; exits: number }[];
+  daily: { day: string; views: number }[];
 }

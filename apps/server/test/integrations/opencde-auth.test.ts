@@ -137,6 +137,7 @@ function api(auth: Auth) {
     get: (u: string) => call("GET", u),
     post: (u: string, p: unknown = {}) => call("POST", u, p),
     patch: (u: string, p: unknown) => call("PATCH", u, p),
+    put: (u: string, p: unknown) => call("PUT", u, p),
     del: (u: string) => call("DELETE", u),
   };
 }
@@ -479,6 +480,24 @@ describe("Authorization code + PKCE", () => {
     // MCP stays for personal API tokens.
     const mcp = await app.inject({ method: "POST", url: "/mcp", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" }, payload: {} });
     expect(mcp.statusCode).toBe(hasAi ? 401 : 404); // the MCP endpoint is the AI module's
+  });
+
+  it("keeps OAuth and API tokens working when two-factor becomes required (#280)", async () => {
+    const adminToken = await admin.post("/auth/tokens", { name: "script", scope: "read" });
+    expect(adminToken.status, JSON.stringify(adminToken.body)).toBe(200);
+    // Required for everyone and for project P's members: Alice and the administrator have not set it up.
+    const put = await admin.put("/admin/sign-in-security", { requireTwoFactor: "all", requireTwoFactorProjectIds: [projectP] });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    try {
+      expect(await currentUser(accessToken)).toMatchObject({ status: 200, body: { id: "alice@7d.test" } });
+      expect((await api({ bearer: accessToken }).get("/projects")).status).toBe(200);
+      expect((await api({ bearer: adminToken.body.token }).get("/auth/me")).status).toBe(200);
+      // A new sign-in now asks for the set-up instead of starting a session.
+      const signIn = await app.inject({ method: "POST", url: "/api/v1/auth/login", payload: { email: "alice@7d.test", password: PW } });
+      expect(signIn.json()).toEqual({ twoFactor: "enrol" });
+    } finally {
+      expect((await admin.put("/admin/sign-in-security", { requireTwoFactor: "off", requireTwoFactorProjectIds: [] })).status).toBe(200);
+    }
   });
 
   it("gives write tokens the user's write rights, and OpenCDE-only tokens no /api/v1 access", async () => {

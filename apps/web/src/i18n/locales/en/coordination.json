@@ -23,6 +23,11 @@
     "issueLink": "Issue #{{number}} →",
     "assignedCompany": "Assigned company: {{company}}"
   },
+  "issueForms": {
+    "title": "Linked Forms",
+    "item": "Item: {{item}}",
+    "itemRow": "Item: {{item}}, row {{row}}"
+  },
   "issueLinks": {
     "title": "Linked Documents",
     "clashGroup": "Clash Group",
@@ -161,9 +166,10 @@
       "new": "+ New Issue",
       "bulkEdit": "Edit selected ({{count}})",
       "exportExcel": "Excel",
-      "exportExcelCount": "Excel ({{count}})"
+      "exportExcelCount": "Excel ({{count}})",
+      "fromPhoto": "Issue from Photo"
     },
-    "empty": "No issues yet. Create one with \"+ New\" or with \"📍 Issue from Pin\" in Model → Viewer.",
+    "empty": "No issues yet. Create one for something you saw on site, in a model or on a sheet; on the phone you can add a photo right away.",
     "columns": {
       "number": "No.",
       "title": "Title",
@@ -202,6 +208,25 @@
       "imported": "{{email}} (BCF, no match)",
       "formerMember": "Not a project member",
       "notMember": "{{name}} (not on the project)"
+    },
+    "hints": {
+      "priority": "How urgent it is. Critical issues stand out on Today and in notifications.",
+      "assignee": "The person responsible for resolving the issue. They are notified and the issue appears in their My Tasks.",
+      "due": "When the issue has to be resolved at the latest. After that it is marked overdue.",
+      "rootCause": "Why the issue happened (design error, workmanship, missing information…). Reports use it to find recurring causes."
+    },
+    "emptyActions": {
+      "first": "Create the First Issue",
+      "clearFilters": "Clear Filters"
+    },
+    "rowMenu": {
+      "label": "Actions for issue #{{number}}",
+      "copyLink": "Copy Link",
+      "copied": "Link copied.",
+      "select": "Select",
+      "unselect": "Unselect",
+      "status": "Status: {{status}}",
+      "statusChanged": "Issue #{{number}}: {{status}}"
     }
   },
   "issue": {
@@ -219,7 +244,8 @@
     "noComments": "No comments yet.",
     "commentPlaceholder": "Write a comment…",
     "deleteTitle": "Delete Issue",
-    "deleteConfirm": "Delete issue #{{number}} \"{{title}}\" with its comments and links? This cannot be undone; the audit log keeps a record."
+    "deleteConfirm": "Delete issue #{{number}} \"{{title}}\" with its comments and links? This cannot be undone; the audit log keeps a record.",
+    "deleted": "Issue #{{number}} deleted."
   },
   "paramChanges": {
     "title": "Parameter Changes",
@@ -482,12 +508,13 @@
   },
   "photos": {
     "title": "Photos",
-    "intro": "Issue photos and image files of the document store in one place; filter by date, location and tag.",
+    "intro": "Issue and form photos and image files of the document store in one place; filter by date, location and tag.",
     "source": "Source",
     "allSources": "All sources",
     "sources": {
       "issue": "Issue photo",
-      "file": "Image file"
+      "file": "Image file",
+      "form": "Form photo"
     },
     "from": "From",
     "to": "To",
@@ -510,5 +537,74 @@
     "count_one": "{{count}} photo",
     "count_other": "{{count}} photos",
     "noLocation": "No location"
+  },
+  "viewerSaved": {
+    "panels": {
+      "tree": "🌳 Model Tree",
+      "search": "🔍 Search",
+      "views": "★ Views"
+    },
+    "openFailed": "The saved view could not be opened: {{error}}",
+    "share": {
+      "open": "Sharing…",
+      "title": "Share Views and Selection Sets",
+      "help": "Choose who can see each one. Only its creator and project administrators can change or delete it. A view showing a model someone cannot open is not shown to them.",
+      "empty": "There is no view or selection set you can change.",
+      "visibilityOf": "Who sees {{name}}",
+      "visibility": {
+        "private": "Only Me",
+        "project": "Project Members",
+        "restricted": "Chosen Roles and Firms"
+      },
+      "targets": "Roles and firms",
+      "pickTarget": "Choose at least one role or firm; until then the previous sharing stays.",
+      "kind": {
+        "view": "view",
+        "set": "selection set"
+      }
+    }
+  },
+  "split": {
+    "toggle": "◧ 2D/3D",
+    "label": "2D drawing",
+    "pick": "Drawing to open side by side",
+    "choose": "Choose a drawing…",
+    "loading": "Loading drawings…",
+    "none": "There is no PDF, DXF or DWG drawing you can open in this project.",
+    "hint": "Choose a drawing to see it next to the model.",
+    "close": "Close the 2D view",
+    "frameTitle": "Drawing {{name}}"
+  },
+  "clashList": {
+    "toggle": "☰ Clash List",
+    "title": "Clashes",
+    "close": "Close the clash list",
+    "showClosed": "Show Resolved Too",
+    "empty": "No open clashes.",
+    "ungrouped": "Ungrouped",
+    "status": {
+      "new": "New",
+      "active": "Active",
+      "resolved": "Resolved",
+      "approved": "Approved"
+    }
+  },
+  "compareLegend": {
+    "label": "Comparison colours",
+    "added": "Added",
+    "changed": "Changed",
+    "removed": "Removed",
+    "unchanged": "Unchanged"
+  },
+  "measures": {
+    "title": "Measures",
+    "loading": "Reading measures…",
+    "preparing": "The model's quantity index is being built; select again in a moment.",
+    "unavailable": "No measures could be read for this element.",
+    "volume": "Volume",
+    "area": "Area (one side)",
+    "length": "Axis length",
+    "box": "Box size",
+    "none": "The element has no closed body; volume and area could not be measured."
   }
 }

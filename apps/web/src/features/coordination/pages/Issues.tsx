@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { type IssueDto, type IssuePriority, type IssueStatus } from "@sitekeep/shared";
 import { api, formatDate, formatDay } from "../../../shared/api/api";
 import { isQueuedOffline } from "../../../offline/queue";
 import { useAuth } from "../../../app/context/auth";
-import { IssueLinks } from "../components/IssueLinks";
+import { IssueForms, IssueLinks } from "../components/IssueLinks";
 import { LocationLinkField } from "../../../shared/ui/LocationSelect";
 import { useLoad, useProject, useRevealOnNarrow } from "../../../app/context/project";
 import { ReportShortcut } from "../../documents/components/ReportShortcut";
@@ -19,11 +19,15 @@ import { reportBuilderUrl } from "../../documents/components/ReportShortcut";
 import { useLabel } from "../../../i18n";
 import { NewIssueDialog } from "../components/NewIssueDialog";
 import { useAsk } from "../../../shared/ui/Ask";
+import { showToast } from "../../../shared/ui/Toast";
+import { EmptyState, type EmptyAction } from "../../../shared/ui/EmptyState";
+import { ContextMenu, type ContextMenuItem } from "../../../shared/ui/ContextMenu";
+import { Icon } from "../../../shared/ui/Icon";
 import { FilterBar, type FilterChip } from "../../../shared/ui/FilterBar";
 import { ColumnChooser, useColumnPrefs, type ColumnDef } from "../../../shared/ui/ColumnChooser";
 import { BulkEditIssuesDialog } from "../components/BulkEditIssuesDialog";
 import { issueNextParty, issueNextPartyId, issueResponsible } from "../issue-assignee";
-import { AssignedParty, CustomFieldInputs, IssuePhotos, WatcherPicker } from "../components/IssueFields";
+import { AssignedParty, CustomFieldInputs, IssuePhotos, WatcherPicker, shrinkImage } from "../components/IssueFields";
 
 const PRIORITIES: IssuePriority[] = ["low", "normal", "high", "critical"];
 const STATUSES: IssueStatus[] = ["open", "in_progress", "in_review", "closed"];
@@ -37,6 +41,8 @@ export function IssuesPage() {
   const navigate = useNavigate();
   const embedded = useEmbedded();
   const phone = usePhoneWidth();
+  const { user } = useAuth();
+  const { confirm } = useAsk();
   // The status filter lives in the URL (?durum=…), so the İşler hub can save it as a view.
   const [search, setSearch] = useSearchParams();
   const status = search.get("durum") ?? "";
@@ -91,17 +97,20 @@ export function IssuesPage() {
   ];
   const cols = useColumnPrefs(`cde.issues.columns.${project.id}`, columns, ["status", "priority", "nextParty", "responsible", "due", "updated"]);
   const [bulk, setBulk] = useState(false);
+  // Deleted issues wait for the undo window before the server deletes them (#207 §5).
+  const [deleting, setDeleting] = useState<Set<string>>(new Set());
   // Search and party filters apply to the loaded list (the status filter is the server's).
   const shownIssues = useMemo(() => {
     const needle = q.trim().toLocaleLowerCase();
     return (issues ?? []).filter((i) => {
+      if (deleting.has(i.id)) return false;
       if (party && issueNextPartyId(i, { members, companies }) !== party) return false;
       if (responsibleFilter && i.assigneeUserId !== responsibleFilter) return false;
       if (!needle) return true;
       const hay = [`#${i.number}`, String(i.number), i.title, i.type ?? "", i.description ?? "", issueNextParty(i, { members, companies }), issueResponsible(i, { members, companies })];
       return hay.some((h) => h.toLocaleLowerCase().includes(needle));
     });
-  }, [issues, q, party, responsibleFilter, members, companies]);
+  }, [issues, q, party, responsibleFilter, members, companies, deleting]);
   const partyOptions = [...new Map((companies ?? []).map((c) => [c.id, c.name])).entries()];
   const chips: FilterChip[] = [
     ...(q ? [{ key: "q", label: `“${q}”`, clear: () => setParam("q", "") }] : []),
@@ -113,6 +122,9 @@ export function IssuesPage() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bcf, setBcf] = useState<"export" | "import" | null>(null);
   const [creating, setCreating] = useState(false);
+  // "Fotoğraftan Sorun" (#207 §7): the camera opens at once; the photo is in the new issue.
+  const [photoForNew, setPhotoForNew] = useState<string[] | undefined>(undefined);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const visible = new Set(shownIssues.map((i) => i.id));
   const pickedIds = [...picked].filter((id) => visible.has(id));
   // Export: the picked rows (up to 200 ids in the URL), else the current filters, which the server applies.
@@ -125,6 +137,96 @@ export function IssuesPage() {
     responsible: responsibleFilter || undefined,
   };
   const issuesOn = project.modules?.issues !== false;
+  const clearFilters = () => setSearch((p) => { for (const k of ["q", "durum", "taraf", "sorumlu", "gorunum"]) p.delete(k); return p; }, { replace: true });
+  // Empty list: what to do next (#207 §2).
+  const filtered = !!(issues?.length || status || q || party || responsibleFilter);
+  const emptyText = issues ? t(filtered ? "issues.noMatch" : "issues.empty") : null;
+  const emptyActions: EmptyAction[] = !issues
+    ? []
+    : filtered
+      ? [{ label: t("issues.emptyActions.clearFilters"), onClick: clearFilters }]
+      : issuesOn
+        ? [{ label: t("issues.emptyActions.first"), onClick: () => setCreating(true), primary: true, testId: "empty-new-issue" }]
+        : [];
+  /** Hidden at once, deleted by the server when the "Geri al" note is gone (#207 §5). */
+  function deleteLater(issue: IssueDto) {
+    const forget = () =>
+      setDeleting((d) => {
+        const n = new Set(d);
+        n.delete(issue.id);
+        return n;
+      });
+    setDeleting((d) => new Set(d).add(issue.id));
+    if (iid === issue.id) navigate(`/projects/${project.id}/issues${suffix}`);
+    showToast({
+      message: t("issue.deleted", { number: issue.number }),
+      undo: forget,
+      onExpire: () =>
+        void api.deleteIssue(project.id, issue.id).then(
+          () => {
+            forget();
+            reload();
+          },
+          (e) => {
+            forget();
+            showToast({ message: (e as Error).message, tone: "error" });
+          },
+        ),
+    });
+  }
+
+  // Right-click on a row (#207 §4): open, copy link, change status, select, delete.
+  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; issue: IssueDto } | null>(null);
+  const canDeleteIssue = (i: IssueDto) => project.isProjectAdmin || i.createdBy === user?.id;
+  const canEditIssue = (i: IssueDto) => project.isProjectAdmin || i.createdBy === user?.id || i.assigneeUserId === user?.id;
+  function rowMenuItems(i: IssueDto): ContextMenuItem[] {
+    const items: ContextMenuItem[] = [
+      { key: "open", label: t("common:actions.open") },
+      { key: "copy", label: t("issues.rowMenu.copyLink") },
+      { key: "pick", label: picked.has(i.id) ? t("issues.rowMenu.unselect") : t("issues.rowMenu.select") },
+    ];
+    if (canEditIssue(i))
+      STATUSES.filter((s) => s !== i.status).forEach((s, n) =>
+        items.push({ key: `status:${s}`, label: t("issues.rowMenu.status", { status: label("issueStatus", s) }), separator: n === 0 }),
+      );
+    if (canDeleteIssue(i)) items.push({ key: "delete", label: t("common:actions.delete"), danger: true, separator: true });
+    return items;
+  }
+  async function onRowMenu(key: string, i: IssueDto) {
+    const href = `/projects/${project.id}/issues/${i.id}`;
+    if (key === "open") navigate(`${href}${suffix}`);
+    else if (key === "copy") {
+      await navigator.clipboard?.writeText(`${window.location.origin}${href}`).then(
+        () => showToast({ message: t("issues.rowMenu.copied") }),
+        () => undefined,
+      );
+    } else if (key === "pick") togglePick(i.id, !picked.has(i.id));
+    else if (key.startsWith("status:")) {
+      const status = key.slice(7) as IssueStatus;
+      const before = i.status;
+      try {
+        await api.updateIssue(project.id, i.id, { status });
+        reload();
+        showToast({
+          message: t("issues.rowMenu.statusChanged", { number: i.number, status: label("issueStatus", status) }),
+          undo: async () => {
+            await api.updateIssue(project.id, i.id, { status: before });
+            reload();
+          },
+        });
+      } catch (e) {
+        showToast({ message: (e as Error).message, tone: "error" });
+      }
+    } else if (key === "delete") {
+      const ok = await confirm({
+        title: t("issue.deleteTitle"),
+        message: t("issue.deleteConfirm", { number: i.number, title: i.title }),
+        confirmLabel: t("common:actions.delete"),
+        danger: true,
+      });
+      if (ok) deleteLater(i);
+    }
+  }
   const togglePick = (id: string, on: boolean) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -139,8 +241,31 @@ export function IssuesPage() {
         <div className="row wrap" style={{ marginBottom: 12 }}>
           {!embedded && <h1 style={{ margin: 0 }}>{t("issues.title")}</h1>}
           <div className="spacer" />
+          {issuesOn && phone && (
+            <>
+              <input
+                ref={cameraInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                data-testid="issue-camera-input"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  setPhotoForNew(await shrinkImage(file).then((p) => [p], () => undefined));
+                  setCreating(true);
+                }}
+              />
+              <button type="button" className="issue-camera" data-testid="issue-from-photo" onClick={() => cameraInput.current?.click()}>
+                <Icon name="camera" />
+                <span>{t("issues.actions.fromPhoto")}</span>
+              </button>
+            </>
+          )}
           {issuesOn && (
-            <button className="primary" onClick={() => setCreating(true)}>
+            <button className="primary" data-shortcut="new" onClick={() => setCreating(true)}>
               {t("issues.actions.new")}
             </button>
           )}
@@ -188,7 +313,7 @@ export function IssuesPage() {
           onSearch={(v) => setParam("q", v)}
           placeholder={t("issues.filters.search")}
           chips={chips}
-          onClearAll={() => setSearch((p) => { for (const k of ["q", "durum", "taraf", "sorumlu", "gorunum"]) p.delete(k); return p; }, { replace: true })}
+          onClearAll={clearFilters}
           popover={
             <>
               <label htmlFor="issue-filter-status">{t("issues.columns.status")}</label>
@@ -216,7 +341,7 @@ export function IssuesPage() {
           }
           extra={
             <>
-              {!phone && <ColumnChooser columns={columns} shown={cols.shown} onChange={cols.set} />}
+              {!phone && <ColumnChooser columns={columns} shown={cols.shown} onToggle={cols.toggle} />}
               {!phone && issuesOn && (
                 <button disabled={!pickedIds.length} onClick={() => setBulk(true)}>
                   {t("issues.actions.bulkEdit", { count: pickedIds.length })}
@@ -231,7 +356,8 @@ export function IssuesPage() {
             label={t("issues.title")}
             selectedId={iid}
             onOpen={(id) => navigate(`/projects/${project.id}/issues/${id}${suffix}`)}
-            emptyText={issues ? t(issues.length ? "issues.noMatch" : "issues.empty") : null}
+            emptyText={emptyText}
+            emptyActions={emptyActions}
             groups={[
               {
                 key: "",
@@ -278,6 +404,10 @@ export function IssuesPage() {
                     key={i.id}
                     className={`clickable${i.id === iid ? " selected" : ""}`}
                     onClick={() => navigate(`/projects/${project.id}/issues/${i.id}${suffix}`)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setRowMenu({ x: e.clientX, y: e.clientY, issue: i });
+                    }}
                   >
                     <td onClick={(e) => e.stopPropagation()}>
                       <input type="checkbox" aria-label={t("issues.selectIssue")} checked={picked.has(i.id)} onChange={(e) => togglePick(i.id, e.target.checked)} />
@@ -302,8 +432,8 @@ export function IssuesPage() {
                 ))}
                 {issues && shownIssues.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="muted" style={{ textAlign: "center", padding: 32 }}>
-                      {t(issues.length ? "issues.noMatch" : "issues.empty")}
+                    <td colSpan={9} className="muted" style={{ padding: 0 }}>
+                      <EmptyState text={emptyText ?? ""} actions={emptyActions} />
                     </td>
                   </tr>
                 )}
@@ -317,18 +447,34 @@ export function IssuesPage() {
           key={iid}
           issueId={iid}
           onChanged={reload}
-          onDeleted={() => {
-            reload();
-            navigate(`/projects/${project.id}/issues${suffix}`);
-          }}
+          onDeleted={deleteLater}
           names={names}
+        />
+      )}
+      {rowMenu && (
+        <ContextMenu
+          x={rowMenu.x}
+          y={rowMenu.y}
+          label={t("issues.rowMenu.label", { number: rowMenu.issue.number })}
+          items={rowMenuItems(rowMenu.issue)}
+          onSelect={(key) => {
+            const issue = rowMenu.issue;
+            setRowMenu(null);
+            void onRowMenu(key, issue);
+          }}
+          onClose={() => setRowMenu(null)}
         />
       )}
       {creating && (
         <NewIssueDialog
-          onClose={() => setCreating(false)}
+          initialPhotos={photoForNew}
+          onClose={() => {
+            setCreating(false);
+            setPhotoForNew(undefined);
+          }}
           onCreated={(issue) => {
             setCreating(false);
+            setPhotoForNew(undefined);
             reload();
             navigate(`/projects/${project.id}/issues/${issue.id}${suffix}`);
           }}
@@ -350,7 +496,7 @@ export function IssuesPage() {
   );
 }
 
-function IssueDetail({ issueId, onChanged, onDeleted, names }: { issueId: string; onChanged(): void; onDeleted(): void; names: Map<string, string> }) {
+function IssueDetail({ issueId, onChanged, onDeleted, names }: { issueId: string; onChanged(): void; onDeleted(issue: IssueDto): void; names: Map<string, string> }) {
   const { t } = useTranslation(["coordination", "common"]);
   const label = useLabel();
   const project = useProject();
@@ -393,13 +539,8 @@ function IssueDetail({ issueId, onChanged, onDeleted, names }: { issueId: string
       danger: true,
     });
     if (!ok) return;
-    setMsg(null);
-    try {
-      await api.deleteIssue(project.id, issue.id);
-      onDeleted();
-    } catch (e) {
-      setMsg((e as Error).message);
-    }
+    // The page deletes it when the "Geri al" note is gone.
+    onDeleted(issue);
   }
 
   async function update(patch: Partial<IssueDto>) {
@@ -469,6 +610,7 @@ function IssueDetail({ issueId, onChanged, onDeleted, names }: { issueId: string
       </div>
       {exporting && <BcfExportDialog ids={[issue.id]} count={1} onClose={() => setExporting(false)} />}
       <IssueLinks projectId={project.id} issueId={issue.id} canEdit={canEdit} />
+      <IssueForms projectId={project.id} issueId={issue.id} />
       <LocationLinkField projectId={project.id} kind="issue" targetId={issue.id} disabled={!canEdit} />
 
       <div className="row" style={{ marginTop: 12 }}>

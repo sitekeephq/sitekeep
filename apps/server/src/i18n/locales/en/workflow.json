@@ -13,7 +13,11 @@
     "reviewCompletedCopied": "{{approved}} file(s) approved, {{copied}} file(s) copied to the target folder.",
     "reviewCompletedFailed": "{{approved}} file(s) approved, {{failed}} copy(ies) failed.",
     "reviewCompletedCopiedFailed": "{{approved}} file(s) approved, {{copied}} file(s) copied to the target folder, {{failed}} copy(ies) failed.",
-    "stepAssigned": "{{review}}: the \"{{step}}\" step has been assigned to you"
+    "stepAssigned": "{{review}}: the \"{{step}}\" step has been assigned to you",
+    "stepReturned": "{{review}}: sent back to the \"{{step}}\" step",
+    "filesAdded_one": "{{review}}: {{count}} file added",
+    "filesAdded_other": "{{review}}: {{count}} files added",
+    "fileRemoved": "{{review}}: \"{{name}}\" removed from the review"
   },
   "errors": {
     "folderNotCreated": "The folder \"{{name}}\" could not be created.",
@@ -72,7 +76,14 @@
     "deleteViewNotAllowed": "Only the owner or a project administrator can delete this view.",
     "orderOwnViewsOnly": "You can only reorder your own views.",
     "stepMovedOn": "This step was completed or changed before your answer; reload the page.",
-    "reviewExternal": "This review was brought from Autodesk and is read-only here: its steps are taken in ACC."
+    "reviewExternal": "This review was brought from Autodesk and is read-only here: its steps are taken in ACC.",
+    "returnFirstStep": "The review is on its first step; there is no previous step to return to.",
+    "returnNotAllowed": "Only a project administrator, the person who started the review or the people of the current step can send it back.",
+    "editFilesNotAllowed": "Only the person who started the review or a project administrator can add or remove files.",
+    "fileAlreadyInReview": "\"{{name}}\" is already in the review.",
+    "lastFile": "At least one file must remain in the review.",
+    "reviewMarkupClosed": "Markups can only be added while the review is open.",
+    "versionNotInReview": "This version is not in the review."
   },
   "messages": {
     "deletedFolder": "(deleted folder)",

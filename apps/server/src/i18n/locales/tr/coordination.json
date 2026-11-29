@@ -9,7 +9,9 @@
     "link": "Bağlantı",
     "markup": "İşaretleme",
     "modelMarkup": "Model işaretlemesi",
-    "photo": "Fotoğraf"
+    "photo": "Fotoğraf",
+    "savedView": "Kayıtlı görünüm",
+    "selectionSet": "Seçim kümesi"
   },
   "errors": {
     "versionNotFound": "Versiyon bulunamadı.",
@@ -49,7 +51,12 @@
     "customFieldTypeInUse": "Sorunlarda \"{{name}}\" için değer var; türü değiştirilemez.",
     "customFieldOptionInUse": "\"{{name}}\" alanının \"{{option}}\" seçeneği sorunlarda kullanılıyor; kaldırılamaz.",
     "photoKey": "Bilinmeyen fotoğraf.",
-    "photoTagRole": "Etiketleri yalnızca dosyanın klasöründe düzenleme yetkisi olanlar değiştirebilir."
+    "formPhotoTagRole": "Form fotoğrafının etiketlerini yalnızca proje yöneticisi, formu açan ya da formun sorumlusu değiştirebilir.",
+    "photoTagRole": "Etiketleri yalnızca dosyanın klasöründe düzenleme yetkisi olanlar değiştirebilir.",
+    "markupInReview": "Bu işaretleme bir incelemeye ait; inceleme sayfasında değiştirin ya da dosyaya aktarın.",
+    "releaseNotAllowed": "Bu işaretlemeyi yalnızca yazarı, incelemeyi başlatan kişi ya da proje yöneticisi dosyaya aktarabilir.",
+    "releaseReviewOnly": "Yalnızca bir incelemede yapılan işaretlemeler dosyaya aktarılabilir.",
+    "markupReleased": "Bu işaretleme dosyaya aktarıldı; dosyanın görüntüleyicisinde değiştirin."
   },
   "modelMarkup": {
     "notIfc": "{{name}} bir IFC dosyası değil; model işaretlemeleri IFC modellerine aittir.",
@@ -156,5 +163,12 @@
     "watching": "#{{number}} numaralı sorunu izliyorsunuz: {{title}}",
     "status": "#{{number}} numaralı sorunun durumu değişti: {{title}}",
     "commented": "#{{number}} numaralı soruna yeni yorum: {{title}}"
+  },
+  "viewerSaved": {
+    "editRole": "Yalnızca sahibi ya da proje yöneticisi değiştirebilir veya silebilir.",
+    "roleNotInProject": "Seçilen rol bu projeye ait değil.",
+    "companyNotInProject": "Seçilen firma bu projede yok.",
+    "restrictedNeedsTarget": "Paylaşmak için en az bir rol ya da firma seçin.",
+    "versionNotVisible": "Görünümde açma yetkiniz olmayan bir model var."
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, PageViewport } from "pdfjs-dist";
 import { useTranslation } from "react-i18next";
 import { i18n } from "../../../i18n";
 import { loadPdfjs, renderPage } from "../../../pdf/pdfjs";
@@ -52,7 +52,8 @@ export function PdfPages({
 }: {
   url: string;
   maxWidth?: number;
-  overlay(page: number, scale: number, size: PageSize): ReactNode;
+  /** `viewport`: pdf.js viewport of the page at this scale (PDF user space ↔ page pixels, rotation). */
+  overlay(page: number, scale: number, size: PageSize, viewport: PageViewport): ReactNode;
   onPageRef?(page: number, el: HTMLDivElement | null): void;
   maxPages?: number;
 }) {
@@ -60,6 +61,7 @@ export function PdfPages({
   const wrap = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [sizes, setSizes] = useState<PageSize[]>([]);
+  const [viewports, setViewports] = useState<PageViewport[]>([]);
   const [width, setWidth] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,13 +83,16 @@ export function PdfPages({
         destroy = () => task.destroy();
         const d = await task.promise;
         const list: PageSize[] = [];
+        const vps: PageViewport[] = [];
         for (let i = 1; i <= Math.min(d.numPages, maxPages); i++) {
           const vp = (await d.getPage(i)).getViewport({ scale: 1 });
           list.push({ width: vp.width, height: vp.height });
+          vps.push(vp);
         }
         if (!alive) return;
         setDoc(d);
         setSizes(list);
+        setViewports(vps);
       } catch (e) {
         if (alive) setError(navigator.onLine === false ? i18n.t("documents:pdfPages.errors.offline") : (e as Error).message);
       }
@@ -118,7 +123,7 @@ export function PdfPages({
           return (
             <div key={i} className="pdf-page" style={{ width: s.width * scale, height: s.height * scale }} ref={(el) => onPageRef?.(i + 1, el)}>
               <PageCanvas doc={doc} n={i + 1} scale={scale} />
-              <div className="pdf-overlay">{overlay(i + 1, scale, s)}</div>
+              <div className="pdf-overlay">{overlay(i + 1, scale, s, viewports[i]!.clone({ scale }))}</div>
             </div>
           );
         })}

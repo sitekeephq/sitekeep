@@ -15,6 +15,10 @@ import { usePhoneWidth } from "../../shared/ui/RecordCards";
 import { startProductTour } from "../../features/onboarding/tour";
 import { UpdateBadge } from "./UpdateBadge";
 import { OfflineIndicator } from "../../offline/OfflineIndicator";
+import { openHelp } from "./HelpPanel";
+import { openShortcuts } from "./Shortcuts";
+import { openFeedback } from "./Feedback";
+import { ThemeMenuItems } from "./ThemeMenu";
 
 /** Closes a popover on outside click or Escape. */
 function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
@@ -298,11 +302,46 @@ function AccountMenu() {
               <span className="menu-item-text">{t("topbar.tour")}</span>
             </button>
           )}
+          <button
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setOpen(false);
+              openHelp();
+            }}
+          >
+            <Icon name="info" />
+            <span className="menu-item-text">{t("topbar.help")}</span>
+          </button>
+          <button
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setOpen(false);
+              openShortcuts();
+            }}
+          >
+            <Icon name="doc" />
+            <span className="menu-item-text">{t("topbar.shortcuts")}</span>
+          </button>
+          <button
+            role="menuitem"
+            className="menu-item"
+            data-testid="feedback-open"
+            onClick={() => {
+              setOpen(false);
+              void openFeedback();
+            }}
+          >
+            <Icon name="mail" />
+            <span className="menu-item-text">{t("feedback.open")}</span>
+          </button>
           <button role="menuitem" className="menu-item" onClick={() => goTo("/about")}>
             <Icon name="info" />
             <span className="menu-item-text">{t("topbar.about")}</span>
           </button>
           <LanguageMenuItems onChosen={() => setOpen(false)} />
+          <ThemeMenuItems />
           {(user?.isAdmin || user?.isAuditor) && (
             <button role="menuitem" className="menu-item" onClick={() => goTo("/administration")}>
               <Icon name="layers" />

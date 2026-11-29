@@ -17,6 +17,8 @@ two-factor requirement turned off, …); sign-ins, failures and lockouts are lis
 | Session length, absolute (days) | 14 | 1–90 |
 | Idle timeout (hours; 0 = off) | 12 | 0–720 |
 | Require two-factor authentication for | nobody | nobody / system administrators / all users |
+| Also require it for the people of these companies | none | up to 500 companies |
+| Also require it for the members of these projects | none | up to 500 projects |
 
 Code: `apps/server/src/auth/sign-in-security.ts` (limits, sessions), `two-factor.ts` and `totp.ts`
 (second factor), `security-routes.ts` (API), `core/security/auth.ts` (password rules); settings type
@@ -84,7 +86,15 @@ authenticator app works (Microsoft Authenticator, Google Authenticator, 1Passwor
   Users): the secret and recovery codes are removed and the user's sessions end
   (`auth.two_factor_reset`, target: the user). Where it is required, the person sets it up again at
   the next sign-in.
-- **Required:** "system administrators" or "all users". People it covers who have not set it up yet
+- **Required:** "system administrators" or "all users", and in addition the people of chosen
+  **companies** (their own company, `users.company_id`, or a company they represent in a project,
+  `project_members.company_id`) and the members of chosen **projects**. Both lists apply whatever the
+  first setting says ("nobody" plus one project requires it only for that project's members). Unknown
+  company or project ids are refused (400). `GET /auth/two-factor` returns `requiredBy`
+  (`all`, `admins`, `company`, `project`) and Account → Two-factor authentication shows it. Someone
+  added to such a project later sets it up at their next sign-in; the requirement is checked when a
+  sign-in starts a session, not on every request, so API tokens and open sessions are not cut off.
+  People it covers who have not set it up yet
   get `{ "twoFactor": "enrol" }` at their next sign-in: the sign-in page shows the QR code
   (`POST /auth/two-factor/challenge/enrol`), the first code turns it on, the recovery codes are shown,
   then the session starts. Sessions already open continue until they end. An invited person accepting

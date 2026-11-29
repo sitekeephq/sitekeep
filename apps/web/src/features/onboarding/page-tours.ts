@@ -51,6 +51,9 @@ export const PAGE_TOURS: Readonly<Record<string, PageTourStep[]>> = {
   ],
 };
 
+/** Starts the current page's tour (the help panel's "Sayfa turunu başlat"); PageTourButton listens. */
+export const PAGE_TOUR_EVENT = "sitekeep:page-tour";
+
 export function pageTourFor(section: string): PageTourStep[] | null {
   return PAGE_TOURS[section] ?? null;
 }

@@ -18,6 +18,7 @@ import { aiCompareSummary, summaryCache } from "../../model/ai.js";
 import { summaryBullets } from "../../model/diff.js";
 import { ensureIndexJob } from "../../model/service.js";
 import { DEFAULT_LANGUAGE, intlLocale, labelFor, requestLanguage, tFor } from "../../i18n/index.js";
+import { aiBlockedText } from "../../core/security/security-classes.js";
 import { abortOnClose, compareOf, loadComparePair } from "../../model/compare.js";
 import { errorText } from "../service.js";
 
@@ -52,6 +53,9 @@ export async function compareRoutes(api: FastifyInstance, deps: AppDeps) {
       source: "deterministic",
     };
     if (!body.ai || !groups.length) return out;
+    // Security class (#279): content of a class closed to outside connections is not worded by a model.
+    const blocked = aiBlockedText(p.a, requestLanguage(req)) ?? aiBlockedText(p.b, requestLanguage(req));
+    if (blocked) return { ...out, aiError: blocked };
     // The AI wording is in the requester's language: cached per language.
     const lang = requestLanguage(req);
     const key = `${c.from.versionId}|${c.to.versionId}|${lang}`;

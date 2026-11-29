@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   OUTCOME_CODES,
+  SEARCH_EMPTY_VALUE,
   SEARCH_STATES,
+  checkSearchQuery,
   formatSearchQuery,
   parseSearchQuery,
   searchFilterCount,
@@ -11,13 +13,17 @@ import {
   type DocSearchParams,
   type MemberDto,
   type SavedSearchDto,
+  type SearchFacetsDto,
   type SearchReviewFilter,
 } from "@sitekeep/shared";
 import { useLabel } from "../../../i18n";
 import { Icon } from "../../../shared/ui/Icon";
 import { documentsApi } from "../api";
+import { useSecurityClasses } from "../components/SecurityClass";
 import { FolderMultiPicker } from "./FolderMultiPicker";
 import { NameFieldFilters } from "./NameFieldFilters";
+import { MultiSelect } from "./MultiSelect";
+import { DatePresets } from "./DatePresets";
 import { SavedSearchShareDialog } from "./SavedSearchShareDialog";
 
 export type SearchScope = "folder" | "all" | "folders";
@@ -29,25 +35,26 @@ export function scopeOf(p: DocSearchParams): SearchScope {
 const COMMON_EXTS = ["pdf", "dwg", "dxf", "ifc", "rvt", "docx", "xlsx", "jpg"];
 const REVIEW_FILTERS: SearchReviewFilter[] = [...OUTCOME_CODES, "pending", "none"];
 
-/** "S2, A1" → ["S2", "A1"]. */
-const splitList = (v: string) =>
-  v
-    .split(/[,;\s]+/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+
+/** Delay before the panel's edits reach the Documents page (it re-renders its whole file table). */
+const DRAFT_DELAY_MS = 250;
 
 /**
  * "Ara ve Süz": the search panel on the right of Dokümanlar (full width on phones). The Search tab
  * holds the text, the scope, "content too", the last five searches and the filters; the Saved
  * Searches tab lists the caller's and shared searches.
+ *
+ * The panel edits its own copy of the parameters and hands them to the page after a short pause:
+ * typing must not re-render the page's file table on every key (#191: the tab froze with a large
+ * folder open behind the panel).
  */
 export function SearchPanel({
   projectId,
   rootFolderId,
   folderId,
   folderName,
-  params,
-  onChange,
+  params: outer,
+  onChange: onOuterChange,
   onSearch,
   onClose,
   recent,
@@ -83,6 +90,31 @@ export function SearchPanel({
 }) {
   const { t } = useTranslation(["documents", "common", "cde"]);
   const label = useLabel();
+  const [params, setParams] = useState<DocSearchParams>(outer);
+  const sent = useRef<DocSearchParams>(outer);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Parameters changed by the page (a recent search, a folder change) replace the panel's copy.
+  useEffect(() => {
+    if (outer === sent.current) return;
+    sent.current = outer;
+    setParams(outer);
+  }, [outer]);
+  const flush = (next: DocSearchParams) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (next === sent.current) return;
+    sent.current = next;
+    onOuterChange(next);
+  };
+  const onChange = (next: DocSearchParams) => {
+    setParams(next);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => flush(next), DRAFT_DELAY_MS);
+  };
+  const latest = useRef(params);
+  latest.current = params;
+  // Closing the panel keeps what was typed.
+  useEffect(() => () => flush(latest.current), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [picking, setPicking] = useState(false);
   // Names of the selected folders (known when picked here; a saved search shows a count).
   const [folderNames, setFolderNames] = useState<Record<string, string>>({});
@@ -102,13 +134,42 @@ export function SearchPanel({
       setSavedError(url);
     }
   }
-  const [extText, setExtText] = useState("");
   const scope = scopeOf(params);
   const filterCount = searchFilterCount(params);
   const set = (patch: Partial<DocSearchParams>) => onChange({ ...params, ...patch });
   const attrs = params.attrs ?? {};
-  const unusedDefs = attributeDefs.filter((d) => !(d.name in attrs));
+  // List attributes are multi-selects of their own; the others are added with "+ Öznitelik ekle".
+  const listDefs = attributeDefs.filter((d) => d.type === "list");
+  const unusedDefs = attributeDefs.filter((d) => d.type !== "list" && !(d.name in attrs));
   const parsed = useMemo(() => formatSearchQuery(parseSearchQuery(params.q ?? "")), [params.q]);
+  const invalid = useMemo(() => checkSearchQuery(params.q ?? ""), [params.q]);
+  const invalidText = invalid
+    ? t("searchPanel.invalid", {
+        detail:
+          invalid.error === "operator"
+            ? t("searchPanel.invalidOperator", { token: invalid.token })
+            : invalid.error === "parens"
+              ? t("searchPanel.invalidParens")
+              : t("searchPanel.invalidEmpty"),
+      })
+    : null;
+
+  // Counts beside the filters and the live result count, for what the panel holds now (#191).
+  const [facets, setFacets] = useState<SearchFacetsDto | null>(null);
+  useEffect(() => {
+    if (tab !== "search" || invalid) return;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => {
+      documentsApi
+        .searchFacets(projectId, params, ctl.signal)
+        .then(setFacets)
+        .catch(() => undefined); // the panel works without counts
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [projectId, params, tab, invalid]);
   const showParsed = !!params.q?.trim() && /\b(AND|OR|NOT|VE|VEYA|DEĞİL)\b|[()*"]/.test(params.q);
 
   function setScope(next: SearchScope) {
@@ -117,6 +178,8 @@ export function SearchPanel({
     else if (!params.folderIds?.length) setPicking(true);
     else set({ folderId: undefined });
   }
+
+  const securityClasses = useSecurityClasses(projectId);
 
   function toggleIn<T extends string>(list: T[] | undefined, v: T): T[] | undefined {
     const next = list?.includes(v) ? list.filter((x) => x !== v) : [...(list ?? []), v];
@@ -190,6 +253,8 @@ export function SearchPanel({
           className="search-panel-body"
           onSubmit={(e) => {
             e.preventDefault();
+            if (invalid) return;
+            flush(params);
             onSearch(params);
           }}
         >
@@ -204,7 +269,12 @@ export function SearchPanel({
               onChange={(e) => set({ q: e.target.value })}
             />
           </div>
-          {showParsed && (
+          {invalidText && (
+            <p className="error small" style={{ margin: "4px 0 0" }} role="alert" data-testid="search-query-error">
+              {invalidText}
+            </p>
+          )}
+          {showParsed && !invalid && (
             <p className="muted small" style={{ margin: "4px 0 0" }} data-testid="search-parsed">
               {t("searchPanel.parsed", { query: parsed || "—" })}
             </p>
@@ -217,6 +287,7 @@ export function SearchPanel({
               <li>{t("searchPanel.syntax.not")}</li>
               <li>{t("searchPanel.syntax.phrase")}</li>
               <li>{t("searchPanel.syntax.wildcard")}</li>
+              <li>{t("searchPanel.syntax.minus")}</li>
               <li>{t("searchPanel.syntax.codes")}</li>
             </ul>
           </details>
@@ -254,6 +325,10 @@ export function SearchPanel({
                 <input type="checkbox" style={{ width: "auto" }} checked={params.content !== false} onChange={(e) => set({ content: e.target.checked ? undefined : false })} />
                 {t("searchPanel.content")}
               </label>
+              <label className="row" style={{ gap: 6, margin: 0, fontWeight: 400 }} title={t("searchPanel.groupHint")}>
+                <input type="checkbox" style={{ width: "auto" }} checked={!!params.group} onChange={(e) => set({ group: e.target.checked || undefined })} data-testid="search-group" />
+                {t("searchPanel.group")}
+              </label>
               {isProjectAdmin && (
                 <label className="row" style={{ gap: 6, margin: 0, fontWeight: 400 }} title={t("searchPanel.trashHint")}>
                   <input type="checkbox" style={{ width: "auto" }} checked={!!params.trash} onChange={(e) => set({ trash: e.target.checked || undefined })} />
@@ -273,7 +348,8 @@ export function SearchPanel({
                     type="button"
                     className="ghost small search-panel-recent"
                     onClick={() => {
-                      onChange(r);
+                      setParams(r);
+                      flush(r);
                       onSearch(r);
                     }}
                   >
@@ -303,6 +379,7 @@ export function SearchPanel({
                       folderIds: params.folderIds,
                       subfolders: params.subfolders,
                       trash: params.trash,
+                      group: params.group,
                     })
                   }
                 >
@@ -311,111 +388,117 @@ export function SearchPanel({
               )}
             </legend>
 
-            {field(
-              t("searchPanel.filters.fileTypes"),
-              <>
-                <div className="seg wrap">
-                  {COMMON_EXTS.map((e) => (
-                    <button key={e} type="button" className={params.ext?.includes(e) ? "active small" : "small"} aria-pressed={!!params.ext?.includes(e)} onClick={() => set({ ext: toggleIn(params.ext, e) })}>
-                      .{e}
-                    </button>
-                  ))}
-                  {(params.ext ?? [])
-                    .filter((e) => !COMMON_EXTS.includes(e))
-                    .map((e) => (
-                      <button key={e} type="button" className="active small" aria-pressed onClick={() => set({ ext: toggleIn(params.ext, e) })}>
-                        .{e} ✕
-                      </button>
-                    ))}
-                </div>
-                <input
-                  className="small"
-                  style={{ marginTop: 6 }}
-                  placeholder={t("searchPanel.filters.otherTypes")}
-                  value={extText}
-                  onChange={(e) => setExtText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter") return;
-                    e.preventDefault();
-                    const more = splitList(extText.toLowerCase()).map((x) => x.replace(/^\*?\./, ""));
-                    if (more.length) set({ ext: [...new Set([...(params.ext ?? []), ...more])] });
-                    setExtText("");
-                  }}
-                />
-              </>,
-              "filter-ext",
-            )}
+            <MultiSelect
+              label={t("searchPanel.filters.fileTypes")}
+              testId="filter-ext"
+              options={(facets?.ext ?? COMMON_EXTS.map((value) => ({ value, count: undefined }))).map((o) => ({ value: o.value, label: `.${o.value}`, count: o.count }))}
+              selected={params.ext}
+              onChange={(ext) => set({ ext })}
+            />
 
-            <NameFieldFilters projectId={projectId} value={params.codes} onChange={(codes) => set({ codes })} />
+            <NameFieldFilters projectId={projectId} value={params.codes} counts={facets?.codes} onChange={(codes) => set({ codes })} />
 
             {field(
               t("searchPanel.filters.state"),
               <div className="seg wrap">
-                {SEARCH_STATES.map((s) => (
-                  <button key={s} type="button" className={params.states?.includes(s) ? "active small" : "small"} aria-pressed={!!params.states?.includes(s)} onClick={() => set({ states: toggleIn(params.states, s) })}>
-                    {label("folderState", s)}
-                  </button>
-                ))}
+                {SEARCH_STATES.map((s) => {
+                  const n = facets ? (facets.states.find((x) => x.value === s)?.count ?? 0) : undefined;
+                  if (n === 0 && !params.states?.includes(s)) return null;
+                  return (
+                    <button key={s} type="button" className={params.states?.includes(s) ? "active small" : "small"} aria-pressed={!!params.states?.includes(s)} onClick={() => set({ states: toggleIn(params.states, s) })}>
+                      {label("folderState", s)}
+                      {n ? ` (${n})` : ""}
+                    </button>
+                  );
+                })}
               </div>,
               "filter-state",
             )}
 
-            <div className="row wrap" style={{ gap: 8 }}>
-              {field(
-                t("searchPanel.filters.suitability"),
-                <input placeholder="S2, A1" value={(params.suitability ?? []).join(", ")} onChange={(e) => set({ suitability: splitList(e.target.value).length ? splitList(e.target.value) : undefined })} />,
-                "filter-suitability",
-              )}
-              {field(
-                t("searchPanel.filters.revision"),
-                <input placeholder="P01*" value={params.revision ?? ""} onChange={(e) => set({ revision: e.target.value || undefined })} />,
-                "filter-revision",
-              )}
-            </div>
+            {/* ISO 19650-5 security class (#279): own or inherited from the folder. */}
+            {securityClasses && securityClasses.length > 0 && (
+              <MultiSelect
+                label={t("securityClass.label")}
+                testId="filter-security-class"
+                options={securityClasses.map((c) => ({ value: c.code, label: c.name }))}
+                selected={params.securityClasses}
+                onChange={(securityClasses) => set({ securityClasses })}
+              />
+            )}
+            <MultiSelect
+              label={t("searchPanel.filters.suitability")}
+              testId="filter-suitability"
+              options={(facets?.suitability ?? []).map((o) => ({ value: o.value, label: o.value, count: o.count }))}
+              selected={params.suitability}
+              onChange={(suitability) => set({ suitability })}
+            />
 
             <div className="row wrap" style={{ gap: 8 }}>
               {field(
-                t("searchPanel.filters.uploadedBy"),
-                <select value={params.uploadedBy?.[0] ?? ""} onChange={(e) => set({ uploadedBy: e.target.value ? [e.target.value] : undefined })}>
-                  <option value="">{t("searchPanel.filters.anyone")}</option>
-                  {members.filter((m) => !m.pending).map((m) => (
-                    <option key={m.userId} value={m.userId}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>,
-                "filter-uploader",
+                t("searchPanel.filters.revision"),
+                <>
+                  <input placeholder="P01*" list={`search-revisions-${projectId}`} value={params.revision ?? ""} onChange={(e) => set({ revision: e.target.value || undefined })} />
+                  <datalist id={`search-revisions-${projectId}`}>
+                    {(facets?.revisions ?? []).map((r) => (
+                      <option key={r.value} value={r.value}>
+                        {`${r.value} (${r.count})`}
+                      </option>
+                    ))}
+                  </datalist>
+                </>,
+                "filter-revision",
               )}
-              {field(
-                t("searchPanel.filters.company"),
-                <select value={params.companies?.[0] ?? ""} onChange={(e) => set({ companies: e.target.value ? [e.target.value] : undefined })}>
-                  <option value="">{t("searchPanel.filters.anyCompany")}</option>
-                  {companies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>,
-                "filter-company",
-              )}
+              <label className="row search-panel-locked" style={{ gap: 6, margin: "22px 0 0", fontWeight: 400 }} title={t("searchPanel.filters.latestHint")}>
+                <input type="checkbox" style={{ width: "auto" }} checked={!!params.latestRevision} onChange={(e) => set({ latestRevision: e.target.checked || undefined })} data-testid="filter-latest" />
+                {t("searchPanel.filters.latest")}
+              </label>
             </div>
+
+            <MultiSelect
+              label={t("searchPanel.filters.uploadedBy")}
+              testId="filter-uploader"
+              options={
+                facets
+                  ? facets.uploadedBy.map((o) => ({ value: o.value, label: o.label ?? o.value, count: o.count }))
+                  : members.filter((m) => !m.pending).map((m) => ({ value: m.userId, label: m.name, count: undefined }))
+              }
+              selected={params.uploadedBy}
+              onChange={(uploadedBy) => set({ uploadedBy })}
+            />
+            <MultiSelect
+              label={t("searchPanel.filters.company")}
+              testId="filter-company"
+              options={
+                facets
+                  ? facets.companies.map((o) => ({ value: o.value, label: o.label ?? o.value, count: o.count }))
+                  : companies.map((c) => ({ value: c.id, label: c.name, count: undefined }))
+              }
+              selected={params.companies}
+              onChange={(companies) => set({ companies })}
+            />
 
             {field(
               t("searchPanel.filters.updated"),
-              <div className="row search-panel-dates">
-                <input type="date" aria-label={t("searchPanel.filters.from")} value={params.updatedFrom ?? ""} onChange={(e) => set({ updatedFrom: e.target.value || undefined })} />
-                <span aria-hidden>→</span>
-                <input type="date" aria-label={t("searchPanel.filters.to")} value={params.updatedTo ?? ""} onChange={(e) => set({ updatedTo: e.target.value || undefined })} />
-              </div>,
+              <>
+                <DatePresets from={params.updatedFrom} to={params.updatedTo} onPick={(updatedFrom, updatedTo) => set({ updatedFrom, updatedTo })} testId="updated-presets" />
+                <div className="row search-panel-dates">
+                  <input type="date" aria-label={t("searchPanel.filters.from")} value={params.updatedFrom ?? ""} onChange={(e) => set({ updatedFrom: e.target.value || undefined })} />
+                  <span aria-hidden>→</span>
+                  <input type="date" aria-label={t("searchPanel.filters.to")} value={params.updatedTo ?? ""} onChange={(e) => set({ updatedTo: e.target.value || undefined })} />
+                </div>
+              </>,
               "filter-updated",
             )}
             {field(
               t("searchPanel.filters.added"),
-              <div className="row search-panel-dates">
-                <input type="date" aria-label={t("searchPanel.filters.from")} value={params.addedFrom ?? ""} onChange={(e) => set({ addedFrom: e.target.value || undefined })} />
-                <span aria-hidden>→</span>
-                <input type="date" aria-label={t("searchPanel.filters.to")} value={params.addedTo ?? ""} onChange={(e) => set({ addedTo: e.target.value || undefined })} />
-              </div>,
+              <>
+                <DatePresets from={params.addedFrom} to={params.addedTo} onPick={(addedFrom, addedTo) => set({ addedFrom, addedTo })} testId="added-presets" />
+                <div className="row search-panel-dates">
+                  <input type="date" aria-label={t("searchPanel.filters.from")} value={params.addedFrom ?? ""} onChange={(e) => set({ addedFrom: e.target.value || undefined })} />
+                  <span aria-hidden>→</span>
+                  <input type="date" aria-label={t("searchPanel.filters.to")} value={params.addedTo ?? ""} onChange={(e) => set({ addedTo: e.target.value || undefined })} />
+                </div>
+              </>,
               "filter-added",
             )}
 
@@ -444,31 +527,52 @@ export function SearchPanel({
               "filter-review",
             )}
 
+            {listDefs.map((d) => (
+              <MultiSelect
+                key={d.id}
+                label={d.name}
+                testId={`filter-attr-${d.name}`}
+                options={[
+                  ...(facets?.attrs[d.name] ?? d.options.map((value) => ({ value, count: undefined }))).filter((o) => o.value !== SEARCH_EMPTY_VALUE),
+                  ...(facets?.attrs[d.name] ?? []).filter((o) => o.value === SEARCH_EMPTY_VALUE),
+                ].map((o) => ({ value: o.value, label: o.value === SEARCH_EMPTY_VALUE ? t("searchPanel.filters.emptyValue") : o.value, count: o.count }))}
+                selected={params.attrValues?.[d.name]}
+                onChange={(values) => {
+                  const next = { ...(params.attrValues ?? {}) };
+                  if (values?.length) next[d.name] = values;
+                  else delete next[d.name];
+                  set({ attrValues: Object.keys(next).length ? next : undefined });
+                }}
+              />
+            ))}
+
             <div className="search-panel-field">
               <label>{t("searchPanel.filters.attributes")}</label>
               {Object.entries(attrs).map(([name, value]) => {
                 const def = attributeDefs.find((d) => d.name === name);
+                const listId = `search-attr-${projectId}-${def?.id ?? name}`;
                 return (
                   <div key={name} className="row" style={{ gap: 6, marginBottom: 6 }}>
                     <span className="small" style={{ minWidth: 90 }}>
                       {name}
                     </span>
-                    {def?.type === "list" ? (
-                      <select value={value} onChange={(e) => set({ attrs: { ...attrs, [name]: e.target.value } })}>
-                        <option value="">—</option>
-                        {def.options.map((o) => (
-                          <option key={o} value={o}>
-                            {o}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type={def?.type === "date" ? "date" : "text"}
-                        aria-label={name}
-                        value={value}
-                        onChange={(e) => set({ attrs: { ...attrs, [name]: e.target.value } })}
-                      />
+                    <input
+                      type={def?.type === "date" ? "date" : "text"}
+                      aria-label={name}
+                      list={def?.type === "text" ? listId : undefined}
+                      value={value}
+                      onChange={(e) => set({ attrs: { ...attrs, [name]: e.target.value } })}
+                    />
+                    {def?.type === "text" && (
+                      <datalist id={listId}>
+                        {(facets?.attrs[name] ?? [])
+                          .filter((o) => o.value !== SEARCH_EMPTY_VALUE)
+                          .map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {`${o.value} (${o.count})`}
+                            </option>
+                          ))}
+                      </datalist>
                     )}
                     <button
                       type="button"
@@ -534,8 +638,13 @@ export function SearchPanel({
               </div>
             )}
             {saving === null && <div className="spacer" />}
+            {saving === null && facets && !invalid && (
+              <span className="muted small" data-testid="search-live-count" title={t("searchPanel.liveCountHint")}>
+                {t("searchPanel.liveCount", { count: facets.total })}
+              </span>
+            )}
             {saving === null && (
-              <button type="submit" className="primary">
+              <button type="submit" className="primary" disabled={!!invalid}>
                 <Icon name="search" size={15} />
                 {t("searchPanel.run")}
               </button>

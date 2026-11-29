@@ -2,7 +2,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { IssueLinkKind, MarkupShape } from "@sitekeep/shared";
-import { fileVersions, issues, users } from "./schema.js";
+import { fileVersions, issues, reviews, users } from "./schema.js";
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -22,10 +22,20 @@ export const fileMarkups = pgTable(
       .references(() => users.id),
     /** Drafts are visible only to their author. */
     published: boolean("published").notNull().default(false),
+    /**
+     * Made inside a review (#207): seen by the review's people on the review page only, never among the
+     * file's markups until released (explicit, audited).
+     */
+    reviewId: uuid("review_id").references(() => reviews.id, { onDelete: "cascade" }),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    releasedBy: uuid("released_by").references(() => users.id),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("file_markups_version_idx").on(t.versionId, t.page)],
+  (t) => [
+    index("file_markups_version_idx").on(t.versionId, t.page),
+    index("file_markups_review_idx").on(t.reviewId).where(sql`review_id IS NOT NULL`),
+  ],
 );
 
 /** Links an issue to a markup or a file version, without touching the issues table. */

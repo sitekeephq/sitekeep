@@ -7,8 +7,9 @@
  *   DATABASE_URL=postgres://localhost/sk_search_perf npm run perf:search -w @sitekeep/server
  *   dropdb sk_search_perf
  *
- * FILES=… changes the number of files (versions = 2 × files). Runs on PGlite too (DATABASE_URL
- * unset: in memory), which has no trigram indexes; expect it to be much slower there.
+ * FILES=… changes the number of files (versions = 2 × files), FOLDERS=… the folders and TEXT_WORDS=…
+ * the words of text per version (FILES=1000 FOLDERS=20 TEXT_WORDS=8000: an ESB-sized project).
+ * Runs on PGlite too (DATABASE_URL unset: in memory), which has no trigram indexes; expect it to be much slower there.
  */
 import os from "node:os";
 import path from "node:path";
@@ -22,7 +23,9 @@ import { projects, users } from "../db/schema.js";
 import { JobQueue } from "../jobs/queue.js";
 
 const FILES = Number(process.env.FILES ?? 50_000);
-const FOLDERS = 200;
+const FOLDERS = Number(process.env.FOLDERS ?? 200);
+/** Words of text per current version (250 ≈ 2 000 characters; ESB drawings and reports are longer). */
+const TEXT_WORDS = Number(process.env.TEXT_WORDS ?? 250);
 const PW = "Sifre-1234567";
 
 const WORDS = (
@@ -92,7 +95,7 @@ async function main() {
           insert into files (project_id, folder_id, name, current_version, attributes, created_by)
           select ${pid}::uuid,
             (${folderArr}::uuid[])[1 + (g % ${FOLDERS})],
-            'PRJ-ZN-' || lpad(g::text, 6, '0') || ' ' || (${words}::text[])[1 + (g * 7) % ${WORDS.length}] || ' ' ||
+            'S02-' || lpad((g / 1000)::text, 3, '0') || '-10-01-25-2D-K-' || lpad((g % 1000)::text, 3, '0') || '-A ' || (${words}::text[])[1 + (g * 7) % ${WORDS.length}] || ' ' ||
               (${words}::text[])[1 + (g * 13) % ${WORDS.length}] || '.' || (${exts}::text[])[1 + g % 6],
             2,
             jsonb_build_object('Disiplin', (array['MİM','STA','MEK','ELK'])[1 + g % 4], 'Bölge', 'Z' || (g % 20)),
@@ -113,9 +116,13 @@ async function main() {
           (select string_agg(
                     case when i % 80 = 0 then E'\\n\\f\\n' else '' end ||
                     (${words}::text[])[1 + abs(hashtext(fv.id::text || i)) % ${WORDS.length}], ' ')
-             from generate_series(1, 250) i)
+             from generate_series(1, ${TEXT_WORDS}::int) i)
         from file_versions fv join files f on f.id = fv.file_id
         where f.project_id = ${pid}::uuid and fv.version = 2`);
+      // Drawing codes referenced in one text in ten (a drawing list, a report).
+      await db.execute(sql`
+        update version_texts set content = content || ' bkz. S02-000-10-01-25-2D-K-' || lpad((abs(hashtext(version_id::text)) % 1000)::text, 3, '0') || '-A'
+        where project_id = ${pid}::uuid and abs(hashtext(version_id::text || 'r')) % 10 = 0`);
       // A rare phrase in a few texts.
       await db.execute(sql`
         update version_texts set content = content || ' nadir-ifade kırmızı zürafa'
@@ -126,7 +133,9 @@ async function main() {
 
     const cases: [string, string][] = [
       ["common word (content)", "q=istasyon&limit=50"],
-      ["exact code in name", "q=PRJ-ZN-004217&limit=50"],
+      ["exact code in name", "q=S02-000-10-01-25-2D-K-421-A&limit=50"],
+      ["code with wildcard", "q=2D-K-40*&limit=50"],
+      ["two codes OR", `q=${encodeURIComponent("K-401 OR K-301")}&limit=50`],
       ["rare phrase in content", `q=${encodeURIComponent('"kırmızı zürafa"')}&limit=50`],
       ["OR / NOT", `q=${encodeURIComponent("(kolon OR kiriş) NOT taslak")}&limit=50`],
       ["inner wildcard (every text)", "q=ista*on&limit=50"],
@@ -136,17 +145,21 @@ async function main() {
       ["filters only, sort by date", "ext=dwg&state=shared&suitability=S2&sort=date&limit=50"],
       ["query + filters", "q=temel&ext=dwg,docx&attr.Disiplin=STA&limit=50"],
       ["page 20", "q=beton&sort=name&limit=50&offset=950"],
+      ["grouped by code", "q=beton&group=1&limit=50"],
+      ["facets: no query", "facets:"],
+      ["facets: word + type", "facets:q=istasyon&ext=pdf"],
     ];
     const users_ = { reader: await login("reader@perf.test"), partial: await login("partial@perf.test") };
     console.log(`\n${"case".padEnd(30)} ${"user".padEnd(8)} ${"total".padStart(7)} ${"median".padStart(8)} ${"max".padStart(8)}`);
     for (const [label, qs] of cases) {
       for (const [who, cookie] of Object.entries(users_)) {
-        await call(cookie, "GET", `/projects/${pid}/search?${qs}`); // warm-up
+        const url = qs.startsWith("facets:") ? `/projects/${pid}/search/facets?${qs.slice(7)}` : `/projects/${pid}/search?${qs}`;
+        await call(cookie, "GET", url); // warm-up
         const times: number[] = [];
         let total = 0;
         for (let i = 0; i < 5; i++) {
           const s = performance.now();
-          const r = await call(cookie, "GET", `/projects/${pid}/search?${qs}`);
+          const r = await call(cookie, "GET", url);
           times.push(performance.now() - s);
           total = r.total;
         }

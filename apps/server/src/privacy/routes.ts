@@ -101,6 +101,7 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
         lanHosts: state.settings.lanHosts,
         redactLocal: state.settings.redactLocal,
         redactNames: state.settings.redactNames,
+        usageMetrics: state.settings.usageMetrics,
       },
     };
   }
@@ -131,6 +132,7 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
         lanHosts: z.array(z.string().trim().max(255)).max(200).optional(),
         redactLocal: z.boolean().optional(),
         redactNames: z.boolean().optional(),
+        usageMetrics: z.boolean().optional(),
       })
       .parse(req.body);
     if (body.lanHosts) {

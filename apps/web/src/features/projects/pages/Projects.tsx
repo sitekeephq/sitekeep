@@ -75,7 +75,7 @@ export function ProjectsPage() {
         {user?.isAdmin && (
           <div className="row wrap" style={{ gap: 8 }}>
             <button onClick={() => setRestoring(true)}>{t("restore.action")}</button>
-            <button className="primary" onClick={() => setCreating(true)}>
+            <button className="primary" data-shortcut="new" onClick={() => setCreating(true)}>
               <Icon name="plus" size={16} />
               {t("list.actions.new")}
             </button>

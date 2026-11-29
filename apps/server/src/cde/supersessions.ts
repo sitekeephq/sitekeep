@@ -17,11 +17,12 @@ export interface VersionSupersessions {
   supersedes: SupersessionLinkDto[];
 }
 
-type FileLite = { id: string; folderId: string; name: string; createdBy: string | null; deletedAt: Date | null };
+type FileLite = { id: string; folderId: string; name: string; createdBy: string | null; deletedAt: Date | null; securityClass: string | null };
 type VersionLite = { id: string; version: number; revisionCode: string | null; suitabilityCode: string | null };
 
 function canSee(tree: FolderTree, a: Pick<ProjectAccess, "principal" | "user">, f: FileLite): boolean {
   if (f.deletedAt || !tree.byId.has(f.folderId)) return false;
+  if (tree.fileRestricted(a.principal, f, "hideFromOthers")) return false; // security class (#279)
   const perm = tree.permission(a.principal, f.folderId);
   return can(perm.level, "view") || (perm.canUpload && f.createdBy === a.user.id);
 }
@@ -65,7 +66,7 @@ export async function supersessionsOf(
   const v = alias(fileVersions, "v");
   const others = await db
     .select({
-      file: { id: files.id, folderId: files.folderId, name: files.name, createdBy: files.createdBy, deletedAt: files.deletedAt },
+      file: { id: files.id, folderId: files.folderId, name: files.name, createdBy: files.createdBy, deletedAt: files.deletedAt, securityClass: files.securityClass },
       version: { id: v.id, version: v.version, revisionCode: v.revisionCode, suitabilityCode: v.suitabilityCode },
     })
     .from(v)

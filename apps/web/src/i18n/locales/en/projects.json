@@ -548,5 +548,38 @@
       "message": "Delete {{code}} · {{name}}? This cannot be undone.",
       "action": "Delete"
     }
+  },
+  "gettingStarted": {
+    "title": "Getting Started",
+    "progress": "{{done}} of {{total}} done",
+    "hide": "Hide",
+    "done": "Done",
+    "steps": {
+      "members": {
+        "title": "Add members",
+        "body": "Invite your team and stakeholders, choose their companies and roles.",
+        "action": "Add Members"
+      },
+      "folderStructure": {
+        "title": "Set up the folder structure",
+        "body": "Create subfolders by discipline or zone; permissions are given per folder.",
+        "action": "Go to Folders"
+      },
+      "naming": {
+        "title": "Set up naming",
+        "body": "Choose the file name rule (ISO 19650, ÇŞB…); uploads are checked against it.",
+        "action": "Open Naming"
+      },
+      "upload": {
+        "title": "Upload the first file",
+        "body": "Upload a drawing, model or document; versions are kept automatically.",
+        "action": "Upload a File"
+      },
+      "review": {
+        "title": "Start the first review",
+        "body": "Send a file through an approval chain; steps and decisions are recorded.",
+        "action": "Start a Review"
+      }
+    }
   }
 }

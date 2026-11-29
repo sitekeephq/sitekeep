@@ -41,10 +41,14 @@ test("filters the search by naming standard fields read from the file names", as
   await panel.getByRole("radio", { name: "Tüm Klasörler" }).check();
   const fields = panel.getByTestId("filter-name-fields");
   await expect(fields).toContainText("İsimlendirme alanları");
-  // DİSİPLİN = D1 and AŞAMA = K: one file; the label comes from the standard's code list.
-  await fields.getByTestId("name-field-Disiplin").getByRole("combobox").selectOption({ label: "D1 — Kaba İnşaat" });
-  await fields.getByTestId("name-field-Aşama").getByRole("combobox").selectOption({ label: "K — Kesin Proje" });
-  await expect(fields.getByRole("button", { name: "D1 — Kaba İnşaat ✕" })).toBeVisible();
+  // DİSİPLİN = D1 and AŞAMA = K: one file; the label comes from the standard's code list, the count
+  // from the files in scope (#191: multi-select with counts).
+  const d1 = fields.getByTestId("name-field-Disiplin").getByRole("button", { name: /^D1 — Kaba İnşaat/ });
+  await expect(d1).toHaveText("D1 — Kaba İnşaat (2)");
+  await d1.click();
+  await fields.getByTestId("name-field-Aşama").getByRole("button", { name: /^K — Kesin Proje/ }).click();
+  await expect(d1).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByTestId("search-live-count")).toHaveText("~1 dosya");
   await panel.getByRole("searchbox", { name: "Arama metni" }).fill(tag);
   await panel.getByRole("button", { name: "Ara", exact: true }).click();
   const results = page.getByTestId("search-results");
@@ -53,7 +57,7 @@ test("filters the search by naming standard fields read from the file names", as
 
   // A second Aşama code is ORed: K or U.
   await results.getByTestId("search-edit").click();
-  await fields.getByTestId("name-field-Aşama").getByRole("combobox").selectOption({ label: "U — Uygulama" });
+  await fields.getByTestId("name-field-Aşama").getByRole("button", { name: /^U — Uygulama/ }).click();
   await panel.getByRole("button", { name: "Ara", exact: true }).click();
   await expect(results.getByTestId("search-count")).toHaveText("2 dosya");
 });

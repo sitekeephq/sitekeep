@@ -86,7 +86,25 @@
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "network": "The server could not be reached.",
-    "notAllowed": "You do not have permission to do this."
+    "notAllowed": "You do not have permission to do this.",
+    "friendly": {
+      "autodeskRejected": "Autodesk refused the connection. Ask your administrator to check the Forma (Autodesk) settings.",
+      "autodeskForbidden": "Autodesk did not allow this. Ask your administrator to confirm you have access to this project in Forma.",
+      "autodeskBusy": "Autodesk is very busy right now. Try again in a few minutes.",
+      "mailRejected": "The mail server refused the connection. Ask your administrator to check the e-mail (SMTP) settings.",
+      "oauthRejected": "The external service refused the connection. Ask your administrator to check the connection settings.",
+      "serviceUnreachable": "The external service could not be reached. Try again shortly; if it persists, tell your administrator.",
+      "network": "The server could not be reached. Check your internet connection and try again.",
+      "tooLarge": "The file is too large. Choose a smaller file or ask your administrator to raise the upload limit.",
+      "sessionExpired": "Your session has ended. Reload the page and sign in again.",
+      "forbidden": "You are not allowed to do this. Ask the project administrator for access.",
+      "notFound": "The record was not found; it may have been deleted or moved. Refresh the list.",
+      "conflict": "This record changed while you were editing it. Reload the page and try again.",
+      "locked": "Someone else is editing this record. Try again shortly.",
+      "tooMany": "Too many requests in a short time. Wait a minute and try again.",
+      "server": "Something unexpected went wrong on the server. Try again; if it persists, tell your administrator.",
+      "serverUnavailable": "The server is not answering right now. Try again in a few minutes."
+    }
   },
   "dash": "—",
   "aiLabel": {
@@ -114,5 +132,13 @@
       "roleUnknown": "Unknown role: {{value}}",
       "passwordMissing": "No password"
     }
+  },
+  "toast": {
+    "undo": "Undo",
+    "undone": "Undone.",
+    "undoFailed": "Could not undo: {{error}}"
+  },
+  "fieldHint": {
+    "label": "Hint"
   }
 }

@@ -27,6 +27,8 @@ export { AssigneePicker, namesFrom } from "../shared/ui/AssigneePicker";
 export { LoadingIndicator, LoadingSpinner } from "../shared/ui/LoadingIndicator";
 export { LocationSelect } from "../shared/ui/LocationSelect";
 export { MoreMenu } from "../shared/ui/MoreMenu";
+// The list column chooser every list uses (SDK 0.25.0)
+export { ColumnChooser, useColumnPrefs, type ColumnDef } from "../shared/ui/ColumnChooser";
 export { RecordCards, usePhoneWidth } from "../shared/ui/RecordCards";
 export { PdfPages, prefetchPdf } from "../features/documents/components/PdfPages";
 // AI: the task queue client and shared bits (the AI module's UI is the ai.ui capability)

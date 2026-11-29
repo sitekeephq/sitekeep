@@ -67,7 +67,7 @@ export function SearchPalette({ projectId, onClose }: { projectId: string; onClo
           key: `e${e.versionId}${e.guid}`,
           group: "elements",
           title: e.name || e.guid,
-          detail: [e.cls, e.storey, e.fileName].filter(Boolean).join(" · "),
+          detail: [e.property !== undefined ? `${e.property} = ${String(e.value ?? "")}` : null, e.cls, e.storey, e.fileName].filter(Boolean).join(" · "),
           to: `${base}/viewer?v=${encodeURIComponent(e.versionId)}&select=${encodeURIComponent(e.guid)}`,
         }),
       ),

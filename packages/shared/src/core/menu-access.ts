@@ -46,6 +46,7 @@ export const MENU_ROUTE_PREFIXES: Readonly<Record<string, readonly string[]>> = 
   issues: ["issues", "bcf"],
   reports: ["reports"],
   spec: ["spec"],
+  assets: ["assets"],
 };
 
 /** Menu entries that are never restricted nor hidden. */

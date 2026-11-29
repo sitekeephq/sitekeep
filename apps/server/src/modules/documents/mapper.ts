@@ -2,6 +2,7 @@ import path from "node:path";
 import { splitExtension, type FileDto, type FileVersionDto } from "@sitekeep/shared";
 import { fileVersions, files } from "../../db/schema.js";
 import { readableJobError } from "../../jobs/readable-error.js";
+import type { FolderTree } from "../../core/security/access.js";
 
 type FileRow = typeof files.$inferSelect;
 type VersionRow = typeof fileVersions.$inferSelect;
@@ -32,7 +33,8 @@ export function toVersionDto(v: VersionRow, names: Map<string, string>): FileVer
   };
 }
 
-export function toFileDto(f: FileRow, v: VersionRow, names: Map<string, string>): FileDto {
+/** With the folder tree the DTO carries the file's effective security class (#279), else only the own one. */
+export function toFileDto(f: FileRow, v: VersionRow, names: Map<string, string>, tree?: FolderTree): FileDto {
   return {
     id: f.id,
     folderId: f.folderId,
@@ -47,5 +49,6 @@ export function toFileDto(f: FileRow, v: VersionRow, names: Map<string, string>)
     containerId: f.containerId,
     documentCode: f.documentCode ?? null,
     cdeStatus: f.cdeStatus ?? null,
+    ...(tree && tree.byId.has(f.folderId) ? tree.fileClassFields(f) : { securityClassOwn: f.securityClass ?? null }),
   };
 }

@@ -33,7 +33,12 @@ function withLinks(s: VersionSupersessions | undefined) {
   };
 }
 import { ensureGeometryUpgrade } from "../../model/service.js";
+import { logClassAccess, requireClassAllows, requireClassChangeAllowed, requireClassCode, watermarkText } from "../../core/security/security-classes.js";
+import { watermarkPdf } from "../../previews/watermark.js";
 import { folderDisplayPath } from "./path.js";
+
+/** 2D drawings the viewer's split view opens (`/models?kind=drawings`). */
+const DRAWING_EXTENSIONS = new Set(["pdf", "dxf", "dwg"]);
 
 export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
   const { db, storage, jobs } = deps;
@@ -183,7 +188,15 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
     // ISO-12: what replaced each version and what it replaced, linked where the caller may look.
     const links = await supersessionsOf(db, a.project.id, versions.map((v) => v.id), tree, a);
     const dto = (v: (typeof versions)[number]) => ({ ...toVersionDto(v, names), ...withLinks(links.get(v.id)) });
-    return { ...toFileDto(file, current, names), latest: dto(current), versions: versions.map(dto) };
+    await logClassAccess(db, tree, a, file, "metadata");
+    return {
+      ...toFileDto(file, current, names, tree),
+      latest: dto(current),
+      versions: versions.map(dto),
+      canDownload: canDownloadFile(tree, a, file),
+      // ISO 19650-5 (#279): the line viewers lay over the content of a watermarked class.
+      watermark: watermarkText(tree, a, file),
+    };
   });
 
   /**
@@ -238,10 +251,13 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
         folderId: z.string().uuid().optional(),
         attributes: z.record(z.string(), z.string()).optional(),
         description: z.string().trim().max(500).nullable().optional(),
+        /** Security class code set on the file (#279); null = the folder's class. */
+        securityClass: z.string().trim().min(1).max(40).nullable().optional(),
         /** Reason for a change that needs one (e.g. renaming a document that is shared). */
         reason: z.string().trim().max(500).optional(),
       })
       .parse(req.body);
+    requireView(tree, a, file);
     requireAction(tree, a, file.folderId, "edit");
     const description = body.description === undefined ? file.description : body.description || null;
     const targetFolder = body.folderId ?? file.folderId;
@@ -274,6 +290,19 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
         else delete attributes[k];
       }
     }
+    // Security class (#279): raised by whoever may edit the file, lowered only by project administrators.
+    // A move that would lower the class of a file that only inherits it keeps the class on the file.
+    const classBefore = tree.fileClassCode(file);
+    let securityClass = file.securityClass;
+    if (body.securityClass !== undefined) {
+      if (body.securityClass) requireClassCode(tree, body.securityClass);
+      securityClass = body.securityClass;
+    }
+    const classAfter = securityClass || tree.folderClassCode(targetFolder);
+    if (classAfter !== classBefore) {
+      if (body.securityClass !== undefined) requireClassChangeAllowed(tree, a, classBefore, classAfter);
+      else if (tree.securityClass(classAfter).rank < tree.securityClass(classBefore).rank && !a.isProjectAdmin) securityClass = classBefore;
+    }
     let documentCode = file.documentCode;
     let nameFields = file.nameFields;
     if (newName !== file.name || targetFolder !== file.folderId) {
@@ -295,9 +324,20 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
         description,
         documentCode,
         nameFields,
+        securityClass,
       })
       .where(eq(files.id, file.id))
       .returning();
+    const classNow = tree.fileClassCode({ folderId: targetFolder, securityClass });
+    if (classNow !== classBefore || (securityClass ?? null) !== (file.securityClass ?? null))
+      await audit(db, {
+        projectId: a.project.id,
+        userId: a.user.id,
+        action: "file.security_class_changed",
+        targetType: "file",
+        targetId: file.id,
+        details: { name: newName, from: classBefore, to: classNow, fromOwn: file.securityClass ?? null, toOwn: securityClass ?? null, ...(moved ? { moved: true } : {}) },
+      });
     await audit(db, {
       projectId: a.project.id,
       userId: a.user.id,
@@ -334,7 +374,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
     // Automatic review rules of the target folder (#213).
     if (moved)
       await queueAutoReviews(db, jobs, { projectId: a.project.id, folderId: targetFolder, fileId: file.id, versionId: v!.id, event: "move", actorId: a.user.id }, (m, e) => req.log.error(e, m));
-    return toFileDto(row!, v!, await userNames(db, [v!.uploadedBy]));
+    return toFileDto(row!, v!, await userNames(db, [v!.uploadedBy]), tree);
   });
 
   api.post<{ Params: { pid: string; id: string } }>("/projects/:pid/files/:id/copy", async (req) => {
@@ -342,6 +382,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
     requireView(tree, a, file);
     if (!can(tree.permission(a.principal, file.folderId).level, "download"))
       throw forbidden(msg("documents:errors.copyNeedsDownload"));
+    requireClassAllows(tree, a, file, "restrictDownload");
     const body = z
       .object({
         folderId: z.string().uuid(),
@@ -373,6 +414,8 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
       .from(fileVersions)
       .where(and(eq(fileVersions.fileId, file.id), eq(fileVersions.version, file.currentVersion)));
     if (!source) throw notFound(msg("documents:entities.fileVersion"));
+    // The copy keeps the class of its source unless the target folder's is the same or higher (#279).
+    const copyClass = tree.copyClass(file, body.folderId);
     const copied = await db.transaction(async (tx) => {
       const { documentCode, nameFields } = await checkDocumentCode(tx as unknown as Db, {
         ...guard,
@@ -390,6 +433,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
           attributes: file.attributes,
           documentCode,
           nameFields,
+          securityClass: copyClass,
           createdBy: a.user.id,
         })
         .returning();
@@ -411,7 +455,8 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
       return { file: newFile, version: version! };
     });
     await afterVersionAdded(db, jobs, a, copied, { copiedFromFileId: file.id });
-    return toFileDto(copied.file, copied.version, await userNames(db, [a.user.id]));
+    await logClassAccess(db, tree, a, file, "copy", { copyId: copied.file.id });
+    return toFileDto(copied.file, copied.version, await userNames(db, [a.user.id]), tree);
   });
 
   api.delete<{ Params: { pid: string; id: string } }>("/projects/:pid/files/:id", async (req) => {
@@ -432,14 +477,26 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
   api.get<{ Params: { pid: string; vid: string } }>("/projects/:pid/versions/:vid/download", async (req, reply) => {
     const { a, file, version, tree } = await loadVersion(db, req.params.pid, req.params.vid, req.user!);
     requireDownload(tree, a, file);
+    const mark = watermarkText(tree, a, file);
     await audit(db, {
       projectId: a.project.id,
       userId: a.user.id,
       action: "file.downloaded",
       targetType: "file",
       targetId: file.id,
-      details: { version: version.version },
+      details: { version: version.version, securityClass: tree.fileClassCode(file), ...(mark ? { watermark: true } : {}) },
     });
+    await logClassAccess(db, tree, a, file, "download", { version: version.version });
+    // ISO 19650-5 (#279): a PDF of a watermarked class is stamped with the class, the person and the time.
+    if (mark && splitExtension(file.name).extension.toLowerCase() === "pdf") {
+      // Fail closed: a class that asks for a watermark never gets the unstamped original (encrypted PDF …).
+      const stamped = await watermarkPdf(storage.get(version.storageKey), mark).catch((err: unknown) => {
+        req.log.warn({ err, fileId: file.id }, "watermark failed");
+        return null;
+      });
+      if (!stamped) throw new HttpError(422, "watermark_failed", msg("documents:securityClass.watermarkFailed"));
+      return sendBuffer(reply, stamped, file.name);
+    }
     return sendStream(reply, storage.get(version.storageKey), file.name, version.size);
   });
 
@@ -453,6 +510,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
     let size: number | null = null;
     if (version.ifcKey) size = await storage.size(version.ifcKey).catch(() => null);
     if (!version.ifcKey || size === null) throw notFound(msg("documents:errors.ifcNotKept"));
+    await logClassAccess(db, tree, a, file, "download", { version: version.version, format: "ifc" });
     await audit(db, {
       projectId: a.project.id,
       userId: a.user.id,
@@ -507,7 +565,9 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
     requireView(tree, a, file);
     if (version.derivativeStatus !== "ready" || !version.derivativeKey)
       throw conflict(msg("documents:errors.modelNotReady", { status: version.derivativeStatus }));
+    requireClassAllows(tree, a, file, "restrictOutbound");
     await recordView(db, { projectId: a.project.id, userId: a.user.id, fileId: file.id, versionId: version.id, kind: "model", client: clientInfo(req) });
+    await logClassAccess(db, tree, a, file, "model", { version: version.version });
     try {
       await storage.size(version.derivativeKey);
     } catch (error) {
@@ -528,8 +588,11 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
     return reply.send(storage.get(version.derivativeKey));
   });
 
-  /** IFC versions the caller can open in the viewer (latest version of each file by default). */
-  api.get<{ Params: { pid: string }; Querystring: { all?: string } }>("/projects/:pid/models", async (req) => {
+  /**
+   * IFC versions the caller can open in the viewer (latest version of each file by default).
+   * `kind=drawings`: PDF, DXF and DWG files instead (the viewer's 2D/3D split view).
+   */
+  api.get<{ Params: { pid: string }; Querystring: { all?: string; kind?: string } }>("/projects/:pid/models", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
     const tree = await FolderTree.load(db, a.project.id);
     const rows = await db
@@ -539,11 +602,13 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
       .where(and(eq(files.projectId, a.project.id), isNull(files.deletedAt)));
     const names = await userNames(db, rows.map((r) => r.file_versions.uploadedBy));
     return rows
-      .filter((r) => isModelFile(r.files.name))
+      .filter((r) => (req.query.kind === "drawings" ? DRAWING_EXTENSIONS.has(splitExtension(r.files.name).extension.toLowerCase().replace(/^\./, "")) : isModelFile(r.files.name)))
       .filter((r) => tree.byId.has(r.files.folderId) && can(tree.permission(a.principal, r.files.folderId).level, "view"))
+      .filter((r) => !tree.fileRestricted(a.principal, r.files, "hideFromOthers"))
       .filter((r) => req.query.all === "1" || r.file_versions.version === r.files.currentVersion)
       .map((r) => ({
         ...toVersionDto(r.file_versions, names),
+        ...tree.fileClassFields(r.files),
         fileName: r.files.name,
         folderId: r.files.folderId,
         folderPath: folderDisplayPath(tree, r.files.folderId),
@@ -579,16 +644,64 @@ export async function loadVersion(db: Db, pid: string, vid: string, user: NonNul
 export function requireDownload(tree: FolderTree, a: ProjectAccess, file: FileRow) {
   const perm = tree.permission(a.principal, file.folderId);
   const own = perm.canUpload && file.createdBy === a.user.id;
-  if (can(perm.level, "download") || own) return;
-  if (!can(perm.level, "view")) throw notFound(msg("documents:entities.file"));
-  throw forbidden(msg("documents:errors.noDownloadPermission"));
+  if (!can(perm.level, "download") && !own) {
+    if (!can(perm.level, "view")) throw notFound(msg("documents:entities.file"));
+    throw forbidden(msg("documents:errors.noDownloadPermission"));
+  }
+  requireView(tree, a, file);
+  // Security class (#279): download, and content through outside connections, only for the allowed roles.
+  requireClassAllows(tree, a, file, "restrictDownload");
+}
+
+/**
+ * A file reached through a record (review, work attachment) rather than its folder: the record
+ * decides who may open it, the security class (#279) still hides it or limits its download.
+ */
+export async function requireLinkedDownload(db: Db, a: ProjectAccess, file: FileRow, entity = msg("documents:entities.file")): Promise<FolderTree> {
+  const tree = await FolderTree.load(db, a.project.id);
+  if (!tree.byId.has(file.folderId) || tree.fileRestricted(a.principal, file, "hideFromOthers")) throw notFound(entity);
+  requireClassAllows(tree, a, file, "restrictDownload");
+  return tree;
+}
+
+/**
+ * A file shown through a record (the review page's side-by-side viewer): the record decides who may
+ * look; a security class (#279) still hides it, and keeps its content from outside connections.
+ */
+export async function requireLinkedView(db: Db, a: ProjectAccess, file: FileRow, entity = msg("documents:entities.file")): Promise<FolderTree> {
+  const tree = await FolderTree.load(db, a.project.id);
+  if (!tree.byId.has(file.folderId) || tree.fileRestricted(a.principal, file, "hideFromOthers")) throw notFound(entity);
+  requireClassAllows(tree, a, file, "restrictDownload");
+  return tree;
+}
+
+/** The `canDownload` flag of a file for the caller: folder permission and security class (#279). */
+export function canDownloadFile(tree: FolderTree, a: ProjectAccess, file: FileRow): boolean {
+  try {
+    requireDownload(tree, a, file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** True when the caller may see the file: folder permission (or own upload) and security class (#279). */
+export function fileVisibleTo(tree: FolderTree, a: ProjectAccess, file: FileRow): boolean {
+  if (tree.fileRestricted(a.principal, file, "hideFromOthers")) return false;
+  const perm = tree.permission(a.principal, file.folderId);
+  return can(perm.level, "view") || (perm.canUpload && file.createdBy === a.user.id);
 }
 
 export function requireView(tree: FolderTree, a: ProjectAccess, file: FileRow) {
-  const perm = tree.permission(a.principal, file.folderId);
-  if (can(perm.level, "view")) return;
-  if (perm.canUpload && file.createdBy === a.user.id) return;
-  throw notFound(msg("documents:entities.file"));
+  if (!fileVisibleTo(tree, a, file)) throw notFound(msg("documents:entities.file"));
+}
+
+function sendBuffer(reply: FastifyReply, body: Uint8Array, name: string) {
+  const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
+  reply.header("Content-Disposition", `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`);
+  reply.header("Content-Length", String(body.byteLength));
+  reply.header("Content-Type", "application/pdf");
+  return reply.send(Buffer.from(body));
 }
 
 function sendStream(reply: FastifyReply, stream: NodeJS.ReadableStream, name: string, size: number) {

@@ -4,11 +4,13 @@ import { type FolderDto, type FolderState } from "@sitekeep/shared";
 import { labelEntries, useLabel } from "../../../i18n";
 import { api } from "../../../shared/api/api";
 import { documentsApi } from "../api";
+import { showToast } from "../../../shared/ui/Toast";
 import { useLoad } from "../../../app/context/project";
 import { useAsk } from "../../../shared/ui/Ask";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { WhoCanSeeDialog } from "./WhoCanSeeDialog";
 import { OwnerTeamField } from "./OwnerTeamField";
+import { SecurityClassSelect, useSecurityClasses } from "./SecurityClass";
 
 const INHERIT = "__inherit";
 const NO_STANDARD = "__none";
@@ -19,9 +21,14 @@ export function FolderSettingsDialog({
   onClose,
   onChanged,
   onDeleted,
+  parent,
+  isProjectAdmin = false,
 }: {
   projectId: string;
   folder: FolderDto;
+  /** The folder above (its class is what "inherited" means, #279). */
+  parent?: FolderDto;
+  isProjectAdmin?: boolean;
   onClose(): void;
   onChanged(): void;
   onDeleted(): void;
@@ -45,6 +52,8 @@ export function FolderSettingsDialog({
   const { data: settings } = useLoad(() => documentsApi.folderSettings(projectId, folder.id), [projectId, folder.id]);
   const [gate, setGate] = useState(false);
   useEffect(() => setGate(!!settings?.requireApprovedReview), [settings]);
+  const classes = useSecurityClasses(projectId);
+  const [securityClass, setSecurityClass] = useState(folder.securityClassOwn ?? "");
   const [error, setError] = useState<string | null>(null);
   const [whoOpen, setWhoOpen] = useState(false);
   const isRoot = folder.parentId === null;
@@ -62,6 +71,7 @@ export function FolderSettingsDialog({
             : naming === INHERIT
               ? { namingMode: "inherit" as const }
               : { namingMode: "standard" as const, namingStandardId: naming }),
+        ...(securityClass === (folder.securityClassOwn ?? "") ? {} : { securityClass: securityClass || null }),
       });
       if (settings && gate !== settings.requireApprovedReview)
         await documentsApi.updateFolderSettings(projectId, folder.id, { requireApprovedReview: gate });
@@ -89,6 +99,13 @@ export function FolderSettingsDialog({
       await documentsApi.deleteFolder(projectId, folder.id);
       onClose();
       onDeleted();
+      showToast({
+        message: t("undo.folderDeleted", { name: folder.name }),
+        undo: async () => {
+          await documentsApi.restoreFolder(projectId, folder.id);
+          onChanged();
+        },
+      });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -112,6 +129,14 @@ export function FolderSettingsDialog({
         ))}
       </select>
       <OwnerTeamField folder={folder} onChanged={onChanged} />
+      <SecurityClassSelect
+        classes={classes}
+        value={securityClass}
+        inherited={parent?.securityClassName ?? (isRoot ? (classes?.[0]?.name ?? null) : null)}
+        current={folder.securityClass ?? null}
+        isProjectAdmin={isProjectAdmin}
+        onChange={setSecurityClass}
+      />
       <label>{t("folderSettings.fields.standard")}</label>
       <select aria-label={t("folderSettings.fields.standard")} value={naming} onChange={(e) => setNaming(e.target.value)}>
         <option value={INHERIT}>{t("folderSettings.options.inheritStandard")}</option>

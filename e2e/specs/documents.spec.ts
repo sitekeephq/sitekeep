@@ -41,6 +41,17 @@ test("uploads, deletes, and restores a tiny text document", async ({ page }) => 
   await page.getByRole("dialog", { name: "Dosyaları sil" }).getByRole("button", { name: "1 dosyayı sil" }).click();
   await expect(page.getByText(fileName, { exact: true })).toHaveCount(0);
 
+  // The "Geri al" note brings it straight back (#207 §5).
+  const note = page.locator(".toast").filter({ hasText: "1 dosya silindi." });
+  await note.getByRole("button", { name: "Geri al" }).click();
+  await expect(page.locator(".toast").filter({ hasText: "Geri alındı." })).toBeVisible();
+  await expect(page.getByText(fileName, { exact: true })).toBeVisible();
+
+  await page.getByRole("checkbox", { name: `${fileName} seç` }).check();
+  await page.getByRole("button", { name: "Sil (1)" }).click();
+  await page.getByRole("dialog", { name: "Dosyaları sil" }).getByRole("button", { name: "1 dosyayı sil" }).click();
+  await expect(page.getByText(fileName, { exact: true })).toHaveCount(0);
+
   await page.goto(`/projects/${project.id}/deleted`);
   const deletedRow = page.getByRole("row").filter({ hasText: fileName });
   await expect(deletedRow).toBeVisible();

@@ -49,6 +49,9 @@ shared types (`packages/shared`), the contracts above. Strings are in the module
 | Reports: `forms` dataset | registered while the module loads |
 | Reports: form label in workflow steps, form counts by location | `field.forms` (`list`) |
 | Autodesk forms (Forma Sync) | `field.externalForms` (`upsert`); without Field, forms are skipped |
+| Fotoğraflar: form photos, their tags | `field.forms` (`photos`, `photo`; SDK 0.26.0) |
+| Issue page: "Bağlı Formlar" (the form item an issue was opened from) | `field.forms` (`issueForms`; SDK 0.26.0) |
+| Gizlilik Merkezi: the `weather` connection (off by default) | `registerPrivacyConnection`, `outboundFetch` |
 | Developer tools (demo data, reset, date shifting, scripts) | `ServerModule.tables` → `moduleTable("field", …)` |
 | Menu, pages, the "Forms" view in Works, legacy addresses | `WebModule.projectNav`, `projectRoutes`; `HubView.webModule`, `LEGACY_URLS.module` |
 | "+ New" → Form | `field.newFormDialog` |
@@ -91,12 +94,40 @@ The forms list has search, the Sorumlu and Sıradaki taraf (whose turn: the assi
 parties of a review) columns and filters, a column chooser, bulk edit of assignee / due date for drafts, and an Excel
 export (`GET /projects/:pid/forms-export`, same filters).
 
+## Daily reports: weather, labour by company, issues, photos, offline (Field 0.10.0)
+
+**Weather.** A template item can be filled from the day's weather at the site (`autoFill`: `weather.condition` on a
+choice or text item, `weather.tempMin`, `weather.tempMax`, `weather.precipitation`, `weather.wind` on number items;
+kept on the stored schema like the conditions, `shared/weather.ts`). The built-in "Günlük Şantiye Raporu" has them. A
+project administrator sets the provider (Kapalı / Open-Meteo, free, no key) and the site coordinates under Formlar →
+Şablonlar → Hava durumu (place search; the project's set-up location is offered as the search text; audit
+`form.weather_settings`). When a form is made, empty weather items are filled; "Hava durumunu getir" on a draft fills
+them again. A day is asked once per project and kept (`form_weather_days`; today and later days again after three
+hours). Every call goes through the connection `weather` (hosts `api.open-meteo.com`, `archive-api.open-meteo.com`,
+`geocoding-api.open-meteo.com`), **off by default**: nothing is sent until a system administrator turns it on in the
+Privacy Centre; the kill switch stops it, the outbound log shows each call (purpose `hava_durumu`). Only coordinates
+and the date are sent. Migration `0002_form_weather` (module journal).
+
+**Labour by company.** Table columns of type `company` (SDK 0.26.0) take a company of the project (its id); the
+server refuses other companies, the PDF prints the name. The daily report's Personel table uses it for Firma.
+
+**Form ↔ issue.** Any item of a saved form can open an issue ("Sorun aç", not only failed answers); the form shows the
+issue on the item, the issue page lists the form item under "Bağlı Formlar".
+
+**Photos.** Photo answers of forms are in Fotoğraflar (source "Form fotoğrafı") with the record's location; every
+project member sees them (forms are visible to the project); tags: project administrators, the form's author or
+assignee.
+
+**Offline.** A new form made without a connection is a draft on the device (with its assignee and due date) and is
+sent when the connection returns; each step (create, photo, save, submit) carries an Idempotency-Key, so a resend
+never makes a second form. "+ Yeni → Form" offers the templates kept on the device when offline.
+
 ## Tests
 
 | Location | What |
 |---|---|
 | `sitekeep-field`: `npm test` | Boundary check, PDF field ID unit test (test copies instead of the SDK) |
-| `apps/server/test/modules/field/` | Forms API, PDF templates, field detection, writing to PDF, workflow, project template forms (`template-apply.test.ts`, skipped while the installed version has no handler) |
+| `apps/server/test/modules/field/` | Forms API, PDF templates, field detection, writing to PDF, workflow, project template forms (`template-apply.test.ts`, skipped while the installed version has no handler); weather, company columns, issue links both ways, form photos and offline creation (`forms-p2.test.ts`) |
 | Cross-cutting tests (AI, MCP, reports, hub, developer tools) | Form steps with `hasField` (`test/helpers/modules.ts`) |
 | `e2e/specs/` | form scenarios |
 

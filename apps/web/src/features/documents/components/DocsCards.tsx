@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { type FileDto, type FolderDto, type VirtualFolderDto } from "@sitekeep/shared";
 import { useLabel } from "../../../i18n";
+import { EmptyState, type EmptyAction } from "../../../shared/ui/EmptyState";
 import { fileDay } from "../docs-phone";
 
 /** A file card; search hits also carry their folder and the text that matched. */
@@ -22,6 +23,7 @@ export function DocsCards({
   iconFor,
   badges,
   emptyText,
+  emptyActions,
   onOpenFolder,
   onOpenFile,
   onOpenVersion,
@@ -40,6 +42,8 @@ export function DocsCards({
   badges?(file: DocsCardFile): ReactNode;
   /** Shown when there are no rows at all (null: nothing, e.g. while loading). */
   emptyText?: string | null;
+  /** Next steps under the empty text (#207 §2). */
+  emptyActions?: EmptyAction[];
   onOpenFolder(id: string): void;
   onOpenFile(id: string): void;
   onOpenVersion?(id: string): void;
@@ -50,7 +54,9 @@ export function DocsCards({
   const { t } = useTranslation(["documents", "common"]);
   const label = useLabel();
   if (!folders.length && !virtualFolders.length && !files.length)
-    return emptyText ? <div className="muted record-cards-empty">{emptyText}</div> : null;
+    return emptyText ? (
+      <div className="muted record-cards-empty">{emptyActions?.length ? <EmptyState text={emptyText} actions={emptyActions} /> : emptyText}</div>
+    ) : null;
   const tick = (key: string, name: string) =>
     selecting && (
       <input type="checkbox" className="doc-card-check" aria-label={t("selectItem", { name })} checked={checked.has(key)} onChange={() => onToggle(key)} />

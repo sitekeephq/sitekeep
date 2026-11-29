@@ -9,6 +9,7 @@ import { ApprovalBadge } from "./ApprovalBadge";
 import { CodeChips } from "./cde/CodeChips";
 import { Icon } from "../../../shared/ui/Icon";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
+import { useEscape } from "../../../shared/ui/useEscape";
 
 export function VersionHistoryDrawer({
   projectId,
@@ -22,6 +23,7 @@ export function VersionHistoryDrawer({
   onClose(): void;
 }) {
   const { t } = useTranslation(["documents", "common"]);
+  useEscape(onClose);
   const { data: file, error } = useLoad(() => documentsApi.file(projectId, fileId), [projectId, fileId]);
   const { data: approvals } = useLoad(() => documentsApi.fileApprovals(projectId, fileId), [projectId, fileId]);
   const [selecting, setSelecting] = useState(false);

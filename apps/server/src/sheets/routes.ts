@@ -497,17 +497,17 @@ export async function sheetRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     };
   }
 
-  type FileFolders = Map<string, { folderId: string; createdBy: string | null }>;
+  type FileFolders = Map<string, { folderId: string; createdBy: string | null; securityClass: string | null }>;
   /** Folder and uploader of the live files referenced by publications. */
   async function loadFileFolders(ids: string[]): Promise<FileFolders> {
     const out: FileFolders = new Map();
     const unique = [...new Set(ids)].filter(isUuid);
     if (!unique.length) return out;
     const rows = await db
-      .select({ id: files.id, folderId: files.folderId, createdBy: files.createdBy })
+      .select({ id: files.id, folderId: files.folderId, createdBy: files.createdBy, securityClass: files.securityClass })
       .from(files)
       .where(and(inArray(files.id, unique), isNull(files.deletedAt)));
-    for (const r of rows) out.set(r.id, { folderId: r.folderId, createdBy: r.createdBy });
+    for (const r of rows) out.set(r.id, { folderId: r.folderId, createdBy: r.createdBy, securityClass: r.securityClass });
     return out;
   }
   function visibleItem(tree: FolderTree, a: ProjectAccess, it: SheetSetPublicationItem, map: FileFolders): boolean {

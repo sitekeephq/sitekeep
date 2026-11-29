@@ -166,6 +166,7 @@ async function rowsOf(db: Db, req: FastifyRequest, set: string, projectFilter: s
         .orderBy(asc(files.name));
       for (const { f, v, by } of rows) {
         if (!tree.byId.has(f.folderId) || !can(tree.permission(a.principal, f.folderId).level, "view")) continue;
+        if (tree.fileRestricted(a.principal, f, "hideFromOthers")) continue; // security class (#279)
         out.push({
           Id: f.id,
           ProjectId: p.id,

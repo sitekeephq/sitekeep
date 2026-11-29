@@ -163,5 +163,166 @@
         "body": "Yörünge ve yürüme, kesit, ölçüm ve görünürlük araçları; küp ile hazır bakış yönleri."
       }
     }
+  },
+  "help": {
+    "button": "Yardım",
+    "open": "Bu sayfa için yardım",
+    "title": "Yardım",
+    "close": "Yardımı kapat",
+    "firstSteps": "İlk adımlar",
+    "startTour": "Sayfa turunu başlat",
+    "shortcuts": "Klavye kısayolları",
+    "video": "Videoyu izle",
+    "glossaryTitle": "Terimler: İş, Kayıt, Görev…",
+    "pages": {
+      "general": {
+        "title": "Yardım",
+        "body": "SiteKeep projenizin dokümanlarını, işlerini, sorunlarını ve modellerini tek yerde toplar. Sol menüden bir sayfa seçin; her sayfanın sağ üstündeki Yardım bu paneli o sayfaya göre açar.",
+        "tip1": "Ctrl+K ile projede her şeyi arayın.",
+        "tip2": "? tuşu bütün klavye kısayollarını gösterir.",
+        "tip3": "Bir şeyi yanlışlıkla sildiyseniz alttaki \"Geri al\" bildirimine basın."
+      },
+      "home": {
+        "title": "Projeler",
+        "body": "Erişiminiz olan projeler burada. Yıldızladığınız projeler üstte, son açtıklarınız hemen altında durur.",
+        "tip1": "Bir projeyi açmak için kartına tıklayın.",
+        "tip2": "Yeni proje için sihirbazı kullanın; klasör yapısını ve üyeleri birlikte kurar.",
+        "tip3": "Çok proje varsa üstteki arama kutusuna kodunu yazın."
+      },
+      "tasks": {
+        "title": "Görevlerim",
+        "body": "Bütün projelerde sizden bir şey bekleyen kayıtlar: onaylar, cevaplar, atanmış formlar ve sorunlar.",
+        "tip1": "Gecikenler en üsttedir.",
+        "tip2": "Bir satıra tıklayınca kayıt kendi projesinde açılır.",
+        "tip3": "Bildirim zilindeki her bildirim de doğrudan ilgili kayda götürür."
+      },
+      "today": {
+        "title": "Bugün",
+        "body": "Projede bugün sizi ilgilendirenler: size atanmış işler, yaklaşan son tarihler, açık sorunlar ve bekleyen onaylar.",
+        "tip1": "Bir karta tıklayınca ilgili kayıt açılır.",
+        "tip2": "Size atanmış işler ve yaklaşan son tarihler en üsttedir.",
+        "tip3": "Bütün projelerdeki görevleriniz için üstteki \"Görevlerim\"e bakın."
+      },
+      "works": {
+        "title": "İşler",
+        "body": "Projenin bütün iş akışları tek listede: yazışmalar, bilgi talepleri, teknik onaylar, toplantılar ve gönderim formları. Her satır bir kayıttır.",
+        "tip1": "\"Sıradaki taraf\" sütunu topun kimde olduğunu gösterir.",
+        "tip2": "Sık kullandığınız filtreyi görünüm olarak kaydedin.",
+        "tip3": "N tuşu yeni kayıt açar."
+      },
+      "files": {
+        "title": "Dokümanlar",
+        "body": "Projenin ortak veri ortamı (CDE): klasörler, dosyalar, sürümler ve durumları (Çalışma, Paylaşılan, Yayınlanan, Arşivlenen).",
+        "tip1": "Dosyaları sürükleyip bırakarak yükleyin; adlandırma kuralı yüklemeden önce denetlenir.",
+        "tip2": "Satıra sağ tıklayınca taşıma, paylaşma, yeniden adlandırma gibi işlemler açılır.",
+        "tip3": "Birden çok dosya seçip toplu taşıyabilir, silebilir, indirebilirsiniz. Silinen dosya \"Silinenler\"den geri gelir."
+      },
+      "sheets": {
+        "title": "Paftalar",
+        "body": "PDF ve DWG setlerinden okunan paftalar: numara, ad, revizyon ve uygunluk kodu.",
+        "tip1": "Yeni seti yüklediğinizde antetler otomatik okunur.",
+        "tip2": "Bir paftayı eski revizyonlarıyla karşılaştırabilirsiniz.",
+        "tip3": "Pafta listesini Excel olarak indirebilirsiniz."
+      },
+      "delivery-plan": {
+        "title": "Teslim Planı",
+        "body": "Hangi dokümanın kim tarafından ne zaman teslim edileceği (MIDP/TIDP).",
+        "tip1": "Geciken kalemler işaretlenir.",
+        "tip2": "Bir kalemi yüklenen dosyaya bağlayınca durumu kendiliğinden güncellenir."
+      },
+      "reviews": {
+        "title": "İncelemeler",
+        "body": "Dokümanların onay zincirleri. Size düşen adımlar ve bekleyen incelemeler burada.",
+        "tip1": "Yeni inceleme dosya listesinden ya da buradan başlatılır.",
+        "tip2": "Kararınızı verirken görüş ekleyebilir, dosya üzerinde işaretleme yapabilirsiniz."
+      },
+      "viewer": {
+        "title": "Model Görüntüleyici",
+        "body": "IFC ve Revit modellerini tarayıcıda açın; birden çok model birlikte gösterilir.",
+        "tip1": "Bir elemana tıklayınca özellikleri açılır.",
+        "tip2": "Görünümden sorun açabilir, ölçü alabilir, kesit koyabilirsiniz.",
+        "tip3": "Kaydedilen görünümler sorunlara ve işaretlemelere bağlanır."
+      },
+      "coordination": {
+        "title": "Koordinasyon",
+        "body": "Model setleri, çakışma testleri ve bilgi gereksinimi (IDS) kontrolleri.",
+        "tip1": "Önce bir model seti kurun, sonra çakışma testini çalıştırın.",
+        "tip2": "Bir çakışmadan tek tıkla sorun açılır."
+      },
+      "issues": {
+        "title": "Sorunlar",
+        "body": "Sahada, modelde ve paftalarda açılan sorunlar. Durum, öncelik, sorumlu ve konum burada izlenir.",
+        "tip1": "Telefonda \"Fotoğraftan Sorun\" kamerayı açar; çektiğiniz fotoğrafla yeni sorun hazır gelir.",
+        "tip2": "Birden çok sorunu seçip toplu düzenleyin; satıra sağ tıklayınca durum değiştirme, bağlantı kopyalama ve silme açılır.",
+        "tip3": "N tuşu yeni sorun açar."
+      },
+      "locations": {
+        "title": "Konumlar",
+        "body": "Projenin yapı, kat, bölüm ağacı. Sorunlar, formlar ve dosyalar konuma bağlanır.",
+        "tip1": "Ağacı CSV ile içe aktarabilirsiniz.",
+        "tip2": "Katları ve mahalleri bir IFC modelinden çıkarabilirsiniz."
+      },
+      "assets": {
+        "title": "Ekipmanlar",
+        "body": "Projedeki ekipman ve demirbaşlar: konumu, model elemanı ve belgeleri.",
+        "tip1": "Listeyi CSV olarak dışa aktarabilirsiniz."
+      },
+      "reports": {
+        "title": "Raporlar",
+        "body": "Her alan için hazır listeler, panolar ve Excel/CSV çıktıları.",
+        "tip1": "Bir raporu filtreleyip kaydedin; e-postayla düzenli gönderilmesini ayarlayabilirsiniz."
+      },
+      "bridges": {
+        "title": "Projeler Arası Paylaşım",
+        "body": "Bir klasörü ya da sorunu salt okunur olarak başka bir projeye açın.",
+        "tip1": "Paylaşımlar varsayılan olarak kapalıdır ve denetim kaydına yazılır."
+      },
+      "deleted": {
+        "title": "Silinenler",
+        "body": "Silinen dosya ve klasörler bir süre burada kalır; geri yükleyebilir ya da kalıcı silebilirsiniz.",
+        "tip1": "Az önce sildiğiniz bir şey için alttaki \"Geri al\" bildirimi daha hızlıdır."
+      },
+      "settings": {
+        "title": "Proje Ayarları",
+        "body": "Üyeler, roller, firmalar, klasör yapısı, adlandırma kuralı, modüller ve menü erişimi.",
+        "tip1": "Kullanılmayan modülleri kapatın; menü sadeleşir.",
+        "tip2": "Menü erişiminden her rolün (saha, tasarım, müşavir) hangi sayfaları göreceğini seçin."
+      }
+    },
+    "glossary": {
+      "is": {
+        "term": "İş",
+        "text": "İşler menüsündeki iş akışlarının genel adı: yazışma, bilgi talebi, teknik onay, toplantı, gönderim formu."
+      },
+      "kayit": {
+        "term": "Kayıt",
+        "text": "Bir listedeki tek satır: bir yazışma, bir bilgi talebi, bir form. \"Yeni kayıt\" seçilen türden yeni bir satır açar."
+      },
+      "gorev": {
+        "term": "Görev",
+        "text": "Sizden bir şey bekleyen kayıt: onay, cevap, doldurulacak form, size atanmış sorun. \"Görevlerim\" bütün projelerdekileri toplar."
+      },
+      "sorun": {
+        "term": "Sorun",
+        "text": "Sahada, modelde ya da paftada görülen ve çözülmesi gereken durum. Durumu, önceliği ve sorumlusu vardır."
+      },
+      "inceleme": {
+        "term": "İnceleme",
+        "text": "Bir ya da birkaç dosyanın onay zinciri. Her adımda bir kişi ya da ekip karar verir."
+      },
+      "onay": {
+        "term": "Onay",
+        "text": "İncelemede ya da iş akışında verilen olumlu karar. \"Teknik onay\" ise yüklenicinin malzeme ve imalat onayı için açtığı iş türüdür."
+      },
+      "form": {
+        "term": "Form",
+        "text": "Sahada doldurulan kontrol listesi ya da tutanak (günlük rapor, iş güvenliği, kalite kontrol)."
+      },
+      "durum": {
+        "term": "Durum",
+        "text": "Bir kaydın nerede olduğu: Açık, Devam Ediyor, İncelemede, Kapalı. Dosyalarda Çalışma, Paylaşılan, Yayınlanan, Arşivlenen."
+      }
+    },
+    "feedback": "Geri bildirim gönder"
   }
 }

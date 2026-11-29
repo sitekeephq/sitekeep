@@ -29,7 +29,14 @@
       "yesterday": "Dün"
     },
     "showMore": "Devamını Göster",
-    "showLess": "Daha Az Göster"
+    "showLess": "Daha Az Göster",
+    "focus": {
+      "label": "Öncelik sırası",
+      "all": "Herkes için",
+      "field": "Saha: formlar ve sorunlar",
+      "approver": "Müşavir: onaylar",
+      "design": "Tasarım: işler ve cevaplar"
+    }
   },
   "summary": {
     "title": "Günün Özeti",
@@ -74,7 +81,6 @@
       "party": "Gönderen → Alıcı",
       "ball": "Sıradaki taraf",
       "assignee": "Sorumlu",
-      "choose": "Sütunlar",
       "names": {
         "type": "Tür",
         "party": "Gönderen → Gereği",

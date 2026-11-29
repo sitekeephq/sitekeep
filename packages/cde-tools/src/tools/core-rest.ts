@@ -230,7 +230,9 @@ tool(
   "cde_folder_update",
   "Renames a folder, sets its ISO 19650 state (wip/shared/published/archived) or its naming: namingStandardId binds a standard " +
     "(null to unbind = inherit); namingMode inherit = the parent's standard (else the container standard), standard = its own " +
-    "(needs namingStandardId), none = no standard here and in the subfolders that inherit (no container standard either).",
+    "(needs namingStandardId), none = no standard here and in the subfolders that inherit (no container standard either). " +
+    "securityClass sets the ISO 19650-5 security class code (cde_security_classes_list; null = inherit from the parent): " +
+    "anyone who manages the folder can raise it, only a project administrator can lower it.",
   {
     projectId: pid,
     folderId: id("Folder id"),
@@ -238,6 +240,7 @@ tool(
     state: z.enum(["wip", "shared", "published", "archived"]).nullable().optional(),
     namingStandardId: z.string().uuid().nullable().optional(),
     namingMode: z.enum(["inherit", "none", "standard"]).optional(),
+    securityClass: z.string().nullable().optional().describe("Security class code, e.g. open / internal / sensitive; null = inherited"),
   },
   (a) =>
     call("PATCH", `/projects/${a.projectId}/folders/${a.folderId}`, {
@@ -245,6 +248,7 @@ tool(
       state: a.state,
       namingStandardId: a.namingStandardId,
       namingMode: a.namingMode,
+      securityClass: a.securityClass,
     }),
   { write: true },
 );
@@ -338,16 +342,28 @@ if (options.download) {
 
 tool(
   "cde_file_update",
-  "Renames or moves a file, or merges attributes (needs edit). New names are checked against the naming standard.",
+  "Renames or moves a file, merges attributes or sets its ISO 19650-5 security class (needs edit). New names are checked " +
+    "against the naming standard. securityClass can be raised above the folder's class by any editor; lowering needs a project administrator.",
   {
     projectId: pid,
     fileId: id("File id"),
     name: z.string().optional(),
     folderId: z.string().uuid().optional(),
     attributes: z.record(z.string(), z.string()).optional(),
+    securityClass: z.string().nullable().optional().describe("Security class code, e.g. open / internal / sensitive; null = the folder's class"),
   },
-  (a) => call("PATCH", `/projects/${a.projectId}/files/${a.fileId}`, { name: a.name, folderId: a.folderId, attributes: a.attributes }),
+  (a) =>
+    call("PATCH", `/projects/${a.projectId}/files/${a.fileId}`, { name: a.name, folderId: a.folderId, attributes: a.attributes, securityClass: a.securityClass }),
   { write: true },
+);
+
+tool(
+  "cde_security_classes_list",
+  "The project's ISO 19650-5 security classes (Açık / Kurum İçi / Hassas by default) with their rules: hideFromOthers, " +
+    "restrictDownload, restrictShare, restrictOutbound (MCP, Forma, AI), watermark, logAccess. Files and folders carry securityClass " +
+    "(effective code), securityClassName and securityClassOwn (set on the item itself; null = inherited).",
+  { projectId: pid },
+  (a) => call("GET", `/projects/${a.projectId}/security-classes`),
 );
 
 tool("cde_models_list", "IFC model versions the user can open in the viewer, with element counts by class.", { projectId: pid }, (a) =>

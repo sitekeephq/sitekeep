@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ZIP_MISSING_FILE, can, splitExtension, type ZipRequest } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import { FolderTree, isUuid, projectAccess, type ProjectAccess } from "../../core/security/access.js";
+import { classAllows } from "../../core/security/security-classes.js";
 import { audit } from "../../core/platform/audit.js";
 import { fileVersions, files } from "../../db/schema.js";
 import { badRequest } from "../../core/platform/http.js";
@@ -237,10 +238,12 @@ class Access {
 
   check(file: FileRow): "ok" | "no_download" | "hidden" {
     if (!this.tree.byId.has(file.folderId)) return "hidden";
+    // Security class (#279): hidden files stay out; a class that limits download is "no download".
+    if (this.tree.fileRestricted(this.a.principal, file, "hideFromOthers")) return "hidden";
     const perm = this.tree.permission(this.a.principal, file.folderId);
     const own = perm.canUpload && file.createdBy === this.a.user.id;
-    if (can(perm.level, "download") || own) return "ok";
-    if (can(perm.level, "view")) return "no_download";
+    if ((can(perm.level, "download") || own) && classAllows(this.tree, this.a, file, "restrictDownload")) return "ok";
+    if (can(perm.level, "view") || own) return "no_download";
     return "hidden";
   }
 }

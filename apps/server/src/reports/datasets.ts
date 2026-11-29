@@ -269,8 +269,10 @@ export function folderInfo(tree: FolderTree, folderId: string, cache: Map<string
 /** Same rule as the file endpoints: view permission, or upload-only on one's own files. */
 export function fileVisibility(tree: FolderTree, access: ProjectAccess) {
   const perms = new Map<string, ReturnType<FolderTree["permission"]>>();
-  return (file: { folderId: string; createdBy: string | null }) => {
+  return (file: { folderId: string; createdBy: string | null; securityClass: string | null }) => {
     if (!tree.byId.has(file.folderId)) return false;
+    // Security class (#279): a file whose class hides it from the caller is not reported either.
+    if (tree.fileRestricted(access.principal, file, "hideFromOthers")) return false;
     let p = perms.get(file.folderId);
     if (!p) perms.set(file.folderId, (p = tree.permission(access.principal, file.folderId)));
     if (can(p.level, "view")) return true;
@@ -301,6 +303,7 @@ reportDatasets.register("files", {
     folder: { type: "string", label: msg("reports:datasets.files.fields.folder") },
     folderPath: { type: "string", label: msg("reports:datasets.files.fields.folderPath"), description: msg("reports:datasets.files.hints.folderPath") },
     folderState: { type: "string", label: msg("reports:datasets.files.fields.folderState"), values: FOLDER_STATE },
+    securityClass: { type: "string", label: msg("reports:datasets.files.fields.securityClass"), description: msg("reports:datasets.files.hints.securityClass") },
     currentVersion: { type: "number", label: msg("reports:datasets.files.fields.currentVersion") },
     size: { type: "number", label: msg("reports:datasets.files.fields.size"), description: msg("reports:datasets.files.hints.size") },
     uploader: { type: "string", label: msg("reports:datasets.files.fields.uploader") },
@@ -333,6 +336,7 @@ reportDatasets.register("files", {
         folder: fi.name,
         folderPath: fi.path,
         folderState: fi.state,
+        securityClass: tree.fileClassFields(f).securityClassName,
         currentVersion: f.currentVersion,
         size: v.size,
         uploader: people.name(v.uploadedBy),

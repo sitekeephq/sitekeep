@@ -69,7 +69,8 @@
     "uploadedBy": "Yükleyen",
     "uploadedAt": "Yükleme Tarihi",
     "size": "Boyut",
-    "description": "Açıklama"
+    "description": "Açıklama",
+    "securityClass": "Güvenlik Sınıfı"
   },
   "defaults": {
     "accessToken": "API erişim anahtarı"

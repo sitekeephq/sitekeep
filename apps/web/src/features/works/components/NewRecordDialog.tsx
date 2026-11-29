@@ -390,7 +390,15 @@ export function NewIssueDialog({
 function FormStage({ hint, onClose, onCreated }: { hint: string; onClose(): void; onCreated(id: string): void }) {
   const { t } = useTranslation(["works", "common"]);
   const project = useProject();
-  const { data: templates, error } = useLoad(() => api.formTemplates(project.id), [project.id]);
+  // Offline (#207): the dialog takes the templates kept on the device (Field), so a new form can be started without a connection.
+  const { data: templates, error } = useLoad(
+    () =>
+      api.formTemplates(project.id).catch((e) => {
+        if (navigator.onLine === false) return [];
+        throw e;
+      }),
+    [project.id],
+  );
   const { data: locations } = useLoad(() => api.locations(project.id).catch(() => []), [project.id]);
   if (error)
     return (
@@ -404,7 +412,7 @@ function FormStage({ hint, onClose, onCreated }: { hint: string; onClose(): void
         <LoadingIndicator />
       </Dialog>
     );
-  if (!templates.length)
+  if (!templates.length && navigator.onLine !== false)
     return (
       <Dialog title={t("newForm.title")} onClose={onClose}>
         <p>{t("newForm.noTemplates")}</p>

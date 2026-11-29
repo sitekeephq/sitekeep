@@ -13,7 +13,7 @@ published as a versioned package and pulled into the application at a pinned ver
 | Module | Repository | Package | Version in this repository | Status |
 |---|---|---|---|---|
 | **Cost**: contracts, progress payments (hakediş), quantity take-off (metraj), 2D take-off, 5D, Suggest Items | [sitekeep-cost](https://github.com/sitekeephq/sitekeep-cost) (private) | `@sitekeephq/sitekeep-ee-cost` | `0.10.0` | Separate repository, GitHub Packages. [Details](cost.md) |
-| **Field**: form templates, forms, approval workflow, form PDFs | [sitekeep-field](https://github.com/sitekeephq/sitekeep-field) (private) | `@sitekeephq/sitekeep-ee-field` | `0.9.1` | Separate repository, GitHub Packages. [Details](field.md) |
+| **Field**: form templates, forms, approval workflow, form PDFs | [sitekeep-field](https://github.com/sitekeephq/sitekeep-field) (private) | `@sitekeephq/sitekeep-ee-field` | `0.10.1` | Separate repository, GitHub Packages. [Details](field.md) |
 | **Coordinate**: clash tests, parameter change | [sitekeep-coordinate](https://github.com/sitekeephq/sitekeep-coordinate) (private) | `@sitekeephq/sitekeep-ee-coordinate` | `0.7.1` | Separate repository, GitHub Packages. [Details](coordinate.md) |
 | **Planning**: Schedule (P6, MS Project, Excel), CPM and authoring, time–distance view, resources, payments schedule, KPIs, versions, 4D | [sitekeep-planning](https://github.com/sitekeephq/sitekeep-planning) (private) | `@sitekeephq/sitekeep-ee-planning` | `0.6.2` | Separate repository, GitHub Packages. [Details](planning.md) |
 | **AI**: providers, Ask the project, task queue, MCP | [sitekeep-ai](https://github.com/sitekeephq/sitekeep-ai) (private) | `@sitekeephq/sitekeep-ee-ai` | `0.6.2` | Separate repository, GitHub Packages. [Details](ai.md) |
@@ -23,7 +23,7 @@ published as a versioned package and pulled into the application at a pinned ver
 
 | Package | Source | Version |
 |---|---|---|
-| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.24.0` |
+| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.26.0` |
 
 The version rows are kept in line with `apps/server/package.json` and `apps/web/package.json` (`module-boundary.test.ts` requires pinned versions).
 
@@ -149,6 +149,29 @@ the person's choice, project default applied; the actor, disabled and pending us
 module that is off is not called. The channel makes its own outbound calls through `moduleOutboundFetch` with a
 connection declared by `registerPrivacyConnection`.
 
+### Form photos, issue ↔ form links, company columns (SDK 0.26.0)
+
+`field.forms` gains three optional members: `photos(db, access, limit)` (photo answers of the project's forms for the
+Fotoğraflar gallery, `FormPhoto`), `photo(db, access, attachmentId)` (one of them, for the tag rights) and
+`issueForms(db, projectId, issueId)` (the form items an issue was opened from, `FormIssueRef`; the issue page lists
+them under "Bağlı Formlar", `GET /projects/:pid/issues/:iid/forms`). An older Field leaves them out: the gallery has
+no form photos and the issue page no forms. `TABLE_COLUMN_TYPES` gains `company` (a company of the project, value: its
+id). Field 0.10.0 uses all of them.
+
+### List column chooser (SDK 0.25.0)
+
+`ColumnChooser` and `useColumnPrefs` from `@sitekeephq/sitekeep-sdk/web` are the one "Sütunlar" control of the
+core's lists (documents, issues, works). A module list uses them too, so every list looks and behaves the same:
+
+```tsx
+const columns: ColumnDef[] = [{ key: "number", label: t("…"), fixed: true }, { key: "due", label: t("…") }];
+const cols = useColumnPrefs(`forms.columns.${project.id}`, columns, ["due"]); // JSON array of shown keys
+<ColumnChooser columns={columns} shown={cols.shown} onToggle={cols.toggle} onReset={cols.reset} />
+```
+
+`fixed` columns are always shown and not listed. Keep the list's existing storage key so saved choices survive.
+A module that needs it requires SDK `>=0.25.0`.
+
 ### Assigned forms on Bugün (SDK 0.24.0)
 
 `FormSummary` (the `field.forms` capability) gains the optional `dueDate` (YYYY-MM-DD) and `assigneeUserId`. Bugün
@@ -273,7 +296,7 @@ the consumer hides the feature; the provider may not be installed.
 | `coordinate.clashTests` (web) | Coordinate | Coordination: Clash Tests tab | Tab hidden |
 | `coordinate.viewerClash` (web) | Coordinate | The viewer's clash mode | `?clash=` is ignored |
 | `coordinate.paramFile` (web) | Coordinate | File drawer parameter button / badge | Hidden |
-| `field.forms` (server) | Field | "Today", hub labels, locations, two report datasets | Form rows and counts empty |
+| `field.forms` (server) | Field | "Today", hub labels, locations, two report datasets, Fotoğraflar (form photos), the issue page (linked forms) | Form rows and counts empty; no form photos, no linked forms |
 | `field.externalForms` (server) | Field | Forma Sync: Autodesk forms | Forms are not synced |
 | `field.newFormDialog` (web) | Field | Works "+ New" → Form | Option hidden |
 | `cost` (web) | Cost | 4D panel (cost colour mode, cash flow, element cost), Schedule "Cost" dialog | Cost buttons and colour mode hidden |

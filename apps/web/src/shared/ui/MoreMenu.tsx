@@ -47,7 +47,9 @@ export function MoreMenu<K extends string>({
       // above, and scrolls inside itself instead of running off the screen.
       const height = list.current!.scrollHeight;
       const below = window.innerHeight - button.bottom - 6 - EDGE;
-      const above = button.top - 6 - EDGE;
+      // Not under the fixed top bar: the part behind it could not be tapped.
+      const header = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+      const above = button.top - 6 - EDGE - Math.max(0, header);
       if (height > below && above > below)
         setPos({ position: "fixed", top: "auto", bottom: window.innerHeight - button.top + 6, left, right: "auto", maxHeight: above, overflowY: "auto" });
       else setPos({ position: "fixed", top: button.bottom + 6, left, right: "auto", maxHeight: Math.max(below, 120), overflowY: "auto" });

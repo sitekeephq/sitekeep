@@ -48,7 +48,11 @@ export function TwoFactorCard() {
           ) : (
             <span className="badge">{t("twoFactor.account.off")}</span>
           )}{" "}
-          {status.required && <span className="badge warn">{t("twoFactor.account.required")}</span>}{" "}
+          {status.required && (
+            <span className="badge warn" title={status.requiredBy ? t(`twoFactor.account.requiredBy.${status.requiredBy}`) : undefined}>
+              {t("twoFactor.account.required")}
+            </span>
+          )}{" "}
           {status.enabled && (
             <span className="muted small">
               {t("twoFactor.account.since", { date: status.enabledAt ? formatDate(status.enabledAt) : "" })} ·{" "}

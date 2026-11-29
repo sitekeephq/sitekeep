@@ -51,6 +51,20 @@ export interface SearchHitDto extends FileDto {
   matchedIn?: SearchMatchPlace[];
   /** Recycle bin search: when the file was deleted. */
   deletedAt?: string;
+  /**
+   * "Group by document code" (`group=1`): the other matching files of the same document (the DWG of
+   * a PDF), listed under this one, the best match.
+   */
+  siblings?: SearchSiblingDto[];
+}
+
+/** Another format of a grouped search result (same document code or the same name without extension). */
+export interface SearchSiblingDto {
+  id: string;
+  name: string;
+  versionId: string;
+  folderId: string;
+  folderPath: string;
 }
 
 /** OCR of a scanned PDF version for search (#191 B8). */

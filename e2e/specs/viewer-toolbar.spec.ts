@@ -79,6 +79,24 @@ test("DXF viewer: markups and an issue pin through the shared markup store", asy
   await layer.click({ position: { x: box.width / 2 + 120, y: box.height / 2 } });
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  const markups = (await (await request.get(`/api/v1/projects/${project.id}/versions/${vid}/markups`)).json()) as { shapes: { type: string }[] }[];
-  expect(markups.map((m) => m.shapes[0]!.type).sort()).toEqual(["pin", "rect"]);
+  const list = async () => (await (await request.get(`/api/v1/projects/${project.id}/versions/${vid}/markups`)).json()) as { page: number; shapes: { type: string; stamp?: string }[] }[];
+  expect((await list()).map((m) => m.shapes[0]!.type).sort()).toEqual(["pin", "rect"]);
+
+  // The PDF viewer's highlighter and stamps (#241) on the drawing too.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByTestId("cad-markup-highlight").click();
+  await page.mouse.move(box.x + box.width / 2 - 100, box.y + box.height / 2 + 90);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 95, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await list()).length).toBe(3);
+  await page.getByTestId("cad-markup-stamp").click();
+  await page.getByTestId("cad-stamp-kind").selectOption("rejected");
+  await layer.click({ position: { x: box.width / 2 - 200, y: box.height / 2 - 120 } });
+  await expect.poll(async () => (await list()).length).toBe(4);
+  const all = await list();
+  expect(all.map((m) => m.shapes[0]!.type).sort()).toEqual(["highlight", "pin", "rect", "stamp"]);
+  expect(all.find((m) => m.shapes[0]!.type === "stamp")!.shapes[0]!.stamp).toBe("rejected");
+  expect(all.every((m) => m.page === 1)).toBe(true);
+  await expect(page.getByTestId("cad-markups")).toContainText("Reddedildi");
 });

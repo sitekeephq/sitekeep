@@ -267,7 +267,7 @@ async function startGroup(deps: AutoReviewJobDeps, rule: AutoReviewRuleRow, init
   for (const it of group) {
     const r = byVersion.get(it.fileVersionId);
     if (!r || r.f.deletedAt || !tree.byId.has(r.f.folderId)) gone.push(it);
-    else if (!can(tree.permission(a.principal, r.f.folderId).level, "view")) denied.push(it);
+    else if (!can(tree.permission(a.principal, r.f.folderId).level, "view") || tree.fileRestricted(a.principal, r.f, "hideFromOthers")) denied.push(it);
     else allowed.push(it);
   }
   await finish(db, gone.map((i) => i.id), "skipped", "deleted");

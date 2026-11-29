@@ -115,7 +115,7 @@ export async function archiveCurrentPublications(db: Db, input: ArchiveInput): P
           .returning();
         const [f] = await tx
           .update(files)
-          .set({ currentVersion: v!.version, cdeStatus: "superseded" })
+          .set({ currentVersion: v!.version, cdeStatus: "superseded", securityClass: tree.copyClass(pub, folderId, same.securityClass) })
           .where(eq(files.id, same.id))
           .returning();
         return { file: f!, version: v!, flagged: false };
@@ -132,6 +132,8 @@ export async function archiveCurrentPublications(db: Db, input: ArchiveInput): P
           attributes: pub.attributes,
           containerId: input.containerId,
           documentCode: pub.documentCode,
+          // Security class (#279): the archive copy keeps the publication's class.
+          securityClass: tree.copyClass(pub, folderId),
           cdeStatus: "superseded",
           createdBy: input.review.createdBy,
         })

@@ -81,6 +81,8 @@ On phones the joystick at the bottom left walks, and dragging the screen changes
   Snapping to points, edges and faces is available; results are shown in m, m², ° and m³ in Turkish number format.
 - **Visibility:** hide/isolate/show all work on the selection. X-Ray makes unselected elements 12% opaque.
   The properties panel shows the IFC class, storey, GlobalId and copyable property values.
+  On phones the panel opens under the model when an element is tapped: its name, then **Ölçüler** (volume, area, axis
+  length, box), then the property groups; clearing the selection gives the model the whole screen again.
 
 **Markups** (✎ Markups in the floating bar, ⋯ More on phones): pins on model elements and drawings (pen, arrow, revision cloud,
 rectangle, text) over the current view, saved with the viewpoint, listed beside the viewer, carried over to newer versions by
@@ -303,7 +305,10 @@ DXF parsed in the browser show the same thing and the viewer stays plain dxf-vie
 The viewer's **Görünüm / View** picker lists Model and the layouts (it replaces "Model Space Only" for these drawings). A
 layout is drawn as the model once per viewport — scale `paper height / view height`, view twist, view centre — clipped to the
 viewport rectangle (scissor test), then the layout's own entities (title block, notes, bending tables) on top. Layer
-switches apply inside the viewports. Measuring is for the model view. The `meta.cad.normalize` field records the rewrite
+switches apply inside the viewports. Measuring is for the model view. Markups work on layouts too: each layout has its
+own markups (stored as page n + 2 of the version, in the layout's sheet coordinates; the model is page 1), shown only on that
+layout. The markup tools are the PDF viewer's: pen, highlighter, rectangle, cloud, arrow, text, stamp (Onaylandı, Reddedildi …
+with who stamped it and when) and the issue pin. The `meta.cad.normalize` field records the rewrite
 version and what was converted; DXF previews made before it (or with an older version) are built again when the drawing is
 opened, and the scene follows.
 

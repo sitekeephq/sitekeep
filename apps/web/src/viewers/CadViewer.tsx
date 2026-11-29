@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DxfViewer, type LayerInfo } from "dxf-viewer";
-import { isLayoutLayer, layerHiddenByDefault, type CadLayerState } from "@sitekeep/shared";
+import { MARKUP_STAMPS, isLayoutLayer, layerHiddenByDefault, type CadLayerState, type MarkupStamp } from "@sitekeep/shared";
 import { useTranslation } from "react-i18next";
 import * as THREE from "three";
 import notoLatin from "@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff?url";
@@ -28,7 +28,7 @@ import { robustBounds, type RobustBounds } from "./cad/bounds";
 import { cadMoreItems, type CadMoreKey } from "./cad/cad-phone";
 import { useCadMeasure } from "./cad/CadMeasure";
 import { CAD_MARKUP_TOOLS, useCadMarkup } from "./cad/CadMarkup";
-import { SHAPE_LABEL_KEYS } from "../pdf/shapes";
+import { SHAPE_LABEL_KEYS, stampLabel } from "../pdf/shapes";
 import { TOOLS, toolLabel } from "./cad/measure";
 import { scenePoints, type SceneObjectLike } from "./cad/scene-geometry";
 import type { ViewerProps } from "./types";
@@ -265,8 +265,18 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
   );
   const m = useCadMeasure({ viewer: viewer.current, host: host.current, loaded: measurable, bg, hiddenLayers, dxfUrl: viewersApi.previewUrl(projectId, info.versionId, "dxf"), units, fileName: info.fileName, takeoff });
 
-  // Markups and issue pins (model space; the shared markup store, like the PDF viewer).
-  const mk = useCadMarkup({ projectId, versionId: info.versionId, fileName: info.fileName, version: info.version, viewer: viewer.current, host: host.current, loaded: measurable });
+  // Markups and issue pins (the shared markup store, like the PDF viewer): the model and each layout have their own.
+  const mk = useCadMarkup({
+    projectId,
+    versionId: info.versionId,
+    fileName: info.fileName,
+    version: info.version,
+    viewer: viewer.current,
+    host: host.current,
+    loaded,
+    layout: sheet ? space : -1,
+    layoutName: sheet?.name ?? null,
+  });
   const [showMarkups, setShowMarkups] = useState(false);
   // One tool at a time: a markup tool ends measuring and the other way round.
   useEffect(() => {
@@ -378,7 +388,7 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
                 key={tool.id}
                 className={`small${mk.tool === tool.id ? " on" : ""}`}
                 aria-pressed={mk.tool === tool.id}
-                disabled={!measurable}
+                disabled={!loaded}
                 title={t(SHAPE_LABEL_KEYS[tool.id])}
                 aria-label={t(SHAPE_LABEL_KEYS[tool.id])}
                 onClick={() => pickMarkupTool(tool.id)}
@@ -388,6 +398,21 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
                 {!phone && <> {t(SHAPE_LABEL_KEYS[tool.id])}</>}
               </button>
             ))}
+            {mk.tool === "stamp" && (
+              <select
+                value={mk.stamp}
+                onChange={(e) => mk.setStamp(e.target.value as MarkupStamp)}
+                style={{ width: "auto", padding: "2px 6px" }}
+                aria-label={t("documents:viewer.stampKind")}
+                data-testid="cad-stamp-kind"
+              >
+                {MARKUP_STAMPS.map((k) => (
+                  <option key={k} value={k}>
+                    {stampLabel(k)}
+                  </option>
+                ))}
+              </select>
+            )}
           </>
         )}
         <button className={`small${showMarkups ? " on" : ""}`} onClick={() => setShowMarkups((x) => !x)} data-testid="cad-markups-toggle">
