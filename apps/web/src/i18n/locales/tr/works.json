@@ -248,7 +248,20 @@
     "noCompanies": "Firma tanımlı değil.",
     "coReviewersHint": "Ortak inceleyenler yorumla cevaplayan tarafa danışmanlık eder; resmi cevabı yalnızca sırası gelen firma verir. İzleyenler kaydı takip eder.",
     "sheetPinned": "Bu kayda bir pafta işareti eklendi.",
-    "addAttachment": "Ek ekle"
+    "addAttachment": "Ek ekle",
+    "hints": {
+      "title": "Kaydın kısa adı; listelerde, bildirimlerde ve çıktılarda bu görünür. Numara kaydedilince ayrıca verilir.",
+      "fromCompany": "Gelen yazıyı ya da talebi gönderen firma. Kayıt bu firmadan gelmiş olarak listelenir.",
+      "to": "Gereğini yapacak firmalar. Kayıt onlara gider; cevap ya da işlem bu firmalardan beklenir.",
+      "toIncoming": "Yazının muhatabı olan firmalar (genelde kendi firmanız). Gereğini yapması beklenen taraflardır.",
+      "cc": "Yalnız bilgi için dağıtım yapılan firmalar. Kaydı görür ve bildirim alırlar; cevap vermeleri beklenmez.",
+      "owner": "Bu kayıttan sorumlu kişi. Kayıt onun Görevlerim listesinde görünür ve değişikliklerde bildirim alır.",
+      "dueDate": "Cevabın ya da işin en geç tamamlanacağı gün. Bu tarihten sonra kayıt gecikmiş olarak işaretlenir.",
+      "replyRequired": "İşaretlenirse alıcı firmalardan cevap yazısı beklenir; onlara termin tarihine kadar bir cevap görevi düşer.",
+      "coReviewers": "Cevaplayan tarafa yorumla görüş veren kişiler. Resmi cevabı veremezler.",
+      "watchers": "Kaydı takip eden kişiler. Değişikliklerde bildirim alırlar, işlem yapmaları beklenmez.",
+      "attachments": "Kayda bağlanacak proje dosyaları (mevcut versiyonlar). Dosya Dokümanlar'da kalır, kayıtta bağlantısı görünür."
+    }
   },
   "send": {
     "title": "{{number}} Gönder",

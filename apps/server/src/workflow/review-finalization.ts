@@ -4,7 +4,8 @@ import { and, eq, isNull } from "drizzle-orm";
 import { audit } from "../core/platform/audit.js";
 import { FolderTree } from "../core/security/access.js";
 import { fileVersions, files, reviewFiles } from "../db/schema.js";
-import { DEFAULT_LANGUAGE, isMsg, render, tFor } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, isMsg, msg, render, tFor } from "../i18n/index.js";
+import { versionComment } from "../modules/documents/mapper.js";
 import { fileFieldValues } from "./chain.js";
 import { ensureFolderPath, folderPath, StandardCache } from "./chain-service.js";
 import type { CopyReport, ReviewCtx, ReviewRow } from "./review-types.js";
@@ -150,7 +151,7 @@ export async function copyApprovedFiles(ctx: ReviewCtx, review: ReviewRow, actor
         src.derivativeStatus === "ready"
           ? { derivativeStatus: "ready" as const, derivativeKey: src.derivativeKey, ifcSummary: src.ifcSummary, ifcKey: src.ifcKey, converter: src.converter }
           : { derivativeStatus: isModel ? ("pending" as const) : ("none" as const) };
-      const comment = `İnceleme ${review.code ?? `#${review.number}`} ile onaylandı (kaynak V${src.version})`; // i18n-ok: version comment stored as data
+      const comment = versionComment(msg("works:versionComments.approvedCopy", { review: review.code ?? `#${review.number}`, version: src.version }));
       const out = await db.transaction(async (tx) => {
         const txDb = tx as unknown as Db;
         const [existing] = await tx
@@ -193,7 +194,7 @@ export async function copyApprovedFiles(ctx: ReviewCtx, review: ReviewRow, actor
               size: src.size,
               sha256: src.sha256,
               uploadedBy: review.createdBy,
-              comment,
+              ...comment,
               ...derivative,
               ...codeColumns,
             })
@@ -238,7 +239,7 @@ export async function copyApprovedFiles(ctx: ReviewCtx, review: ReviewRow, actor
             size: src.size,
             sha256: src.sha256,
             uploadedBy: review.createdBy,
-            comment,
+            ...comment,
             ...derivative,
             ...codeColumns,
           })

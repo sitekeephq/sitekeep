@@ -362,6 +362,64 @@ Notes:
 
 GNU LibreDWG, licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later). The image carries the `dwg2dxf` program, built unmodified from the GNU release; SiteKeep runs it as a separate program and does not link to it. Corresponding source: https://ftp.gnu.org/gnu/libredwg/libredwg-0.14.tar.xz. Licence text: `/usr/share/sitekeep/LIBREDWG-COPYING` in the image, https://www.gnu.org/licenses/gpl-3.0.txt.
 
+### acadrust 0.6.8 and its Rust crates (sitekeep-dwg)
+
+The image carries `sitekeep-dwg` (tools/dwg-acadrust, AGPL-3.0-only like SiteKeep), a DWG → DXF converter built from these crates, unmodified from crates.io. acadrust (https://github.com/hakanaktt/acadrust) is licensed under the Mozilla Public License 2.0 (MPL-2.0); its source is the published crate at https://crates.io/crates/acadrust/0.6.8, and the licence text is `/usr/share/sitekeep/ACADRUST-LICENSE` in the image (https://www.mozilla.org/MPL/2.0/). The other crates are under the permissive licences listed (their texts are in each crate's source on crates.io).
+
+| Crate | Version | Licence |
+|---|---|---|
+| acadrust | 0.6.8 | MPL-2.0 |
+| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
+| anyhow | 1.0.105 | MIT OR Apache-2.0 |
+| bitflags | 2.13.2 | MIT OR Apache-2.0 |
+| bumpalo | 3.20.4 | MIT OR Apache-2.0 |
+| byteorder | 1.5.0 | Unlicense OR MIT |
+| cfg-if | 1.0.5 | MIT OR Apache-2.0 |
+| core_detect | 1.0.0 | MIT/Apache-2.0 |
+| crc32fast | 1.5.6 | MIT OR Apache-2.0 |
+| encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
+| equivalent | 1.0.3 | Apache-2.0 OR MIT |
+| flate2 | 1.1.11 | MIT OR Apache-2.0 |
+| foldhash | 0.2.0 | Zlib |
+| futures-core | 0.3.34 | MIT OR Apache-2.0 |
+| futures-task | 0.3.34 | MIT OR Apache-2.0 |
+| futures-util | 0.3.34 | MIT OR Apache-2.0 |
+| hashbrown | 0.17.2 | MIT OR Apache-2.0 |
+| indexmap | 2.14.2 | Apache-2.0 OR MIT |
+| itoa | 1.0.19 | MIT OR Apache-2.0 |
+| js-sys | 0.3.107 | MIT OR Apache-2.0 |
+| libc | 0.2.191 | MIT OR Apache-2.0 |
+| memchr | 2.8.3 | Unlicense OR MIT |
+| memmap2 | 0.9.12 | MIT OR Apache-2.0 |
+| minimal-lexical | 0.2.1 | MIT/Apache-2.0 |
+| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
+| multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT |
+| nom | 7.1.3 | MIT |
+| oem_cp | 2.1.2 | MIT |
+| once_cell | 1.21.4 | MIT OR Apache-2.0 |
+| phf | 0.11.3 | MIT |
+| phf_shared | 0.11.3 | MIT |
+| pin-project-lite | 0.2.18 | Apache-2.0 OR MIT |
+| proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
+| quote | 1.0.47 | MIT OR Apache-2.0 |
+| rustversion | 1.0.23 | MIT OR Apache-2.0 |
+| ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 |
+| scopeguard | 1.2.0 | MIT OR Apache-2.0 |
+| simd-adler32 | 0.3.10 | MIT |
+| simdutf8 | 0.1.5 | MIT OR Apache-2.0 |
+| siphasher | 1.0.4 | MIT OR Apache-2.0 |
+| slab | 0.4.12 | MIT |
+| syn | 3.0.10 | MIT OR Apache-2.0 |
+| thiserror | 2.0.21 | MIT OR Apache-2.0 |
+| thiserror-impl | 2.0.21 | MIT OR Apache-2.0 |
+| unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 |
+| wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 |
+| wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 |
+| wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 |
+| web-time | 1.1.0 | MIT OR Apache-2.0 |
+| zlib-rs | 0.6.9 | Zlib |
+
 ### Liberation Sans fonts 2.1.5 (apps/server/assets/fonts)
 
 LiberationSans-Regular.ttf and LiberationSans-Bold.ttf (version 2.1.5), unmodified from the official release (https://github.com/liberationfonts/liberation-fonts), used to write generated PDF files. Licensed under the SIL Open Font License, version 1.1 (OFL-1.1); the licence text, also in `apps/server/assets/fonts/OFL.txt`, follows.

@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type * as WebIFC from "web-ifc";
 import { applyParamChanges, type ParamWorkerItem } from "../../src/jobs/param-change-worker.js";
+import { renderStoredText } from "../../src/jobs/job-text.js";
 import { D1, ELEMENTS, W1, W2, W3, ifcApi, paramIfc, readModel } from "./param-change-fixtures.js";
 
 let api: WebIFC.IfcAPI;
@@ -20,7 +21,9 @@ function run(schema: "IFC4" | "IFC2X3", items: Omit<ParamWorkerItem, "key">[]) {
   );
   const after = api.SaveModel(m);
   api.CloseModel(m);
-  return { outcomes, before: readModel(api, before), after: readModel(api, after), text: new TextDecoder().decode(after) };
+  // Messages are stored as key + parameters; shown here as a Turkish reader sees them (#289).
+  const shown = outcomes.map((o) => ({ ...o, message: renderStoredText(o.message, "tr") }));
+  return { outcomes: shown, raw: outcomes, before: readModel(api, before), after: readModel(api, after), text: new TextDecoder().decode(after) };
 }
 
 const item = (globalId: string, pset: string, property: string, value: ParamWorkerItem["value"], extra: Partial<ParamWorkerItem> = {}) =>
@@ -30,6 +33,7 @@ describe.each(["IFC4", "IFC2X3"] as const)("parameter change worker (%s)", (sche
   it("changes an instance property, keeps GlobalIds, placements and geometry", () => {
     const r = run(schema, [item(W1, "Pset_WallCommon", "FireRating", "EI60")]);
     expect(r.outcomes).toEqual([{ key: "k0", status: "ok", message: "Değer güncellendi." }]);
+    expect(renderStoredText(r.raw[0]!.message, "en")).toBe("Value updated.");
     expect(r.after.props.get(W1)!.get("Pset_WallCommon.FireRating")).toEqual({ value: "EI60", from: "instance" });
     expect(r.after.props.get(W2)!.get("Pset_WallCommon.FireRating")!.value).toBe("EI30");
     // Same elements, same express ids, same placement and representation references.

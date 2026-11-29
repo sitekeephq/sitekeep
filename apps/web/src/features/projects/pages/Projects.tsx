@@ -3,7 +3,7 @@ import { projectAvatar } from "../../../shared/lib/project-avatar";
 import { Trans, useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { foldTr, type ProjectDto } from "@sitekeep/shared";
-import { api, formatDate } from "../../../shared/api/api";
+import { api, formatDateOnly } from "../../../shared/api/api";
 import { useAuth } from "../../../app/context/auth";
 import { useLoad } from "../../../app/context/project";
 import { Dialog } from "../../../shared/ui/Dialog";
@@ -162,7 +162,7 @@ export function ProjectsPage() {
                 <td data-label={t("list.columns.myRole")}>
                   {p.isProjectAdmin ? <span className="status ok">{t("list.status.projectAdmin")}</span> : <span className="status">{t("list.status.member")}</span>}
                 </td>
-                <td className="muted" data-label={t("list.columns.created")}>{formatDate(p.createdAt).split(" ")[0]}</td>
+                <td className="muted" data-label={t("list.columns.created")}>{formatDateOnly(p.createdAt)}</td>
                 {user?.isAdmin && (
                   <td className="pc-actions" onClick={(e) => e.stopPropagation()}>
                     <button

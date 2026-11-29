@@ -42,6 +42,7 @@ interface VersionRef {
   version: number;
   folderId: string;
   createdBy: string | null;
+  securityClass: string | null;
 }
 
 const vec3 = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
@@ -360,6 +361,7 @@ async function versionRefs(db: Db, projectId: string, ids: string[]): Promise<Ma
       version: fileVersions.version,
       folderId: files.folderId,
       createdBy: files.createdBy,
+      securityClass: files.securityClass,
     })
     .from(fileVersions)
     .innerJoin(files, eq(files.id, fileVersions.fileId))
@@ -369,13 +371,13 @@ async function versionRefs(db: Db, projectId: string, ids: string[]): Promise<Ma
 
 /** Same rule as requireView (documents/policy.ts), without throwing. */
 function canView(tree: FolderTree, a: ProjectAccess, ref: VersionRef): boolean {
-  if (!tree.byId.has(ref.folderId)) return false;
+  if (!tree.byId.has(ref.folderId) || tree.fileRestricted(a.principal, ref, "hideFromOthers")) return false;
   const p = tree.permission(a.principal, ref.folderId);
   return can(p.level, "view") || (p.canUpload && ref.createdBy === a.user.id);
 }
 
 function canMarkup(tree: FolderTree, a: ProjectAccess, ref: VersionRef): boolean {
-  return tree.byId.has(ref.folderId) && can(tree.permission(a.principal, ref.folderId).level, "markup");
+  return tree.byId.has(ref.folderId) && can(tree.permission(a.principal, ref.folderId).level, "markup") && !tree.fileRestricted(a.principal, ref, "hideFromOthers");
 }
 
 function rowVisible(tree: FolderTree, a: ProjectAccess, row: Row, refs: Map<string, VersionRef>): boolean {

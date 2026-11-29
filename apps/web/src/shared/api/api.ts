@@ -978,4 +978,4 @@ function notificationQs(q: NotificationQuery): string {
   return s ? `?${s}` : "";
 }
 
-export { dataLocale, formatDate, formatDay, formatNumber, formatPercent, formatRelative, formatSize, intlLocale } from "../lib/format";
+export { dataLocale, formatDate, formatDateOnly, formatDay, formatNumber, formatPercent, formatRelative, formatSize, intlLocale } from "../lib/format";

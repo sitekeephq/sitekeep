@@ -1,0 +1,308 @@
+[
+ {
+  "name": "acadrust",
+  "version": "0.6.8",
+  "license": "MPL-2.0",
+  "repository": "https://github.com/hakanaktt/acadrust"
+ },
+ {
+  "name": "adler2",
+  "version": "2.0.1",
+  "license": "0BSD OR MIT OR Apache-2.0",
+  "repository": "https://github.com/oyvindln/adler2"
+ },
+ {
+  "name": "anyhow",
+  "version": "1.0.105",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/dtolnay/anyhow"
+ },
+ {
+  "name": "bitflags",
+  "version": "2.13.2",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/bitflags/bitflags"
+ },
+ {
+  "name": "bumpalo",
+  "version": "3.20.4",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/fitzgen/bumpalo"
+ },
+ {
+  "name": "byteorder",
+  "version": "1.5.0",
+  "license": "Unlicense OR MIT",
+  "repository": "https://github.com/BurntSushi/byteorder"
+ },
+ {
+  "name": "cfg-if",
+  "version": "1.0.5",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/rust-lang/cfg-if"
+ },
+ {
+  "name": "core_detect",
+  "version": "1.0.0",
+  "license": "MIT/Apache-2.0",
+  "repository": "https://github.com/thomcc/core_detect"
+ },
+ {
+  "name": "crc32fast",
+  "version": "1.5.6",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/srijs/rust-crc32fast"
+ },
+ {
+  "name": "encoding_rs",
+  "version": "0.8.44",
+  "license": "(Apache-2.0 OR MIT) AND BSD-3-Clause",
+  "repository": "https://github.com/hsivonen/encoding_rs"
+ },
+ {
+  "name": "equivalent",
+  "version": "1.0.3",
+  "license": "Apache-2.0 OR MIT",
+  "repository": "https://github.com/indexmap-rs/equivalent"
+ },
+ {
+  "name": "flate2",
+  "version": "1.1.11",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/rust-lang/flate2-rs"
+ },
+ {
+  "name": "foldhash",
+  "version": "0.2.0",
+  "license": "Zlib",
+  "repository": "https://github.com/orlp/foldhash"
+ },
+ {
+  "name": "futures-core",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/rust-lang/futures-rs"
+ },
+ {
+  "name": "futures-task",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/rust-lang/futures-rs"
+ },
+ {
+  "name": "futures-util",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/rust-lang/futures-rs"
+ },
+ {
+  "name": "hashbrown",
+  "version": "0.17.2",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/rust-lang/hashbrown"
+ },
+ {
+  "name": "indexmap",
+  "version": "2.14.2",
+  "license": "Apache-2.0 OR MIT",
+  "repository": "https://github.com/indexmap-rs/indexmap"
+ },
+ {
+  "name": "itoa",
+  "version": "1.0.19",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/dtolnay/itoa"
+ },
+ {
+  "name": "js-sys",
+  "version": "0.3.107",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys"
+ },
+ {
+  "name": "libc",
+  "version": "0.2.191",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/rust-lang/libc"
+ },
+ {
+  "name": "memchr",
+  "version": "2.8.3",
+  "license": "Unlicense OR MIT",
+  "repository": "https://github.com/BurntSushi/memchr"
+ },
+ {
+  "name": "memmap2",
+  "version": "0.9.12",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/RazrFalcon/memmap2-rs"
+ },
+ {
+  "name": "minimal-lexical",
+  "version": "0.2.1",
+  "license": "MIT/Apache-2.0",
+  "repository": "https://github.com/Alexhuszagh/minimal-lexical"
+ },
+ {
+  "name": "miniz_oxide",
+  "version": "0.9.1",
+  "license": "MIT OR Zlib OR Apache-2.0",
+  "repository": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide"
+ },
+ {
+  "name": "multiversion_no_op",
+  "version": "1.0.0",
+  "license": "Apache-2.0 OR MIT",
+  "repository": "https://github.com/hsivonen/multiversion_no_op"
+ },
+ {
+  "name": "nom",
+  "version": "7.1.3",
+  "license": "MIT",
+  "repository": "https://github.com/Geal/nom"
+ },
+ {
+  "name": "oem_cp",
+  "version": "2.1.2",
+  "license": "MIT",
+  "repository": "https://github.com/tats-u/rust-oem-cp/"
+ },
+ {
+  "name": "once_cell",
+  "version": "1.21.4",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/matklad/once_cell"
+ },
+ {
+  "name": "phf",
+  "version": "0.11.3",
+  "license": "MIT",
+  "repository": "https://github.com/rust-phf/rust-phf"
+ },
+ {
+  "name": "phf_shared",
+  "version": "0.11.3",
+  "license": "MIT",
+  "repository": "https://github.com/rust-phf/rust-phf"
+ },
+ {
+  "name": "pin-project-lite",
+  "version": "0.2.18",
+  "license": "Apache-2.0 OR MIT",
+  "repository": "https://github.com/taiki-e/pin-project-lite"
+ },
+ {
+  "name": "proc-macro2",
+  "version": "1.0.107",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/dtolnay/proc-macro2"
+ },
+ {
+  "name": "quote",
+  "version": "1.0.47",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/dtolnay/quote"
+ },
+ {
+  "name": "rustversion",
+  "version": "1.0.23",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/dtolnay/rustversion"
+ },
+ {
+  "name": "ryu",
+  "version": "1.0.23",
+  "license": "Apache-2.0 OR BSL-1.0",
+  "repository": "https://github.com/dtolnay/ryu"
+ },
+ {
+  "name": "scopeguard",
+  "version": "1.2.0",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/bluss/scopeguard"
+ },
+ {
+  "name": "simd-adler32",
+  "version": "0.3.10",
+  "license": "MIT",
+  "repository": "https://github.com/mcountryman/simd-adler32"
+ },
+ {
+  "name": "simdutf8",
+  "version": "0.1.5",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/rusticstuff/simdutf8"
+ },
+ {
+  "name": "siphasher",
+  "version": "1.0.4",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/jedisct1/rust-siphash"
+ },
+ {
+  "name": "slab",
+  "version": "0.4.12",
+  "license": "MIT",
+  "repository": "https://github.com/tokio-rs/slab"
+ },
+ {
+  "name": "syn",
+  "version": "3.0.10",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/dtolnay/syn"
+ },
+ {
+  "name": "thiserror",
+  "version": "2.0.21",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/dtolnay/thiserror"
+ },
+ {
+  "name": "thiserror-impl",
+  "version": "2.0.21",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/dtolnay/thiserror"
+ },
+ {
+  "name": "unicode-ident",
+  "version": "1.0.27",
+  "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+  "repository": "https://github.com/dtolnay/unicode-ident"
+ },
+ {
+  "name": "wasm-bindgen",
+  "version": "0.2.130",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/wasm-bindgen/wasm-bindgen"
+ },
+ {
+  "name": "wasm-bindgen-macro",
+  "version": "0.2.130",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro"
+ },
+ {
+  "name": "wasm-bindgen-macro-support",
+  "version": "0.2.130",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/macro-support"
+ },
+ {
+  "name": "wasm-bindgen-shared",
+  "version": "0.2.130",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared"
+ },
+ {
+  "name": "web-time",
+  "version": "1.1.0",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/daxpedda/web-time"
+ },
+ {
+  "name": "zlib-rs",
+  "version": "0.6.9",
+  "license": "Zlib",
+  "repository": "https://github.com/trifectatechfoundation/zlib-rs"
+ }
+]

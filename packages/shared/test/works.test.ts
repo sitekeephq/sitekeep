@@ -4,6 +4,8 @@ import {
   canSeeWork,
   checkNumberingPattern,
   checkWorkFieldDefs,
+  defaultNumberingPattern,
+  numberingTokens,
   asciiUpper,
   companyCodeProblem,
   companyNumberCode,
@@ -24,6 +26,17 @@ describe("work numbering", () => {
     expect(renderWorkNumber("{Tip}/{YY}{MM}/{000}", ctx, 12)).toBe("GIDEN-YAZI/2610/012");
     expect(numberingScope("{Proje}-{Gönderen}-{YYYY}-{0000}", ctx)).toBe("PKF-OZGUNINSAAT-2026-#");
     expect(numberCode(null)).toBe("X");
+  });
+
+  it("takes the tokens' English names too; a field of that name stays the field (#289)", () => {
+    expect(renderWorkNumber("{Project}-{Sender}-{Recipient}-{YYYY}-{0000}", ctx, 7)).toBe("PKF-OZGUNINSAAT-IBB-2026-0007");
+    expect(renderWorkNumber("{Type}_{Subject}_{00}", { ...ctx, subject: "Kalıp planı" }, 2)).toBe("GIDEN-YAZI_Kalıp-planı_02");
+    expect(numberingScope("{Project}-{Subject}-{0000}", { ...ctx, subject: "x" })).toBe(numberingScope("{Proje}-{Konu}-{0000}", { ...ctx, subject: "x" }));
+    expect(renderWorkNumber("{Type}-{000}", { ...ctx, values: { type: "SHD" } }, 1)).toBe("SHD-001");
+    expect(checkNumberingPattern("{Project}-{Type}-{Sender}-{Recipient}-{Subject}-{0000}")).toEqual([]);
+    expect(numberingTokens("en")[0]![0]).toBe("{Project}");
+    expect(numberingTokens("tr")[0]![0]).toBe("{Proje}");
+    expect(defaultNumberingPattern("en")).toBe("{Project}-{Type}-{YYYY}-{0000}");
   });
 
   it("prefers company codes and falls back to names, then the project code", () => {

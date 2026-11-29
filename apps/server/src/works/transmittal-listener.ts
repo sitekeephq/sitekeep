@@ -9,7 +9,7 @@ import {
   workflowTemplateWorkOptions,
 } from "../db/schema.js";
 import { notify, type WorkflowEvent } from "../workflow/service.js";
-import { msg } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, msg, render } from "../i18n/index.js";
 import { createWork, sendWork } from "./lifecycle.js";
 import { projectTypes, workLink, type WorksCtx } from "./work-core.js";
 
@@ -53,7 +53,8 @@ export function autoTransmittalListener(ctx: WorksCtx) {
     const to = [...new Set(recipients)];
     const fields: WorkFieldValues = {};
     if (type.fields.some((f) => f.key === "amac")) fields.amac = opts.purpose;
-    if (type.fields.some((f) => f.key === "not")) fields.not = `İnceleme #${review.number} sonucu otomatik oluşturuldu.`; // i18n-ok: field value stored as data
+    // A field value people may edit: written once, in the installation language.
+    if (type.fields.some((f) => f.key === "not")) fields.not = render(DEFAULT_LANGUAGE, msg("works:events.autoNoteFromReview", { number: review.number }));
     const work = await createWork(
       db,
       null,
@@ -70,7 +71,7 @@ export function autoTransmittalListener(ctx: WorksCtx) {
           ...versionIds.map((id) => ({ kind: "file_version" as const, targetId: id, role: "ek" as const })),
         ],
       },
-      `İnceleme #${review.number} tamamlanınca otomatik oluşturuldu`, // i18n-ok: event message stored as data
+      msg("works:events.autoFromReview", { number: review.number }),
     );
     if (opts.send && to.length) await sendWork(ctx, project, work, type, actorId, { channel: "cde" });
     else if (work.createdBy)

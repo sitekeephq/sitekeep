@@ -10,6 +10,7 @@
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
+  ISSUE_TYPES_TR,
   REPORT_VALUE_LABELS_TR,
   can,
   splitExtension,
@@ -413,7 +414,8 @@ reportDatasets.register("issues", {
     status: { type: "string", label: msg("reports:datasets.issues.fields.status"), values: ISSUE_STATUS },
     isOpen: { type: "boolean", label: msg("reports:datasets.issues.fields.isOpen"), description: msg("reports:datasets.issues.hints.isOpen") },
     priority: { type: "string", label: msg("reports:datasets.issues.fields.priority"), values: ISSUE_PRIORITY },
-    type: { type: "string", label: msg("reports:datasets.issues.fields.type") },
+    // Built-in types are stored in Turkish: rows keep the value, the label follows the reader (#289).
+    type: { type: "string", label: msg("reports:datasets.issues.fields.type"), values: labelValues("seededText", Object.fromEntries(ISSUE_TYPES_TR.map((x) => [x, x]))) },
     assignee: { type: "string", label: msg("reports:datasets.issues.fields.assignee") },
     assigneeCompany: { type: "string", label: msg("reports:datasets.issues.fields.assigneeCompany"), description: msg("reports:datasets.issues.hints.assigneeCompany") },
     createdBy: { type: "string", label: msg("reports:datasets.issues.fields.createdBy") },

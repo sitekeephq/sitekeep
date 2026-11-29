@@ -6,7 +6,8 @@
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { MyProfileDto, UserPrefs } from "@sitekeep/shared";
+import { shownRoleName, type MyProfileDto, type UserPrefs } from "@sitekeep/shared";
+import { currentLanguage, intlLocale } from "../i18n/index.js";
 import type { AppDeps } from "../app/deps.js";
 import { audit } from "../core/platform/audit.js";
 import { auditLog, companies, memberRoles, projectMembers, projectRoles, projects, users, userTwoFactor } from "../db/schema.js";
@@ -58,7 +59,11 @@ export async function profileRoutes(api: FastifyInstance, { db }: AppDeps) {
           name: m.name,
           isProjectAdmin: m.admin,
           companyName: m.companyName ?? null,
-          roles: roleRows.filter((r) => r.projectId === m.id).map((r) => r.name).sort((a, b) => a.localeCompare(b, "tr")),
+          // The default roles in the reader's language (#289); names an admin wrote as written.
+          roles: roleRows
+            .filter((r) => r.projectId === m.id)
+            .map((r) => shownRoleName(r.name, currentLanguage()))
+            .sort((a, b) => a.localeCompare(b, intlLocale(currentLanguage()))),
         }))
         .sort((a, b) => a.code.localeCompare(b.code)),
     };

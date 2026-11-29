@@ -215,5 +215,26 @@
       "dueDate": "Due date",
       "created": "Created"
     }
+  },
+  "events": {
+    "itemsSubmitted_one": "{{count}} item sent for approval",
+    "itemsSubmitted_other": "{{count}} items sent for approval",
+    "revising": "Rev {{rev}} in preparation",
+    "fromItems": "Updated from the items",
+    "autoFromWork": "Created automatically when the flow of {{number}} finished",
+    "autoFromReview": "Created automatically when review #{{number}} finished",
+    "autoNoteFromReview": "Created automatically from the result of review #{{number}}.",
+    "transmittalLinked": "Transmittal: {{number}}",
+    "answeredBy": "Answered with {{number}}",
+    "replyTo": "Reply to letter {{number}}",
+    "replyDraft": "Reply draft: {{number}}",
+    "mailSent": "E-mail sent from the server",
+    "mailMarked": "E-mail marked as sent"
+  },
+  "versionComments": {
+    "cover": "{{number}} transmittal cover page",
+    "letter": "{{number}} official letter",
+    "source": "{{number}} source file",
+    "approvedCopy": "Approved in review {{review}} (source V{{version}})"
   }
 }

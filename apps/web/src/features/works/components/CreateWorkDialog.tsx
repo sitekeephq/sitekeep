@@ -14,6 +14,9 @@ import { numberExample } from "../new-record";
 import { worksApi, type LinkInput } from "../../../shared/api/api-works";
 import { useLoad, useProject } from "../../../app/context/project";
 import { Dialog } from "../../../shared/ui/Dialog";
+import { DecimalInput } from "../../../shared/ui/DecimalInput";
+import { parseDecimal } from "../../../shared/lib/decimal";
+import { FieldLabel, hintId } from "../../../shared/ui/FieldLabel";
 import { webCapability } from "../../../sdk/capabilities";
 import { FilePickerDialog } from "./WorkDialogs";
 import { SecurityClassBadge } from "../../documents/components/SecurityClass";
@@ -133,33 +136,41 @@ export function CreateWorkDialog({
       ) : (
         <div>
           {extra}
-          <label>{t("createWork.fields.title")}</label>
-          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
+          <FieldLabel htmlFor="work-title" text={t("createWork.fields.title")} hint={t("createWork.hints.title")} />
+          <input id="work-title" aria-describedby={hintId("work-title")} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
           {type.settings.incoming && (
             <>
-              <label>{t("createWork.fields.fromCompany")}</label>
-              <select value={from} onChange={(e) => setFrom(e.target.value)}>
+              <FieldLabel htmlFor="work-from" text={t("createWork.fields.fromCompany")} hint={t("createWork.hints.fromCompany")} />
+              <select id="work-from" aria-describedby={hintId("work-from")} value={from} onChange={(e) => setFrom(e.target.value)}>
                 <option value="">—</option>
                 {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </>
           )}
-          <label>{type.settings.incoming ? t("createWork.fields.toIncoming") : t("createWork.fields.to")}</label>
-          <CompanyChips companies={companies} value={to} onChange={setTo} />
-          <label>{t("createWork.fields.cc")}</label>
-          <CompanyChips companies={companies} value={cc} onChange={setCc} exclude={to} />
+          <FieldLabel
+            htmlFor="work-to"
+            text={type.settings.incoming ? t("createWork.fields.toIncoming") : t("createWork.fields.to")}
+            hint={type.settings.incoming ? t("createWork.hints.toIncoming") : t("createWork.hints.to")}
+          />
+          <div id="work-to" role="group" aria-describedby={hintId("work-to")}>
+            <CompanyChips companies={companies} value={to} onChange={setTo} />
+          </div>
+          <FieldLabel htmlFor="work-cc" text={t("createWork.fields.cc")} hint={t("createWork.hints.cc")} />
+          <div id="work-cc" role="group" aria-describedby={hintId("work-cc")}>
+            <CompanyChips companies={companies} value={cc} onChange={setCc} exclude={to} />
+          </div>
           <div className="row wrap">
             <div style={{ flex: 1, minWidth: 180 }}>
-              <label>{t("common:fields.owner")}</label>
-              <MemberSelect members={members ?? []} value={assignee} onChange={setAssignee} />
+              <FieldLabel htmlFor="work-owner" text={t("common:fields.owner")} hint={t("createWork.hints.owner")} />
+              <MemberSelect id="work-owner" describedBy={hintId("work-owner")} members={members ?? []} value={assignee} onChange={setAssignee} />
             </div>
             <div style={{ flex: 1, minWidth: 160 }}>
-              <label>{t("common:fields.dueDate")}</label>
-              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              <FieldLabel htmlFor="work-due" text={t("common:fields.dueDate")} hint={t("createWork.hints.dueDate")} />
+              <input id="work-due" aria-describedby={hintId("work-due")} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </div>
           </div>
           {type.category === "correspondence" && (
-            <label className="check">
+            <label className="check" title={t("createWork.hints.replyRequired")}>
               <input type="checkbox" checked={replyRequired} onChange={(e) => setReplyRequired(e.target.checked)} /> {t("createWork.options.replyRequired")}
             </label>
           )}
@@ -173,16 +184,20 @@ export function CreateWorkDialog({
           <FieldInputs defs={type.fields.filter((f) => !(type.category === "rfi" && f.key === "resmi_cevap"))} values={fields} onChange={setFields} />
           {hasPeople && (
             <>
-              <label>{t("createWork.fields.coReviewers")}</label>
-              <MemberChips members={members ?? []} value={coReviewers} onChange={setCoReviewers} exclude={watchers} />
+              <FieldLabel htmlFor="work-co-reviewers" text={t("createWork.fields.coReviewers")} hint={t("createWork.hints.coReviewers")} />
+              <div id="work-co-reviewers" role="group" aria-describedby={hintId("work-co-reviewers")}>
+                <MemberChips members={members ?? []} value={coReviewers} onChange={setCoReviewers} exclude={watchers} />
+              </div>
               <p className="muted small">{t("createWork.coReviewersHint")}</p>
-              <label>{t("createWork.fields.watchers")}</label>
-              <MemberChips members={members ?? []} value={watchers} onChange={setWatchers} exclude={coReviewers} />
+              <FieldLabel htmlFor="work-watchers" text={t("createWork.fields.watchers")} hint={t("createWork.hints.watchers")} />
+              <div id="work-watchers" role="group" aria-describedby={hintId("work-watchers")}>
+                <MemberChips members={members ?? []} value={watchers} onChange={setWatchers} exclude={coReviewers} />
+              </div>
             </>
           )}
           {type.category !== "generic" && !prefill?.sourceUploadId && (
             <>
-              <label>{t("common:fields.attachments")}</label>
+              <FieldLabel htmlFor="work-attachments" text={t("common:fields.attachments")} hint={t("createWork.hints.attachments")} />
               {pinned && <p className="small" data-testid="sheet-pin-note">{t("createWork.sheetPinned")}</p>}
               <ul className="plain">
                 {prefill?.linkedFiles?.map((x) => (
@@ -197,7 +212,7 @@ export function CreateWorkDialog({
                   </li>
                 ))}
               </ul>
-              <button type="button" className="small" onClick={() => setPicking(true)}>{t("createWork.addAttachment")}</button>
+              <button type="button" className="small" aria-describedby={hintId("work-attachments")} onClick={() => setPicking(true)}>{t("createWork.addAttachment")}</button>
             </>
           )}
           {picking && (
@@ -260,6 +275,7 @@ export function FieldInputs({
     <>
       {defs.map((d) => {
         const v = values[d.key];
+        const id = `work-field-${d.key}`;
         const label = `${d.label}${d.required ? " *" : ""}`;
         if (d.type === "boolean") {
           return (
@@ -270,21 +286,33 @@ export function FieldInputs({
         }
         return (
           <div key={d.key}>
-            <label title={d.help}>{label}</label>
+            {/* The type's own explanation of the field ("help") is its hint (#307). */}
+            {d.help ? <FieldLabel htmlFor={id} text={label} hint={d.help} /> : <label htmlFor={id}>{label}</label>}
             {d.type === "textarea" ? (
-              <textarea disabled={disabled} value={String(v ?? "")} onChange={(e) => set(d.key, e.target.value)} />
+              <textarea id={id} aria-describedby={d.help ? hintId(id) : undefined} disabled={disabled} value={String(v ?? "")} onChange={(e) => set(d.key, e.target.value)} />
             ) : d.type === "list" ? (
-              <select disabled={disabled} value={String(v ?? "")} onChange={(e) => set(d.key, e.target.value || null)}>
+              <select id={id} aria-describedby={d.help ? hintId(id) : undefined} disabled={disabled} value={String(v ?? "")} onChange={(e) => set(d.key, e.target.value || null)}>
                 <option value="">—</option>
                 {d.options?.map((o) => <option key={o} value={o}>{fieldValueLabel(d, o)}</option>)}
               </select>
+            ) : d.type === "number" ? (
+              <DecimalInput
+                id={id}
+                aria-describedby={d.help ? hintId(id) : undefined}
+                disabled={disabled}
+                placeholder={d.help}
+                value={typeof v === "number" ? v : typeof v === "string" && v ? parseDecimal(v) : null}
+                onChange={(n) => set(d.key, n)}
+              />
             ) : (
               <input
+                id={id}
+                aria-describedby={d.help ? hintId(id) : undefined}
                 disabled={disabled}
-                type={d.type === "date" ? "date" : d.type === "number" ? "number" : "text"}
+                type={d.type === "date" ? "date" : "text"}
                 placeholder={d.help}
                 value={String(v ?? "")}
-                onChange={(e) => set(d.key, d.type === "number" ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value)}
+                onChange={(e) => set(d.key, e.target.value)}
               />
             )}
           </div>
@@ -369,14 +397,19 @@ export function MemberSelect({
   value,
   onChange,
   disabled,
+  id,
+  describedBy,
 }: {
   members: MemberDto[];
   value: string;
   onChange(v: string): void;
   disabled?: boolean;
+  id?: string;
+  /** Id of the field's hint (aria-describedby). */
+  describedBy?: string;
 }) {
   return (
-    <select disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select id={id} aria-describedby={describedBy} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">—</option>
       {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}{m.companyName ? ` (${m.companyName})` : ""}</option>)}
     </select>

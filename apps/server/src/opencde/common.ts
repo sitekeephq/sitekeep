@@ -10,6 +10,7 @@ import type { AuthUser, FolderTree } from "../core/security/access.js";
 import type { Db } from "../db/index.js";
 import { oauthClients, opencdeDocSessionFiles, opencdeDocSessions, opencdeUploadParts } from "../db/schema.js";
 import type { FileRow, VersionRow } from "../files/new-version.js";
+import { shownVersionComment } from "../modules/documents/mapper.js";
 import { HttpError, forbidden, notFound } from "../core/platform/http.js";
 import { publicBaseUrl, type ResolvedOAuthOptions } from "../oauth/config.js";
 import { isLoopbackUri, matchRegisteredRedirect } from "../oauth/redirect.js";
@@ -180,7 +181,7 @@ export function metadataEntries(
   add(label("uploadedAt"), version.uploadedAt.toISOString(), "date-time");
   add(label("size"), String(version.size), "integer64");
   add("SHA-256", version.sha256);
-  add(label("description"), version.comment);
+  add(label("description"), shownVersionComment(version, lang));
   // ISO 19650-5 (#279): the security class name, and its code for clients that match on it.
   const cls = tree.fileClassFields(file, lang);
   add(label("securityClass"), cls.securityClassName);

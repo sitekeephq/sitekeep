@@ -1,8 +1,9 @@
 {
   "tour": {
-    "navigateNote": "The tour will take you to the Today page; press Next to continue.",
+    "navigateNote": "The tour will take you to the {{page}} page; press Next to continue.",
     "label": "Product Tour",
     "progress": "{{current}} / {{total}}",
+    "loadingModel": "Loading the model…",
     "actions": {
       "skip": "Skip",
       "finish": "Finish"
@@ -14,70 +15,88 @@
       },
       "todayGrid": {
         "title": "Daily Summary",
-        "body": "Cards: assigned to me, overdue, upcoming due dates and recent changes. New records are created from the top right."
+        "body": "Cards: assigned to me, overdue, upcoming due dates and recent changes. Today's Summary above puts them in a few sentences; new records are created from the top right."
       },
       "navFiles": {
         "title": "Documents",
-        "body": "Project files live in this menu. IFC, PDF, CAD and office files are uploaded into folders."
+        "body": "The project's common data environment (CDE). IFC, PDF, CAD and office files are kept in folders with their versions and approval states."
       },
       "filesTree": {
         "title": "Folders",
-        "body": "Pick a folder on the left (at the bottom on a phone). Next we will go down to the station folder."
+        "body": "Pick a folder in the tree on the left (in the list on a phone). The folder structure comes from the project template.",
+        "bodyModel": "Pick a folder in the tree on the left (in the list on a phone). Next we will go down through the folders to a model file."
       },
       "filesUpload": {
         "title": "Upload",
-        "body": "Choose a file here or drag it onto the list. Once an IFC is uploaded it is prepared for the Model Viewer automatically."
+        "body": "Upload files or a whole folder here, or drag them onto the list. The naming standard is checked before upload; an uploaded IFC is prepared for the viewer automatically."
       },
-      "folderTasarim": {
-        "title": "Design Work",
-        "body": "01-TASARIM ÇALIŞMALARI under Proje Dosyaları. Next opens this folder."
-      },
-      "folderOnaya": {
-        "title": "Shared for Approval",
-        "body": "02-Onaya Sunulan (Shared for Approval) — the shared design folder."
-      },
-      "folderIstasyonlar": {
-        "title": "Stations",
-        "body": "002-İstasyonlar. Each station has its own folder here."
-      },
-      "folderS16": {
-        "title": "S16",
-        "body": "Station S16. The discipline models are inside this folder."
-      },
-      "disciplineFolders": {
-        "title": "Five Disciplines",
-        "body": "Five folders on the right: 00-Koordinasyon Modeli, 01-Mimari, 02-Yapısal, 04-Mekanik, 05-Elektrik."
-      },
-      "folderMimari": {
-        "title": "Architecture",
-        "body": "Open the 01-Mimari folder. The model file and its approval status are here."
+      "folder": {
+        "title": "Folder: {{name}}",
+        "bodyFirst": "The way to the model file starts with this folder. Next opens it; clicking the folder works too.",
+        "bodyNext": "A subfolder: {{name}}. Open it with Next.",
+        "bodyModel": "The model file is in this folder. Open it with Next."
       },
       "docsMeta": {
-        "title": "Date and Approval",
-        "body": "Scroll the table to the right. The date and approval columns are to the right of the name; when the model is ready, Open Model appears."
+        "title": "Version, Date and Approval",
+        "body": "Each file's version, date, status and approval are in the columns to the right of its name. Scroll the wide table to the right to see all columns."
       },
       "openModel": {
         "title": "Open Model",
-        "body": "Open Model goes to the IFC viewer. This badge does not appear until conversion has finished."
+        "body": "An IFC model whose conversion has finished shows the Open Model badge. Next opens the model in the viewer."
       },
       "navViewer": {
         "title": "Model Viewer",
-        "body": "Uploaded IFC models open here in 3D. Coordination and issues are linked to this scene too."
+        "body": "IFC and Revit models open in 3D in the browser. Issues, markups and coordination are linked to this scene."
       },
       "viewerModels": {
         "title": "Models",
-        "body": "Tick one or more models in the list. On a phone, the Models button opens the list."
+        "body": "Tick one or more models in the list; they open together. On a phone, the Models button opens the list."
       },
       "viewerHud": {
         "title": "Scene Tools",
-        "body": "Fit, create issue, schedule (4D) and Ask the Model are on this bar. The tour is over; you can also close it with Skip."
+        "body": "Fit, Issue from Pin, Issue from Viewpoint, Schedule (4D), Markups, Model Tree, Search, Views, 2D/3D and Ask the Model are on this bar. Click an element to see its properties.",
+        "bodyEmpty": "Once a model is open, Fit, Issue from Pin, Issue from Viewpoint, Schedule (4D), Markups, Model Tree, Search, Views, 2D/3D and Ask the Model work from this bar."
+      },
+      "modules": {
+        "works": {
+          "title": "Work",
+          "body": "Correspondence, RFIs, submittals, meetings and transmittals in one list; Ball in court shows who has to act. Photos open from the Work views too."
+        },
+        "issues": {
+          "title": "Issues",
+          "body": "Issues raised on site, in the model and on sheets: status, priority, assignee and location. On a phone, Issue from Photo opens the camera; the row menu offers common actions."
+        },
+        "forms": {
+          "title": "Forms",
+          "body": "Daily reports, health and safety and quality checklists are filled in on site from a phone, with photos and signatures, and go through approval."
+        },
+        "coordination": {
+          "title": "Coordination",
+          "body": "Model sets, clash tests and information requirement (IDS) checks. One click raises an issue from a clash."
+        },
+        "schedule": {
+          "title": "Schedule",
+          "body": "Import an MS Project, Primavera P6, Excel or CSV schedule; the Gantt chart and S-curve are here. Schedule (4D) in the viewer plays the model by date."
+        },
+        "contracts": {
+          "title": "Contracts and Progress Payments",
+          "body": "Contracts, unit prices and progress payments. Payments go through an approval flow; Excel and PDF exports are available."
+        },
+        "quantities": {
+          "title": "Quantities",
+          "body": "Quantities from the IFC model by class and storey, the difference between versions and quantity approval. 2D take-off works on PDF and DWG/DXF too; approved quantities go into payments."
+        }
+      },
+      "pageTours": {
+        "title": "Page Tours",
+        "body": "Page Tour at the top right of every page explains that page step by step; Help opens shortcuts and terms. This is the end of the Product Tour."
       }
     }
   },
   "pageTour": {
     "start": "? Page Tour",
     "again": "? Repeat Tour",
-    "label": "Page tour",
+    "label": "Page Tour",
     "progress": "{{n}} / {{total}}",
     "next": "Next",
     "back": "Back",
@@ -85,10 +104,10 @@
     "nothing": "Nothing to show on this page.",
     "common": {
       "create": {
-        "title": "New record"
+        "title": "New Record"
       },
       "filters": {
-        "title": "Search and filters",
+        "title": "Search and Filters",
         "body": "Narrow the list here. Filters stay in the address bar, so a shared link shows the same list."
       },
       "list": {
@@ -160,8 +179,131 @@
       },
       "tools": {
         "title": "View tools",
-        "body": "Orbit and walk, sections, measurements and visibility; the cube turns to preset views."
+        "body": "With a model open: orbit and walk, section, measure and visibility tools, and the cube for preset views. Click an element to see its properties."
       }
+    },
+    "today": {
+      "title": "Today",
+      "body": "What concerns you in the project today, on one page.",
+      "summary": {
+        "title": "Today's Summary",
+        "body": "The situation in a few sentences; with AI on, the summary it wrote. Refresh writes it again."
+      },
+      "cards": {
+        "title": "Cards",
+        "body": "Assigned to me, overdue, upcoming due dates and recent changes. Click a row to open the record."
+      },
+      "create": "Create new work, an issue or a form here."
+    },
+    "forms": {
+      "title": "Forms",
+      "body": "Daily reports, health and safety and quality checklists, filled in on site from a phone and approved in a flow.",
+      "create": "Start a new form from a template; photos and signatures can be added.",
+      "list": "Click a row to open the form; its status and next approver show in the list."
+    },
+    "photos": {
+      "title": "Photos",
+      "body": "Photos uploaded from site, linked to issues, forms and locations.",
+      "actionTitle": "Upload Photos",
+      "create": "Upload photos here; on a phone the camera opens.",
+      "list": "Click a photo to open it large and go to the record it belongs to."
+    },
+    "paramChanges": {
+      "title": "Parameter Changes",
+      "body": "Change requests for parameter values of model elements: who asked, approval state and whether it was applied.",
+      "create": "Open a new request by picking elements in the viewer or from here.",
+      "list": "Open a request to see the values, its approval and applying it to the IFC."
+    },
+    "schedule": {
+      "title": "Schedule",
+      "body": "The project schedule: Gantt, S-curve and 5D. Schedule (4D) in the viewer uses it.",
+      "actionTitle": "Import",
+      "create": "Import an MS Project, Primavera P6, Excel or CSV schedule, or build one from scratch.",
+      "list": "Activities with their dates and progress; click one for its details."
+    },
+    "contracts": {
+      "title": "Contracts and Progress Payments",
+      "body": "Contracts, unit prices, progress payments, variations and guarantees.",
+      "create": "Add a new contract here; its items and payment periods are set inside the contract.",
+      "list": "Open a contract to see its items, payments and spent/remaining amounts."
+    },
+    "quantities": {
+      "title": "Quantities",
+      "body": "Quantities from the IFC model by class and storey, the difference between versions and quantity approval.",
+      "actionTitle": "Main Action",
+      "create": "Pick a model version to take off or approve its quantities; 2D take-off works on PDF and DWG/DXF.",
+      "list": "Click a group for its elements and source property; download as Excel."
+    },
+    "locations": {
+      "title": "Locations",
+      "body": "The building, storey and space tree. Issues, forms, photos and files are linked to locations.",
+      "actionTitle": "Add Location",
+      "create": "Add locations, import a CSV or take the storeys from an IFC model.",
+      "list": "Every location in the tree can be edited; sub-locations are indented."
+    },
+    "assets": {
+      "title": "Assets",
+      "body": "Equipment and assets of the project: location, model element and documents.",
+      "create": "Add a new asset here or create one from a model element.",
+      "list": "Click an asset for its details and linked documents; the list downloads as CSV."
+    },
+    "bridges": {
+      "title": "Bridges",
+      "body": "Open a folder or issues read-only to another project.",
+      "create": "Set up a new bridge here: pick the target project and what to share.",
+      "list": "Bridges set up and their state; sharing is written to the audit log."
+    },
+    "spec": {
+      "title": "Specification Analysis",
+      "body": "Review specifications and technical documents with AI: obligations, deadlines and risks.",
+      "actionTitle": "Start Analysis",
+      "create": "Pick the document and start a new analysis here.",
+      "list": "Open a finished analysis for its findings with their source pages."
+    },
+    "deleted": {
+      "title": "Recycle Bin",
+      "body": "Deleted files and folders stay here for a while.",
+      "actionTitle": "Restore",
+      "create": "Restore what you selected or delete it permanently.",
+      "list": "Each deleted item with its former place and who deleted it."
+    },
+    "settings": {
+      "title": "Project Settings",
+      "body": "Members, roles, companies, folder structure, naming standard, workflows, modules and menu access.",
+      "tabs": {
+        "title": "Tabs",
+        "body": "Settings are split into tabs; each tab shows its own list and buttons."
+      },
+      "actionTitle": "Add",
+      "create": "Add a new entry (member, role, rule…) to the selected tab here.",
+      "list": "Edit the rows; changes are written to the audit log."
+    },
+    "systemStatus": {
+      "title": "System Status",
+      "body": "Server, queue, storage and nightly backup state (for system administrators).",
+      "actionTitle": "Actions",
+      "create": "Restart stuck jobs or refresh the status.",
+      "list": "Services and jobs with their state; problems are flagged."
+    },
+    "formaSync": {
+      "title": "Forma Sync",
+      "body": "File sync with Autodesk Forma and ACC.",
+      "actionTitle": "Get from Autodesk",
+      "create": "Pick files in Autodesk and bring them into the project, or set up the connection.",
+      "list": "Recent syncs and their state; rejected ones show why."
+    },
+    "delegations": {
+      "title": "Delegations",
+      "body": "Hand your approval rights to a deputy while you are away or change roles.",
+      "create": "New delegation: pick the deputy and the date range.",
+      "list": "During that time your approvals go to the deputy too; the first action counts."
+    },
+    "notifyRules": {
+      "title": "Notification Rules",
+      "body": "Your digest e-mail, company and channel rules and e-mail templates.",
+      "actionTitle": "Save",
+      "create": "Save your choices; adding rules and channels is open to administrators.",
+      "list": "For each notification type, get e-mail at once, daily or weekly."
     }
   },
   "help": {
@@ -170,7 +312,7 @@
     "title": "Help",
     "close": "Close help",
     "firstSteps": "First steps",
-    "startTour": "Start the page tour",
+    "startTour": "Start Page Tour",
     "shortcuts": "Keyboard shortcuts",
     "video": "Watch the video",
     "glossaryTitle": "Terms: Work, Record, Task…",

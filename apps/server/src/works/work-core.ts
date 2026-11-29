@@ -12,6 +12,7 @@ import {
   localizedWorkType,
   numberingScope,
   renderWorkNumber,
+  shownOutcomeLabel,
   type WorkEventKind,
   type WorkFieldDef,
   type WorkStatusDef,
@@ -22,7 +23,7 @@ import {
 } from "@sitekeep/shared";
 import type { ProjectAccess } from "../core/security/access.js";
 import { badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
-import { currentLanguage, msg } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, currentLanguage, isMsg, msg, render, renderStored, type Msg } from "../i18n/index.js";
 import type { Storage } from "../core/platform/storage.js";
 import type { Db } from "../db/index.js";
 import {
@@ -311,15 +312,41 @@ export async function companyMembers(db: Db, projectId: string, companyIds: stri
   return rows.map((r) => r.userId);
 }
 
+/**
+ * A work event's columns. A message the system writes is a Msg (key + parameters): it is kept in
+ * `details.msg` and shown in the reader's language (eventMessage); `message` holds it in the
+ * installation language for exports and older readers (#289). People's comments stay as typed.
+ */
+export function eventColumns(message: string | Msg | null, details: Record<string, unknown> | null) {
+  if (!isMsg(message)) return { message, details };
+  return { message: render(DEFAULT_LANGUAGE, message), details: { ...(details ?? {}), msg: message } };
+}
+
+/** An event's message in `lang`: a stored Msg rendered now, older (or typed) text as stored. */
+export function eventMessage(e: { kind: string; message: string | null; details: Record<string, unknown> | null }, lang: string): string | null {
+  const m = e.details?.msg;
+  if (isMsg(m)) return renderStored(lang, m, e.message ?? "");
+  // "decided": the outcome label, a default one shown in the reader's language.
+  if (e.kind === "decided") return shownOutcomeLabel(e.message, typeof e.details?.outcome === "string" ? e.details.outcome : null, lang);
+  return e.message;
+}
+
+/** Details as sent to clients: without the stored Msg (eventMessage renders it). */
+export function eventDetails(details: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!details || !("msg" in details)) return details;
+  const { msg: _msg, ...rest } = details;
+  return rest;
+}
+
 export async function addEvent(
   db: Db,
   workId: string,
   kind: WorkEventKind,
   userId: string | null,
-  message: string | null = null,
+  message: string | Msg | null = null,
   details: Record<string, unknown> | null = null,
 ) {
-  await db.insert(workEvents).values({ workId, kind, userId, message, details });
+  await db.insert(workEvents).values({ workId, kind, userId, ...eventColumns(message, details) });
 }
 
 export function todayIso(now = new Date()): string {

@@ -80,8 +80,8 @@ async function login(email: string): Promise<string> {
 }
 
 function client(cookie: string) {
-  const call = async (method: string, url: string, payload?: unknown) => {
-    const res = await app.inject({ method: method as "GET", url: `/api/v1${url}`, headers: { cookie }, payload: payload as object });
+  const call = async (method: string, url: string, payload?: unknown, lang?: string) => {
+    const res = await app.inject({ method: method as "GET", url: `/api/v1${url}`, headers: { cookie, ...(lang && { "x-sitekeep-language": lang }) }, payload: payload as object });
     let body: any = null;
     try {
       body = res.body ? res.json() : null;
@@ -92,6 +92,8 @@ function client(cookie: string) {
   };
   return {
     get: (u: string) => call("GET", u),
+    /** GET in another interface language (X-SiteKeep-Language). */
+    getIn: (lang: string, u: string) => call("GET", u, undefined, lang),
     post: (u: string, p?: unknown) => call("POST", u, p ?? {}),
     put: (u: string, p: unknown) => call("PUT", u, p),
     patch: (u: string, p: unknown) => call("PATCH", u, p),
@@ -272,6 +274,8 @@ describe("Değişiklik Talebi (parameter change requests)", () => {
     const f = (await admin.get(`${P()}/files/${fileId}`)).body;
     expect(f).toMatchObject({ currentVersion: 2, attributes: { Disiplin: "Mimari" } });
     expect(f.versions[0]).toMatchObject({ comment: "Parametre değişikliği: Duvar yangın dayanımı EI60 (3 eleman)", uploadedBy: ids.onur, derivativeStatus: "ready" });
+    // The version comment and item results follow the reader's language (#289).
+    expect((await admin.getIn("en", `${P()}/files/${fileId}`)).body.versions[0].comment).toBe("Parameter Change: Duvar yangın dayanımı EI60 (3 elements)");
 
     // Read back with web-ifc: values changed, elements, GlobalIds, placements and geometry the same.
     const before = readModel(ifc, await bytesOf(v1));
@@ -353,6 +357,9 @@ describe("Değişiklik Talebi (parameter change requests)", () => {
     const r = (await ayse.get(`${P()}/param-changes/${r1}`)).body;
     expect(r).toMatchObject({ status: "values_lost", statusLabel: "Değerler Kayboldu", lostVersionId: lostV.id, lostVersion: lostV.version, counts: { lost: 3 } });
     expect(r.items.every((i: any) => i.result === "lost" && i.resultMessage === `V${lostV.version}'de yok.`)).toBe(true);
+    const en = (await ayse.getIn("en", `${P()}/param-changes/${r1}`)).body;
+    expect(en.items.every((i: any) => i.resultMessage === `Missing in V${lostV.version}.`)).toBe(true);
+    expect(en.error).toBe(`3 values missing in V${lostV.version} (3 elements).`);
     expect(r.can).toMatchObject({ cancel: true });
     const notes = (await lostNotes()).filter((n) => n.link === `/projects/${pid}/param-changes/${r1}`);
     expect(notes.map((n) => n.title)).toEqual([paramChangeLostMessage("Duvar yangın dayanımı EI60", 3), paramChangeLostMessage("Duvar yangın dayanımı EI60", 3)]);

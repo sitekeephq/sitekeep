@@ -10,12 +10,12 @@ import { Dialog } from "../../../shared/ui/Dialog";
 
 /** Issue types as stored on the issue (Turkish values, shown translated). */
 const ISSUE_TYPES = [
-  ["Tasarım", "design"], // i18n-ok
+  ["Tasarım", "design"], // i18n-ok: issue type value stored as data
   ["Koordinasyon", "coordination"],
   ["Saha", "site"],
   ["Kalite", "quality"],
-  ["İSG", "safety"], // i18n-ok
-  ["Diğer", "other"], // i18n-ok
+  ["İSG", "safety"], // i18n-ok: issue type value stored as data
+  ["Diğer", "other"], // i18n-ok: issue type value stored as data
 ] as const;
 
 /** Creates an issue with the existing issues API and links it to the markup (or the version). */

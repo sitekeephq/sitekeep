@@ -69,7 +69,7 @@ export function DocsCards({
           <button
             type="button"
             className="doc-folder-main"
-            data-tour-folder={f.name}
+            data-tour-folder-id={f.id}
             onClick={() => (selecting ? onToggle(`folder:${f.id}`) : onOpenFolder(f.id))}
           >
             <span aria-hidden="true">📁</span>

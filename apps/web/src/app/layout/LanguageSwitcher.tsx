@@ -5,14 +5,27 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LANGUAGES, currentLanguage, setLanguage } from "../../i18n";
+import { DEFAULT_LANGUAGE, LANGUAGES, currentLanguage, markLanguagePending, setLanguage, supportedLanguage } from "../../i18n";
 import { hubApi } from "../../shared/api/api-hub";
 import { Icon } from "../../shared/ui/Icon";
 
-/** Switches, remembers in the browser and (signed in) in the profile. Best effort for the profile. */
+/**
+ * Switches, remembers in the browser and (signed in) in the profile. The profile is saved at once,
+ * alongside loading the texts, and marked pending until it answers (auth.tsx syncLanguage), so
+ * leaving the page right away does not bring the old language back (#289).
+ */
 async function chooseLanguage(code: string, signedIn: boolean) {
-  const lang = await setLanguage(code);
-  if (signedIn) await hubApi.setPrefs({ language: lang }).catch(() => undefined);
+  const lang = supportedLanguage(code) ?? DEFAULT_LANGUAGE;
+  let saved: Promise<unknown> = Promise.resolve();
+  if (signedIn) {
+    markLanguagePending(lang);
+    saved = hubApi.setPrefs({ language: lang }).then(
+      () => markLanguagePending(null),
+      () => undefined,
+    );
+  }
+  await setLanguage(lang);
+  await saved;
 }
 
 /**

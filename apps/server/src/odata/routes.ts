@@ -273,10 +273,10 @@ export async function odataRoutes(api: FastifyInstance, { db }: AppDeps) {
   });
 }
 
-/** The OData and WebDAV paths accept the API key as the Basic auth password (BI tools cannot send Bearer). */
+/** The OData and WebDAV paths accept the API key as the Basic auth password (BI tools and file managers cannot send Bearer). */
 export function basicAuthKey(req: FastifyRequest): string | null {
   const url = req.url;
-  if (!url.startsWith("/api/v1/odata")) return null;
+  if (!url.startsWith("/api/v1/odata") && !url.startsWith("/api/v1/dav")) return null;
   const header = req.headers.authorization;
   if (!header?.startsWith("Basic ")) return null;
   try {

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { ClashDto, ClashResultsDto } from "@sitekeep/shared";
 import { api } from "../../../shared/api/api";
 import { useProject } from "../../../app/context/project";
+import { formatNumber } from "../../../shared/lib/format";
 
 const OPEN = new Set(["new", "active"]);
 
@@ -76,7 +77,7 @@ export function ClashList({ testId, activeId, onPick, onClose }: { testId: strin
                 <button type="button" className={`viewer-clash-item${c.id === activeId ? " active" : ""}`} aria-current={c.id === activeId ? "true" : undefined} onClick={() => onPick(c.id)}>
                   <span>{label(c)}</span>
                   <span className="muted small">
-                    {t(`clashList.status.${c.status}`)} · {Math.abs(c.distance).toFixed(2).replace(".", ",")} m
+                    {t(`clashList.status.${c.status}`)} · {formatNumber(Math.abs(c.distance), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m
                   </span>
                 </button>
               </li>

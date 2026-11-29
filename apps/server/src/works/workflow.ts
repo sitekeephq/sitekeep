@@ -9,6 +9,7 @@
  */
 import { and, asc, desc, eq, inArray, isNotNull, lte } from "drizzle-orm";
 import {
+  shownOutcomeLabel,
   shownRoleName,
   OUTCOME_CODE_KIND,
   OUTCOME_KIND_CODE,
@@ -61,7 +62,7 @@ import {
   type TemplateSnapshot,
 } from "../db/schema.js";
 import { badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
-import { DEFAULT_LANGUAGE, dateParam, intlLocale, labelFor, labelParam, msg, profileLanguage, tFor } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, currentLanguage, dateParam, intlLocale, labelFor, labelParam, msg, profileLanguage, tFor } from "../i18n/index.js";
 import { advance, isStepComplete, onBehalfOf } from "../workflow/engine.js";
 import { combineChainOutcomes, enterStep, finalLabelOf, type ChainSubmission } from "../workflow/chain.js";
 import { currentStepDelegates, enterStepDelegates, notifyDelegates, stepActing, userNameMap } from "../workflow/delegation.js";
@@ -280,7 +281,7 @@ export async function submitWork(db: Db, a: ProjectAccess, work: WorkRow, type: 
     const ready = items.filter((x) => (x.w.status === "taslak" || x.w.status === "revize") && runsWorkflow(x.t));
     if (!ready.length) throw badRequest(msg("works:errors.packageNoDraftItems"));
     for (const x of ready) await submitWork(db, a, x.w, x.t, comment);
-    await addEvent(db, work.id, "submitted", a.user.id, `${ready.length} kalem onaya gönderildi` /* i18n-ok: event message stored as data */, { items: ready.map((x) => x.w.id) });
+    await addEvent(db, work.id, "submitted", a.user.id, msg("works:events.itemsSubmitted", { count: ready.length }), { items: ready.map((x) => x.w.id) });
     return;
   }
   if (!runsWorkflow(type)) throw badRequest(msg("works:errors.typeNotSubmitted"));
@@ -531,7 +532,7 @@ export async function respondWork(db: Db, a: ProjectAccess, work: WorkRow, type:
     const label =
       finalLabelOf(tpl, instance.stepIndex, combined.code, combined.base, final) ??
       (final === combined.base ? stepOutcomeOptions(stepDef, DEFAULT_LANGUAGE).find((o) => o.code === combined.code)?.label : null) ??
-      (final === "reviewed" && type.category === "submittal" ? approvalWorkStatusTr("reviewed") : labelFor(DEFAULT_LANGUAGE, "outcome", final)); // i18n-ok: outcome label stored as data
+      (final === "reviewed" && type.category === "submittal" ? approvalWorkStatusTr("reviewed") : labelFor(DEFAULT_LANGUAGE, "outcome", final)); // i18n-ok: outcome label stored as data, shown in the reader's language (shownOutcomeLabel)
     const answers = await tx
       .select()
       .from(workflowActions)
@@ -636,7 +637,7 @@ export async function reviseWork(db: Db, a: ProjectAccess, work: WorkRow, type: 
     .where(and(eq(works.id, work.id), eq(works.status, work.status)))
     .returning();
   if (!updated) throw conflict(msg("works:errors.changedMeanwhile"));
-  await addEvent(db, work.id, "revised", a.user.id, `Rev ${rev} hazırlanıyor` /* i18n-ok: event message stored as data */, { rev, from: work.status });
+  await addEvent(db, work.id, "revised", a.user.id, msg("works:events.revising", { rev }), { rev, from: work.status });
   if (work.parentWorkId) await rollupParent(db, work.parentWorkId, a.user.id);
   return updated;
 }
@@ -688,7 +689,7 @@ export async function rollupParent(db: Db, parentId: string, actorId: string | n
     .update(works)
     .set({ status: next, closedAt: isClosed(row.t, next) ? now : null, updatedAt: now })
     .where(eq(works.id, parentId));
-  await addEvent(db, parentId, "status", actorId, "Kalemlerden güncellendi" /* i18n-ok: event message stored as data */, { from: row.w.status, to: next });
+  await addEvent(db, parentId, "status", actorId, msg("works:events.fromItems"), { from: row.w.status, to: next });
 }
 
 // ---- DTOs ---------------------------------------------------------------------------------------
@@ -808,7 +809,7 @@ export function revisionDto(r: RevisionRow, instance: InstanceRow | undefined, a
     decidedAt: r.decidedAt?.toISOString() ?? null,
     outcome: r.outcome ?? null,
     outcomeKind: r.outcome ? OUTCOME_CODE_KIND[r.outcome] : null,
-    outcomeLabel: r.outcomeLabel,
+    outcomeLabel: shownOutcomeLabel(r.outcomeLabel, r.outcome, currentLanguage()),
     response: r.response,
     attachments: r.attachments,
     steps: instance ? flowSteps(instance, actions, n) : [],
@@ -1018,9 +1019,9 @@ export function workAutoTransmittalListener(ctx: WorksCtx) {
           ...revision.attachments.map((x) => ({ kind: "file_version" as const, targetId: x.versionId, role: "ek" as const })),
         ],
       },
-      `${work.number} akışı tamamlanınca otomatik oluşturuldu`, // i18n-ok: event message stored as data
+      msg("works:events.autoFromWork", { number: work.number }),
     );
-    await addEvent(db, work.id, "linked", null, `Gönderim formu: ${tr.number}` /* i18n-ok: event message stored as data */, { transmittalId: tr.id });
+    await addEvent(db, work.id, "linked", null, msg("works:events.transmittalLinked", { number: tr.number }), { transmittalId: tr.id });
     if (opts.send && to.length) await sendWork(ctx, project, tr, type, actorId, { channel: "cde" });
   };
 }

@@ -339,7 +339,8 @@ opened, and the scene follows.
 | pdf.js (`pdfjs-dist`) | 6.3 | Apache-2.0 | web | Already present; the slide viewer uses it too. |
 | ONLYOFFICE Docs / Collabora Online / Gotenberg | — | AGPL-3.0 / MPL-2.0 / MIT | separate service, **optional** | Converter add-on (compose profile). See OFFICE_INTEGRATION.md. Not needed for viewing. |
 | LibreOffice (soffice) | 7.x+ | MPL-2.0 | server, separate process, **optional** | Last-resort local converter; not in the Docker image. Not needed for viewing. |
-| LibreDWG `dwg2dxf` | 0.14 | GPL-3.0-or-later | server, separate process | See the note below. 0.14 or later required. |
+| LibreDWG `dwg2dxf` | 0.14 | GPL-3.0-or-later | server, separate process | See the note below. 0.14 or later required. Default DWG reader. |
+| acadrust (in `sitekeep-dwg`, tools/dwg-acadrust) | 0.6.8 | MPL-2.0 (crates it uses: MIT / Apache-2.0 / Zlib / BSD, listed in THIRD_PARTY_NOTICES.md) | server, separate process, **opt-in** (`CDE_DWG_CONVERTER`) | See "DWG readers" below. Our CLI is AGPL-3.0 like SiteKeep; MPL-2.0 is file-level copyleft, acadrust's files are used unmodified (source: the crate on crates.io), licence text `/usr/share/sitekeep/ACADRUST-LICENSE`. Open CAD Studio (GPL-3.0, the application built on it) is **not** used or linked. |
 
 **LibreDWG (GPL) note:** dwg2dxf is a separate program. The server only calls it from the command line
 (file in, DXF out); it is not linked as a library. This is an "aggregate"; the SiteKeep code does not become GPL.
@@ -352,7 +353,34 @@ The server passes every DXF through a **repair pass** (see the 2D scene section)
 is joined and 0.13 does not read some objects in some drawings that 0.14 reads. For every conversion that needs repair the server
 writes a log note; if `dwg2dxf --version` reports a version number, it also writes a warning on the first conversion for versions older than 0.14 (some builds
 print only a git ID; for those only the repair note appears).
-If LibreDWG is not wanted, use `--build-arg WITH_LIBREDWG=0`; DWGs then stay in the "no preview tool" state, while DXFs open.
+sitekeep-dwg can be left out with `--build-arg WITH_ACADRUST=0`. If LibreDWG is not wanted, use `--build-arg WITH_LIBREDWG=0`; DWGs then stay in the "no preview tool" state, while DXFs open.
+
+### DWG readers (#216)
+
+`CDE_DWG_CONVERTER` picks the program that turns a DWG into the DXF the viewer shows: `libredwg` (default, dwg2dxf),
+`acadrust` (`sitekeep-dwg`, built in the image's `acadrust` stage from `tools/dwg-acadrust`) or `auto` (sitekeep-dwg,
+and LibreDWG for a drawing it cannot read). Both run as separate processes, one conversion at a time; sitekeep-dwg prints
+a JSON summary whose skipped records count as entity errors for the partial-conversion warning.
+
+Comparison on public drawings (no customer files; ACadSharp's AutoCAD samples, MIT, with the AutoCAD-saved DXF as the
+truth; LibreDWG's own test drawings; our `rebar-sheet.dwg`). Entities in ENTITIES + BLOCKS; macOS arm64, single run:
+
+| Drawing | Truth | LibreDWG 0.14 | acadrust 0.6.8 |
+|---|---|---|---|
+| sample_AC1014 (R14) | — | 338; no ACAD_TABLE, MULTILEADER, WIPEOUT, MESH; 131 error lines; 0.59 s / 9 MB | 361; 1.98 s / 28 MB |
+| sample_AC1015 (R2000) | 361 | 359 (2 ATTRIB missing); 0.15 s / 9 MB | 361; 0.05 s / 27 MB |
+| sample_AC1018 (R2004) | 361 | **0** (empty DXF, 93 error lines); 0.36 s | 361; 0.12 s / 28 MB |
+| sample_AC1021 … AC1032 (R2007–R2018) | 361 each | 361 each; 0.3–0.6 s / 9–11 MB | 361 each; 0.05–0.36 s / 21–24 MB |
+| 10 dynamic-block samples (visibility, lookup, flip …) | as AutoCAD | same | same |
+| LibreDWG Dynblocks (47 174 entities) | — | 47 174; 0.69 s / 61 MB | 47 174; 0.42 s / 73 MB |
+| rebar-sheet.dwg (HELIX, MULTILEADER, ARC_DIMENSION, WIPEOUT, IMAGE, 2 layouts) | 56 | all kept | all kept |
+
+acadrust read every sample completely and never lost an entity type; LibreDWG lost whole drawings or entity types on
+the R14–R2004 samples and matched from R2007 on. acadrust uses 2–5 × the memory (still tens of MB) and is usually faster.
+On the rebar sheets of #216 (customer drawings, not public) Open CAD Studio — on the same acadrust — kept HELIX, ACAD_TABLE and the dynamic
+blocks that LibreDWG drops. The default stays LibreDWG until sitekeep-dwg has been tried on the 20 rebar sheets and
+larger drawings: acadrust is young (0.6.x, one maintainer), so the version is pinned and `auto` keeps LibreDWG as the
+fallback. Recommended next step: `CDE_DWG_CONVERTER=auto` on the live server after that trial.
 
 **Not chosen (presentations):** `pptx-preview` says ISC on npm, but its source code is not open; the author's terms forbid
 publishing the source, so it is not open source. `@jvmr/pptx-to-html` (MIT) was tried: it uses a single text style per text
@@ -414,6 +442,8 @@ cd libredwg-0.14 && ./configure --disable-bindings --disable-shared && make -j &
 | `CDE_OFFICE_CONVERTER`, `CDE_OFFICE_CONVERTER_URL` | `auto`, empty | Default converter (the administration page takes precedence). See OFFICE_INTEGRATION.md. |
 | `CDE_SOFFICE_PATH` | install paths, then PATH | Last-resort soffice path. If set but the file does not exist, it counts as "no tool". |
 | `CDE_DWG2DXF_PATH` | install paths, then PATH | dwg2dxf path. |
+| `CDE_DWG_CONVERTER` | `libredwg` | DWG reader: `libredwg`, `acadrust` (sitekeep-dwg) or `auto` (sitekeep-dwg, LibreDWG fallback). See "DWG readers". |
+| `CDE_ACADRUST_PATH` | `/usr/local/bin/sitekeep-dwg`, then PATH | sitekeep-dwg path. |
 | `CDE_CONVERT_TIMEOUT_MS` | 180000 | Default timeout for a single conversion. If exceeded, the preview is `failed`. |
 
 Local soffice and dwg2dxf run in their own temporary folder for each conversion; one conversion runs at a time.

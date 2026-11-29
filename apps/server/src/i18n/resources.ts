@@ -40,6 +40,7 @@ import type sim from "./locales/en/sim.json";
 import type templates from "./locales/en/templates.json";
 import type today from "./locales/en/today.json";
 import type workflow from "./locales/en/workflow.json";
+import type webdav from "./locales/en/webdav.json";
 import type works from "./locales/en/works.json";
 
 declare global {
@@ -93,6 +94,7 @@ export interface CoreServerResources {
   templates: typeof templates;
   today: typeof today;
   workflow: typeof workflow;
+  webdav: typeof webdav;
   works: typeof works;
 }
 

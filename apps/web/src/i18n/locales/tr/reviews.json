@@ -159,6 +159,7 @@
     "number": "ACC No. {{number}}",
     "readOnly": "Autodesk ACC'den getirildi ({{status}}); burada salt okunur, adımları ACC'de yürütülür. SiteKeep'te kimseye bildirim ya da hatırlatma gitmez.",
     "workflow": "iş akışı {{name}}",
+    "createdBy": "Başlatan",
     "approvedBy": "Onaylayan",
     "finishedAt": "Bitiş",
     "next": "ACC'de sıradaki",
@@ -167,6 +168,8 @@
     "files": "ACC'deki dosyalar ({{count}})",
     "waiting": "Henüz SiteKeep'te olmayan dosya: {{count}}. Her biri geldiğinde bağlanır (Autodesk'ten Getir ya da klasör eşlemesi).",
     "linked": "SiteKeep'te",
+    "linkedOther": "SiteKeep'te v{{version}} (bu sürüm SiteKeep'te yok)",
+    "linkedCopy": "SiteKeep'te (onaylı kopya)",
     "fileWaiting": "Dosya Bekleniyor"
   },
   "workspace": {

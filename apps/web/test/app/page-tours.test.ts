@@ -18,7 +18,7 @@ describe("page tours (#207 P3)", () => {
           expect(typeof get(en, key), `en ${key}`).toBe("string");
         }
     }
-    expect(pageTourFor("today")).toBeNull();
+    expect(pageTourFor("nowhere")).toBeNull();
   });
 
   it("places the bubble next to the target, never over it", () => {
@@ -36,5 +36,21 @@ describe("page tours (#207 P3)", () => {
       expect(p.top + bubble.height).toBeLessThanOrEqual(vp.height);
       if (target.height < 600) expect(overlaps({ ...p, ...bubble }, target), JSON.stringify(target)).toBe(false);
     }
+  });
+});
+
+describe("page tours on every menu page (#289 T6)", () => {
+  it("covers the core menu and the module pages", () => {
+    const menu = [
+      "today", "works", "files", "sheets", "delivery-plan", "reviews", "forms", "photos", "viewer", "coordination", "issues",
+      "param-changes", "schedule", "contracts", "quantities", "locations", "assets", "reports", "bridges", "spec",
+      "deleted", "settings", "sistem-durumu", "forma-esitleme", "delegations", "notify-rules",
+    ];
+    for (const section of menu) expect(pageTourFor(section), section).not.toBeNull();
+  });
+
+  it("the viewer tour keeps three steps without a model (#289 T5)", () => {
+    const tools = PAGE_TOURS.viewer!.at(-1)!;
+    expect(tools.targets).toContain(".viewer-container");
   });
 });

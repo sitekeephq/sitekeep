@@ -412,6 +412,9 @@
     "backup": {
       "title": "Automatic Backup",
       "nightly": "Every night at 02:00.",
+      "nightlyAt": "Nightly at {{time}}.",
+      "stale": "The last successful backup is more than 26 hours old; check the server's nightly backup.",
+      "hostNote": "The server's nightly job takes the backup; copies are kept on the server and in the backup store.",
       "lastSuccess": "Last successful backup {{time}}.",
       "next": "Next {{time}}.",
       "copies_one": "{{count}} copy kept.",

@@ -3,7 +3,8 @@ import { TRANSMITTAL_PURPOSE_LABELS_TR, type WorkEventKind } from "@sitekeep/sha
 import { FolderTree } from "../core/security/access.js";
 import { audit } from "../core/platform/audit.js";
 import { badRequest } from "../core/platform/http.js";
-import { DEFAULT_LANGUAGE, labelFor, msg } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, labelFor, msg, type Msg } from "../i18n/index.js";
+import { versionComment } from "../modules/documents/mapper.js";
 import type { StoredObject } from "../core/platform/storage.js";
 import type { Db } from "../db/index.js";
 import { fileVersions, files, folders, projects, users, workLinks } from "../db/schema.js";
@@ -92,7 +93,7 @@ export async function generateCover(
   return storeWorkPdf(ctx, project, work, type, actorId, pdf, {
     folderName: COVER_FOLDER_NAME,
     oldFolderNames: COVER_FOLDER_OLD_NAMES,
-    comment: `${work.number} gönderim formu kapak sayfası`, // i18n-ok: version comment stored as data
+    comment: msg("works:versionComments.cover", { number: work.number }),
     event: "cover_pdf",
   });
 }
@@ -104,7 +105,7 @@ async function storeWorkPdf(
   type: TypeRow,
   actorId: string,
   pdf: Uint8Array,
-  o: { folderName: string; oldFolderNames?: readonly string[]; comment: string; event: WorkEventKind },
+  o: { folderName: string; oldFolderNames?: readonly string[]; comment: Msg; event: WorkEventKind },
 ): Promise<{ fileId: string; versionId: string; version: number }> {
   const { db, storage } = ctx;
   const folderId = await pdfFolder(db, project, type, actorId, o.folderName, o.oldFolderNames);
@@ -135,7 +136,7 @@ async function storeWorkPdf(
         size: obj.size,
         sha256: obj.sha256,
         uploadedBy: actorId,
-        comment: o.comment,
+        ...versionComment(o.comment),
       })
       .returning();
     await tx.delete(workLinks).where(and(eq(workLinks.workId, work.id), eq(workLinks.role, "kapak")));
@@ -196,7 +197,7 @@ export async function attachSourceFile(
         size: obj.size,
         sha256: obj.sha256,
         uploadedBy: actorId,
-        comment: `${work.number} kaynak dosyası`, // i18n-ok: version comment stored as data
+        ...versionComment(msg("works:versionComments.source", { number: work.number })),
       })
       .returning();
     await tx.insert(workLinks).values({ workId: work.id, kind: "file_version", targetId: version!.id, role: "ek", meta: {}, createdBy: actorId });
@@ -252,7 +253,7 @@ export async function generateLetterPdf(
   const pdf = await buildLetterPdf(ctx.db, project, work, type, letterDay({ ...work, sentAt: work.sentAt ?? new Date() }));
   return storeWorkPdf(ctx, project, work, type, actorId, pdf, {
     folderName: LETTER_FOLDER_NAME,
-    comment: `${work.number} resmi yazı`, // i18n-ok: version comment stored as data
+    comment: msg("works:versionComments.letter", { number: work.number }),
     event: "letter_pdf",
   });
 }

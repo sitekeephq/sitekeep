@@ -22,6 +22,7 @@ import { wasmDir, type JobQueue, type JobRow } from "../jobs/queue.js";
 import type { Storage } from "../core/platform/storage.js";
 import { IdsParseError, parseIds } from "./ids.js";
 import { DEFAULT_LANGUAGE, render, tFor } from "../i18n/index.js";
+import { renderStoredText, storableJobError, storedText } from "../jobs/job-text.js";
 
 /** Job errors are stored with the run (text column): written in the installation's language. */
 const tStored = tFor(DEFAULT_LANGUAGE);
@@ -87,7 +88,7 @@ export function runWorker<T>(name: string, data: unknown, timeoutMs: number, tim
       else if (msg.type === "error") finish(() => reject(new Error(msg.message)));
     });
     worker.on("error", (err) => finish(() => reject(err)));
-    worker.on("exit", (code) => finish(() => reject(new Error(tStored("coordination:jobs.workerExit", { code })))));
+    worker.on("exit", (code) => finish(() => reject(new Error(storedText("coordination:jobs.workerExit", { code })))));
   });
 }
 
@@ -98,7 +99,7 @@ async function readText(storage: Storage, key: string, max = 20 * 1024 * 1024): 
   let size = 0;
   for await (const c of storage.get(key)) {
     size += (c as Buffer).length;
-    if (size > max) throw new Error(tStored("coordination:jobs.idsTooLarge"));
+    if (size > max) throw new Error(storedText("coordination:jobs.idsTooLarge"));
     chunks.push(c as Buffer);
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -112,12 +113,12 @@ async function runIdsJob(db: Db, storage: Storage, job: JobRow) {
   try {
     const [idsV] = await db.select().from(fileVersions).where(eq(fileVersions.id, report.idsVersionId));
     const [ifcV] = await db.select().from(fileVersions).where(eq(fileVersions.id, report.ifcVersionId));
-    if (!idsV || !ifcV) throw new Error(tStored("coordination:errors.versionNotFound"));
+    if (!idsV || !ifcV) throw new Error(storedText("coordination:errors.versionNotFound"));
     let doc;
     try {
       doc = parseIds(await readText(storage, idsV.storageKey));
     } catch (e) {
-      if (e instanceof IdsParseError) throw new Error(tStored("coordination:jobs.idsUnreadable", { detail: render(DEFAULT_LANGUAGE, e.msg) }));
+      if (e instanceof IdsParseError) throw new Error(storedText("coordination:jobs.idsUnreadable", { detail: render(DEFAULT_LANGUAGE, e.msg) }));
       throw e;
     }
     const timeoutMs = envNumber("IDS_TIMEOUT_MS", 15 * 60_000);
@@ -126,7 +127,7 @@ async function runIdsJob(db: Db, storage: Storage, job: JobRow) {
         "ids-worker",
         { wasmDir: wasmDir(), path: ifcPath, specs: doc.specs, maxFailures: MAX_FAILURES },
         timeoutMs,
-        tStored("coordination:jobs.idsTimeout"),
+        storedText("coordination:jobs.idsTimeout"),
       ),
     );
     const totals = {
@@ -141,12 +142,14 @@ async function runIdsJob(db: Db, storage: Storage, job: JobRow) {
       .set({ status: "done", title: doc.title, specs: res.results, totals, finishedAt: new Date() })
       .where(eq(idsReports.id, reportId));
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    // Kept with the report as key + parameters (shown in the reader's language, #289); the failed
+    // job (admin list) gets it in the installation's language.
+    const message = storableJobError(err);
     await db
       .update(idsReports)
-      .set({ status: "failed", error: message.slice(0, 1000), finishedAt: new Date() })
+      .set({ status: "failed", error: message, finishedAt: new Date() })
       .where(eq(idsReports.id, reportId));
-    throw err;
+    throw new Error(renderStoredText(message, DEFAULT_LANGUAGE), { cause: err });
   }
 }
 

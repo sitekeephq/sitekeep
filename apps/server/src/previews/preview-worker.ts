@@ -29,32 +29,41 @@ export function decodeText(buf: Buffer): string {
   }
 }
 
-const trNumber = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10, useGrouping: false });
+/**
+ * Previews are stored once for every reader: cells are formatted the installation's way
+ * (CDE_DEFAULT_LANGUAGE, like the jobs' texts): Turkish separators and "dd.mm.yyyy" for a Turkish
+ * installation, otherwise the English (en-GB) ones (#289). The worker has no relative imports, so
+ * the language is read here.
+ */
+const TURKISH = (process.env.CDE_DEFAULT_LANGUAGE ?? "").trim().toLowerCase().startsWith("tr");
+const cellNumber = new Intl.NumberFormat(TURKISH ? "tr-TR" : "en-GB", { maximumFractionDigits: 10, useGrouping: false });
 const pad = (n: number) => String(n).padStart(2, "0");
+const DATE_SEP = TURKISH ? "." : "/";
+const dayText = (d: number, m: number, y: number) => `${pad(d)}${DATE_SEP}${pad(m)}${DATE_SEP}${y}`;
 
-/** Excel's locale-dependent default date formats are shown the Turkish way. */
+/** Excel's locale-dependent default date formats are shown the installation's way. */
 const DEFAULT_DATE = new Set(["m/d/yy", "m/d/yyyy", "mm-dd-yy", "d-mmm-yy", "d/m/yy", "m/d/yy;@"]);
 const DEFAULT_DATETIME = new Set(["m/d/yy h:mm", "m/d/yyyy h:mm"]);
 
 function formatNumberCell(cell: XLSX.CellObject, date1904: boolean): string {
   const v = cell.v as number;
   const z = typeof cell.z === "string" ? cell.z : "General";
-  if (z === "General" || z === "@") return cell.w && z === "@" ? cell.w : trNumber.format(v);
+  if (z === "General" || z === "@") return cell.w && z === "@" ? cell.w : cellNumber.format(v);
   if (XLSX.SSF.is_date(z)) {
     // SheetJS cannot format some Turkish formats ("dd.mm.yyyy": the dot is read as a decimal
-    // point) and leaves no text: those are shown the Turkish way too.
+    // point) and leaves no text: those are shown the installation's way too.
     if (DEFAULT_DATE.has(z) || DEFAULT_DATETIME.has(z) || !cell.w) {
       const d = XLSX.SSF.parse_date_code(v, { date1904 }) as { y: number; m: number; d: number; H: number; M: number } | undefined;
       if (!d) return cell.w ?? String(v);
-      const day = `${pad(d.d)}.${pad(d.m)}.${d.y}`;
+      const day = dayText(d.d, d.m, d.y);
       const time = DEFAULT_DATETIME.has(z) || (!cell.w && /h/i.test(z));
       return time ? `${day} ${pad(d.H)}:${pad(d.M)}` : day;
     }
     return cell.w;
   }
   const w = cell.w ?? String(v);
-  // Number formats ("#,##0.00", "0.0%"): Turkish separators.
-  return /[#0]/.test(z) ? w.replace(/[.,]/g, (c) => (c === "." ? "," : ".")) : w;
+  // Number formats ("#,##0.00", "0.0%"): SheetJS writes English separators; Turkish swaps them.
+  return TURKISH && /[#0]/.test(z) ? w.replace(/[.,]/g, (c) => (c === "." ? "," : ".")) : w;
 }
 
 function display(cell: XLSX.CellObject | undefined, date1904: boolean, csv: boolean): SheetCell {
@@ -63,14 +72,15 @@ function display(cell: XLSX.CellObject | undefined, date1904: boolean, csv: bool
     case "z":
       return null;
     case "e":
-      return cell.w ?? "#HATA";
+      return cell.w ?? (TURKISH ? "#HATA" : "#ERROR"); // i18n-ok: stored sheet cell, Excel's own error text of the installation's language
     case "b":
-      return cell.v ? "DOĞRU" : "YANLIŞ"; // i18n-ok: stored sheet preview data, Turkish cell formatting like the separators above
+      if (TURKISH) return cell.v ? "DOĞRU" : "YANLIŞ"; // i18n-ok: stored sheet cell, Excel's own boolean of the installation's language
+      return cell.v ? "TRUE" : "FALSE";
     case "n":
       return [formatNumberCell(cell, date1904)];
     case "d": {
       const d = cell.v instanceof Date ? cell.v : new Date(String(cell.v));
-      return [Number.isNaN(d.getTime()) ? String(cell.v) : `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`];
+      return [Number.isNaN(d.getTime()) ? String(cell.v) : dayText(d.getDate(), d.getMonth() + 1, d.getFullYear())];
     }
     default: {
       const s = cell.v == null ? "" : String(cell.v);

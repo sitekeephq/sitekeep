@@ -34,6 +34,162 @@ export const folderName = z
   .max(200)
   .refine((n) => !/[\\/:*?"<>|]/.test(n), "Klasör adında \\ / : * ? \" < > | kullanılamaz."); // i18n-ok: zod issue detail (validation details stay untranslated)
 
+export const folderCreateSchema = z
+  .object({
+    parentId: z.string().uuid(),
+    name: folderName,
+    /** Security class of the new folder (#279); omitted = inherited from the parent. */
+    securityClass: z.string().trim().min(1).max(40).nullable().optional(),
+  });
+
+/** A new subfolder (POST /folders, WebDAV MKCOL): manage right on the parent, security class rules; audited. */
+export async function createFolder(db: Db, a: ProjectAccess, body: z.infer<typeof folderCreateSchema>) {
+  const tree = await FolderTree.load(db, a.project.id);
+  requireAction(tree, a, body.parentId, "manage");
+  if (body.securityClass) {
+    requireClassCode(tree, body.securityClass);
+    requireClassChangeAllowed(tree, a, tree.folderClassCode(body.parentId), body.securityClass);
+  }
+  const [row] = await db
+    .insert(folders)
+    .values({ projectId: a.project.id, parentId: body.parentId, name: body.name, securityClass: body.securityClass || null, createdBy: a.user.id })
+    .returning();
+  await audit(db, {
+    projectId: a.project.id,
+    userId: a.user.id,
+    action: "folder.created",
+    targetType: "folder",
+    targetId: row!.id,
+    details: { name: body.name, parentId: body.parentId },
+  });
+  const fresh = await FolderTree.load(db, a.project.id);
+  return toFolderDto(fresh, a.principal, row!.id);
+}
+
+export const folderUpdateSchema = z
+  .object({
+    name: folderName.optional(),
+    state: z.enum(["wip", "shared", "published", "archived"]).nullable().optional(),
+    stateLabel: z.string().trim().max(80).nullable().optional(),
+    namingStandardId: z.string().uuid().nullable().optional(),
+    // #213: inherit | none (no standard here and below, no container standard) | standard (own).
+    namingMode: z.enum(FOLDER_NAMING_MODES).optional(),
+    parentId: z.string().uuid().optional(),
+    description: z.string().trim().max(500).nullable().optional(),
+    /** Security class set on the folder (#279); null = inherited from the folder above. */
+    securityClass: z.string().trim().min(1).max(40).nullable().optional(),
+  });
+
+/**
+ * Rename, move or change a folder (PATCH /folders/:fid, WebDAV MOVE of a folder): manage right on the
+ * folder (and on a new parent), never the root, never into itself, security class rules; audited.
+ */
+export async function updateFolder(db: Db, a: ProjectAccess, folderId: string, body: z.infer<typeof folderUpdateSchema>) {
+  const tree = await FolderTree.load(db, a.project.id);
+  const folder = tree.get(folderId);
+  const descriptionOnly = Object.keys(body).every((k) => k === "description");
+  requireAction(tree, a, folder.id, descriptionOnly ? "edit" : "manage");
+  if (body.parentId !== undefined) {
+    if (!folder.parentId) throw badRequest(msg("documents:errors.rootFolderMove"));
+    requireAction(tree, a, body.parentId, "manage");
+    if (body.parentId === folder.id || tree.descendants(folder.id).includes(body.parentId))
+      throw badRequest(msg("documents:errors.folderIntoItself"));
+  }
+  if (body.name !== undefined && !folder.parentId) throw badRequest(msg("documents:errors.rootFolderRename"));
+  if (body.namingStandardId) {
+    const [std] = await db
+      .select({ id: namingStandards.id })
+      .from(namingStandards)
+      .where(and(eq(namingStandards.id, body.namingStandardId), eq(namingStandards.projectId, a.project.id)));
+    if (!std) throw notFound(msg("documents:entities.namingStandard"));
+  }
+  // Security class (#279): raised by whoever manages the folder, lowered only by project
+  // administrators. A move that would lower a folder that only inherits its class keeps the class.
+  const classBefore = tree.folderClassCode(folder.id);
+  let securityClass = folder.securityClass;
+  if (body.securityClass !== undefined) {
+    if (body.securityClass) requireClassCode(tree, body.securityClass);
+    securityClass = body.securityClass;
+  }
+  const inheritedAfter = body.parentId !== undefined ? tree.folderClassCode(body.parentId) : tree.inheritedFolderClassCode(folder.id);
+  const classAfter = securityClass || inheritedAfter;
+  if (classAfter !== classBefore) {
+    if (body.securityClass !== undefined) requireClassChangeAllowed(tree, a, classBefore, classAfter);
+    else if (tree.securityClass(classAfter).rank < tree.securityClass(classBefore).rank && !a.isProjectAdmin) securityClass = classBefore;
+  }
+  const { stateLabel, description, namingMode, namingStandardId, securityClass: _requested, ...rest } = body;
+  const naming = namingUpdate(folder, namingMode, namingStandardId);
+  await db
+    .update(folders)
+    .set({
+      ...rest,
+      ...naming,
+      ...(stateLabel !== undefined ? { stateLabel: stateLabel || null } : {}),
+      ...(description !== undefined ? { description: description || null } : {}),
+      securityClass,
+    })
+    .where(eq(folders.id, folder.id));
+  if (classAfter !== classBefore || (securityClass ?? null) !== (folder.securityClass ?? null)) {
+    const classNow = securityClass || inheritedAfter;
+    await audit(db, {
+      projectId: a.project.id,
+      userId: a.user.id,
+      action: "folder.security_class_changed",
+      targetType: "folder",
+      targetId: folder.id,
+      details: { name: folder.name, from: classBefore, to: classNow, fromOwn: folder.securityClass ?? null, toOwn: securityClass ?? null, ...(body.parentId !== undefined ? { moved: true } : {}) },
+    });
+  }
+  // Another standard applies to the files below (#191 B7): their names are read again.
+  if (Object.keys(body).some((k) => k === "namingStandardId" || k === "namingMode" || k === "parentId")) await invalidateNameFields(db, a.project.id);
+  await audit(db, {
+    projectId: a.project.id,
+    userId: a.user.id,
+    action: "folder.updated",
+    targetType: "folder",
+    targetId: folder.id,
+    details: body,
+  });
+  if (naming.namingMode !== undefined && (naming.namingMode !== folder.namingMode || naming.namingStandardId !== folder.namingStandardId))
+    await audit(db, {
+      projectId: a.project.id,
+      userId: a.user.id,
+      action: "folder.naming_changed",
+      targetType: "folder",
+      targetId: folder.id,
+      details: {
+        name: folder.name,
+        from: { mode: folder.namingMode, standardId: folder.namingStandardId },
+        to: { mode: naming.namingMode, standardId: naming.namingStandardId ?? null },
+      },
+    });
+  const fresh = await FolderTree.load(db, a.project.id);
+  return toFolderDto(fresh, a.principal, folder.id);
+}
+
+/** Soft delete of a folder, its subfolders and their files (DELETE /folders/:fid, WebDAV DELETE): manage right; audited. */
+export async function deleteFolder(db: Db, a: ProjectAccess, folderId: string) {
+  const tree = await FolderTree.load(db, a.project.id);
+  const folder = tree.get(folderId);
+  if (!folder.parentId) throw badRequest(msg("documents:errors.rootFolderDelete"));
+  requireAction(tree, a, folder.id, "manage");
+  const ids = [folder.id, ...tree.descendants(folder.id)];
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx.update(files).set({ deletedAt: now }).where(and(inArray(files.folderId, ids), isNull(files.deletedAt)));
+    await tx.update(folders).set({ deletedAt: now }).where(inArray(folders.id, ids));
+  });
+  await audit(db, {
+    projectId: a.project.id,
+    userId: a.user.id,
+    action: "folder.deleted",
+    targetType: "folder",
+    targetId: folder.id,
+    details: { name: folder.name, folders: ids.length },
+  });
+  return { ok: true, deletedFolders: ids.length };
+}
+
 export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
   /** Folder with the caller's level, plus the visible path from the root (breadcrumb). */
   api.get<{ Params: { pid: string; fid: string } }>("/projects/:pid/folders/:fid", async (req) => {
@@ -83,156 +239,18 @@ export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
 
   api.post<{ Params: { pid: string } }>("/projects/:pid/folders", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
-    const body = z
-      .object({
-        parentId: z.string().uuid(),
-        name: folderName,
-        /** Security class of the new folder (#279); omitted = inherited from the parent. */
-        securityClass: z.string().trim().min(1).max(40).nullable().optional(),
-      })
-      .parse(req.body);
-    const tree = await FolderTree.load(db, a.project.id);
-    requireAction(tree, a, body.parentId, "manage");
-    if (body.securityClass) {
-      requireClassCode(tree, body.securityClass);
-      requireClassChangeAllowed(tree, a, tree.folderClassCode(body.parentId), body.securityClass);
-    }
-    const [row] = await db
-      .insert(folders)
-      .values({ projectId: a.project.id, parentId: body.parentId, name: body.name, securityClass: body.securityClass || null, createdBy: a.user.id })
-      .returning();
-    await audit(db, {
-      projectId: a.project.id,
-      userId: a.user.id,
-      action: "folder.created",
-      targetType: "folder",
-      targetId: row!.id,
-      details: { name: body.name, parentId: body.parentId },
-    });
-    const fresh = await FolderTree.load(db, a.project.id);
-    return toFolderDto(fresh, a.principal, row!.id);
+    return createFolder(db, a, folderCreateSchema.parse(req.body));
   });
 
   api.patch<{ Params: { pid: string; fid: string } }>("/projects/:pid/folders/:fid", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
-    const body = z
-      .object({
-        name: folderName.optional(),
-        state: z.enum(["wip", "shared", "published", "archived"]).nullable().optional(),
-        stateLabel: z.string().trim().max(80).nullable().optional(),
-        namingStandardId: z.string().uuid().nullable().optional(),
-        // #213: inherit | none (no standard here and below, no container standard) | standard (own).
-        namingMode: z.enum(FOLDER_NAMING_MODES).optional(),
-        parentId: z.string().uuid().optional(),
-        description: z.string().trim().max(500).nullable().optional(),
-        /** Security class set on the folder (#279); null = inherited from the folder above. */
-        securityClass: z.string().trim().min(1).max(40).nullable().optional(),
-      })
-      .parse(req.body);
-    const tree = await FolderTree.load(db, a.project.id);
-    const folder = tree.get(req.params.fid);
-    const descriptionOnly = Object.keys(body).every((k) => k === "description");
-    requireAction(tree, a, folder.id, descriptionOnly ? "edit" : "manage");
-    if (body.parentId !== undefined) {
-      if (!folder.parentId) throw badRequest(msg("documents:errors.rootFolderMove"));
-      requireAction(tree, a, body.parentId, "manage");
-      if (body.parentId === folder.id || tree.descendants(folder.id).includes(body.parentId))
-        throw badRequest(msg("documents:errors.folderIntoItself"));
-    }
-    if (body.name !== undefined && !folder.parentId) throw badRequest(msg("documents:errors.rootFolderRename"));
-    if (body.namingStandardId) {
-      const [std] = await db
-        .select({ id: namingStandards.id })
-        .from(namingStandards)
-        .where(and(eq(namingStandards.id, body.namingStandardId), eq(namingStandards.projectId, a.project.id)));
-      if (!std) throw notFound(msg("documents:entities.namingStandard"));
-    }
-    // Security class (#279): raised by whoever manages the folder, lowered only by project
-    // administrators. A move that would lower a folder that only inherits its class keeps the class.
-    const classBefore = tree.folderClassCode(folder.id);
-    let securityClass = folder.securityClass;
-    if (body.securityClass !== undefined) {
-      if (body.securityClass) requireClassCode(tree, body.securityClass);
-      securityClass = body.securityClass;
-    }
-    const inheritedAfter = body.parentId !== undefined ? tree.folderClassCode(body.parentId) : tree.inheritedFolderClassCode(folder.id);
-    const classAfter = securityClass || inheritedAfter;
-    if (classAfter !== classBefore) {
-      if (body.securityClass !== undefined) requireClassChangeAllowed(tree, a, classBefore, classAfter);
-      else if (tree.securityClass(classAfter).rank < tree.securityClass(classBefore).rank && !a.isProjectAdmin) securityClass = classBefore;
-    }
-    const { stateLabel, description, namingMode, namingStandardId, securityClass: _requested, ...rest } = body;
-    const naming = namingUpdate(folder, namingMode, namingStandardId);
-    await db
-      .update(folders)
-      .set({
-        ...rest,
-        ...naming,
-        ...(stateLabel !== undefined ? { stateLabel: stateLabel || null } : {}),
-        ...(description !== undefined ? { description: description || null } : {}),
-        securityClass,
-      })
-      .where(eq(folders.id, folder.id));
-    if (classAfter !== classBefore || (securityClass ?? null) !== (folder.securityClass ?? null)) {
-      const classNow = securityClass || inheritedAfter;
-      await audit(db, {
-        projectId: a.project.id,
-        userId: a.user.id,
-        action: "folder.security_class_changed",
-        targetType: "folder",
-        targetId: folder.id,
-        details: { name: folder.name, from: classBefore, to: classNow, fromOwn: folder.securityClass ?? null, toOwn: securityClass ?? null, ...(body.parentId !== undefined ? { moved: true } : {}) },
-      });
-    }
-    // Another standard applies to the files below (#191 B7): their names are read again.
-    if (Object.keys(body).some((k) => k === "namingStandardId" || k === "namingMode" || k === "parentId")) await invalidateNameFields(db, a.project.id);
-    await audit(db, {
-      projectId: a.project.id,
-      userId: a.user.id,
-      action: "folder.updated",
-      targetType: "folder",
-      targetId: folder.id,
-      details: body,
-    });
-    if (naming.namingMode !== undefined && (naming.namingMode !== folder.namingMode || naming.namingStandardId !== folder.namingStandardId))
-      await audit(db, {
-        projectId: a.project.id,
-        userId: a.user.id,
-        action: "folder.naming_changed",
-        targetType: "folder",
-        targetId: folder.id,
-        details: {
-          name: folder.name,
-          from: { mode: folder.namingMode, standardId: folder.namingStandardId },
-          to: { mode: naming.namingMode, standardId: naming.namingStandardId ?? null },
-        },
-      });
-    const fresh = await FolderTree.load(db, a.project.id);
-    return toFolderDto(fresh, a.principal, folder.id);
+    return updateFolder(db, a, req.params.fid, folderUpdateSchema.parse(req.body));
   });
 
   /** Soft delete of the folder, its subfolders and their files. */
   api.delete<{ Params: { pid: string; fid: string } }>("/projects/:pid/folders/:fid", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
-    const tree = await FolderTree.load(db, a.project.id);
-    const folder = tree.get(req.params.fid);
-    if (!folder.parentId) throw badRequest(msg("documents:errors.rootFolderDelete"));
-    requireAction(tree, a, folder.id, "manage");
-    const ids = [folder.id, ...tree.descendants(folder.id)];
-    const now = new Date();
-    await db.transaction(async (tx) => {
-      await tx.update(files).set({ deletedAt: now }).where(and(inArray(files.folderId, ids), isNull(files.deletedAt)));
-      await tx.update(folders).set({ deletedAt: now }).where(inArray(folders.id, ids));
-    });
-    await audit(db, {
-      projectId: a.project.id,
-      userId: a.user.id,
-      action: "folder.deleted",
-      targetType: "folder",
-      targetId: folder.id,
-      details: { name: folder.name, folders: ids.length },
-    });
-    return { ok: true, deletedFolders: ids.length };
+    return deleteFolder(db, a, req.params.fid);
   });
 
   // ---- Permissions -----------------------------------------------------------------------

@@ -121,7 +121,7 @@ export function FolderRow({
   // The columns between version and status hold nothing for a folder: one cell spans the ones that are on.
   const blank = [...defs.map((d) => `attr:${d.id}`), "size", "user", "date", "approval"].filter(shown).length;
   return (
-    <tr className="clickable" data-tour-folder={folder.name} onClick={onOpen}>
+    <tr className="clickable" data-tour-folder-id={folder.id} onClick={onOpen}>
       <td className="sticky-col sticky-check" onClick={(e) => e.stopPropagation()}>
         <input type="checkbox" style={{ width: "auto" }} aria-label={t("selectItem", { name: folder.name })} checked={checked} onChange={onToggle} />
       </td>
@@ -289,6 +289,7 @@ export function DerivativeBadge({ file, projectId, showOpen = true }: { file: Fi
         className="badge ok"
         title={t("derivative.actions.openModel")}
         data-tour="open-model"
+        data-tour-version={file.latest.id}
       >
         {showOpen ? t("derivative.actions.openModel") : t("derivative.status.ready")}
       </Link>

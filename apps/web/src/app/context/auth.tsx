@@ -3,7 +3,7 @@ import type { UserDto } from "@sitekeep/shared";
 import { api } from "../../shared/api/api";
 import { queryClient } from "../providers/QueryProvider";
 import { TOUR_STORAGE_KEY } from "../../features/onboarding/tour";
-import { currentLanguage, setLanguage, supportedLanguage } from "../../i18n";
+import { currentLanguage, markLanguagePending, pendingLanguage, setLanguage, supportedLanguage } from "../../i18n";
 import { hubApi } from "../../shared/api/api-hub";
 import { isChallenge } from "../../shared/api/api-security";
 import { startOffline, stopOffline } from "../../offline/register";
@@ -16,6 +16,14 @@ function syncLanguage(user: UserDto | null) {
   // While the temporary password stands the server answers only the change and sign-out routes;
   // the language is saved once the password is changed (reloadUser).
   if (!user || user.mustChangePassword) return;
+  // A choice of this browser whose save did not finish (page left at once): it wins and is saved now.
+  const pending = pendingLanguage();
+  if (pending) {
+    if (pending !== currentLanguage()) void setLanguage(pending);
+    if (pending === user.language) markLanguagePending(null);
+    else void hubApi.setPrefs({ language: pending }).then(() => markLanguagePending(null), () => undefined);
+    return;
+  }
   const chosen = supportedLanguage(user.language);
   if (chosen && chosen !== currentLanguage()) void setLanguage(chosen);
   else if (!user.language) void hubApi.setPrefs({ language: currentLanguage() }).catch(() => undefined);
@@ -104,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api.logout().catch(() => undefined);
     // Nothing of this user stays on the device: the app's caches and the offline queue go.
     await stopOffline({ clear: true }).catch(() => undefined);
+    markLanguagePending(null); // another user may sign in next on this browser
     queryClient.clear();
     setUser(null);
     setPendingCurrentPassword("");

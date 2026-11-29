@@ -20,6 +20,9 @@ import { JobQueue } from "../../src/jobs/queue.js";
 import { LocalStorage } from "../../src/core/platform/storage.js";
 import { FolderTree, projectAccess } from "../../src/core/security/access.js";
 import { canSeeFile } from "../../src/sheets/service.js";
+import { checkLinkTarget } from "../../src/works/links.js";
+import { archiveCurrentPublications } from "../../src/cde/archive.js";
+import { randomUUID } from "node:crypto";
 
 const PW = "Sifre-1234567";
 let handle: DbHandle;
@@ -423,6 +426,118 @@ describe("ISO19650-5 security classification: rules on every route", () => {
     const tree = await FolderTree.load(handle.db, pid);
     expect(tree.copyClass({ folderId: subFolderId, securityClass: null }, teklifId)).toBe("sensitive");
     expect(tree.copyClass({ folderId: teklifId, securityClass: null }, subFolderId)).toBeNull();
+  });
+
+  it("a member of the allowed role still cannot raise a FILE to a class that hides; only a project administrator can", async () => {
+    const res = await cleared.patch(`${P()}/files/${planFileId}`, { securityClass: "sensitive" });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toContain("yalnız proje yöneticisi");
+  });
+
+  it("a watermarked class fails closed: a PDF that cannot be stamped (encrypted) is refused, not sent unstamped", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([200, 200]);
+    const plain = Buffer.from(await doc.save({ useObjectStreams: false })).toString("latin1");
+    // Mark it encrypted: pdf-lib refuses to load it without ignoreEncryption.
+    const encrypted = Buffer.from(plain.replace(/trailer\s*<</, "trailer\n<<\n/Encrypt 1 0 R"), "latin1");
+    expect(encrypted.toString("latin1")).toContain("/Encrypt 1 0 R");
+    const up = await cleared.upload(`${P()}/folders/${subFolderId}/files`, "sifreli.pdf", new Uint8Array(encrypted));
+    expect(up.status, JSON.stringify(up.body)).toBe(200);
+    const v = (await cleared.get(`${P()}/files/${up.body.results[0].fileId}`)).body.latest.id;
+    const dl = await cleared.get(`${P()}/versions/${v}/download`);
+    expect(dl.status).toBe(422);
+    expect(dl.body.message).toContain("filigran");
+    expect((await cleared.get(`${P()}/versions/${v}/pdf`)).status).toBe(422);
+  });
+
+  it("restrictDownload without hiding: the browser user sees the file but /download, /pdf and /media are refused", async () => {
+    const classes = (await admin.get(`${P()}/security-classes`)).body;
+    const saved = await admin.put(`${P()}/security-classes`, {
+      classes: classes.map((c: { code: string }) => (c.code === "internal" ? { ...c, restrictDownload: true } : c)),
+    });
+    expect(saved.status).toBe(200);
+    const pdf = await admin.upload(`${P()}/folders/${folderId}/files`, "teklif.pdf", await samplePdf());
+    const pdfId = pdf.body.results[0].fileId;
+    expect((await admin.patch(`${P()}/files/${pdfId}`, { securityClass: "internal" })).status).toBe(200);
+    const meta = await viewer.get(`${P()}/files/${pdfId}`);
+    expect(meta.status).toBe(200);
+    expect(meta.body.canDownload).toBe(false);
+    expect((await viewer.get(`${P()}/versions/${meta.body.latest.id}/download`)).status).toBe(403);
+    expect((await viewer.get(`${P()}/versions/${meta.body.latest.id}/pdf`)).status).toBe(403);
+    const plan = (await viewer.get(`${P()}/files/${planFileId}`)).body;
+    expect(plan.securityClass).toBe("internal");
+    expect((await viewer.get(`${P()}/versions/${plan.latest.id}/media`)).status).toBe(403);
+    // A project administrator is not held back.
+    expect((await admin.get(`${P()}/versions/${meta.body.latest.id}/pdf`)).status).toBe(200);
+    await admin.put(`${P()}/security-classes`, { classes });
+  });
+
+  it("the archive copy of a publication keeps its class", async () => {
+    const pub = await admin.post(`${P()}/folders`, { parentId: folderId, name: "Yayın" });
+    const arch = await admin.post(`${P()}/folders`, { parentId: folderId, name: "Arşiv" });
+    expect((await admin.patch(`${P()}/folders/${pub.body.id}`, { state: "published" })).status).toBe(200);
+    expect((await admin.patch(`${P()}/folders/${arch.body.id}`, { state: "archived" })).status).toBe(200);
+    const up = await admin.upload(`${P()}/folders/${pub.body.id}/files`, "yayin.pdf", await samplePdf());
+    const fileId = up.body.results[0].fileId;
+    expect((await admin.patch(`${P()}/files/${fileId}`, { securityClass: "sensitive" })).status).toBe(200);
+    const [row] = await handle.db.select().from(files).where(eq(files.id, fileId));
+    const adminId = await userId("admin@sc.test");
+    const { archived } = await archiveCurrentPublications(handle.db, {
+      projectId: pid,
+      tree: await FolderTree.load(handle.db, pid),
+      archiveFolderId: arch.body.id,
+      containerId: row!.containerId,
+      newStorageKey: "another-version",
+      targetFolderId: pub.body.id,
+      targetName: "yayin.pdf",
+      review: { id: randomUUID(), code: null, number: 1, createdBy: adminId },
+      actorId: adminId,
+    });
+    expect(archived).toHaveLength(1);
+    const [copy] = await handle.db.select().from(files).where(eq(files.id, archived[0]!.fileId));
+    expect(copy!.folderId).not.toBe(pub.body.id);
+    expect(copy!.securityClass).toBe("sensitive");
+  });
+
+  it("a file raised on its own stays hidden in locations, assets, work links and the OpenCDE picker", async () => {
+    const viewerUser = (await handle.db.select().from(users).where(eq(users.email, "viewer@sc.test")))[0]!;
+    const viewerAccess = await projectAccess(handle.db, pid, { id: viewerUser.id, email: viewerUser.email, name: viewerUser.name, isAdmin: false, companyId: null });
+    const notVersion = (await admin.get(`${P()}/files/${notFileId}`)).body.latest.id;
+    // Work links.
+    await expect(checkLinkTarget(handle.db, viewerAccess, { kind: "file_version", targetId: notVersion }, null)).rejects.toMatchObject({ status: 404 });
+    const planVersion = (await admin.get(`${P()}/files/${planFileId}`)).body.latest.id;
+    await expect(checkLinkTarget(handle.db, viewerAccess, { kind: "file_version", targetId: planVersion }, null)).resolves.toBeUndefined();
+    // Locations: the link label is withheld and the viewer cannot link it.
+    const loc = await admin.post(`${P()}/locations`, { name: "Kat 1" });
+    expect(loc.status, JSON.stringify(loc.body)).toBe(200);
+    expect((await admin.put(`${P()}/location-links`, { kind: "file", targetId: notFileId, locationId: loc.body.id })).status).toBe(200);
+    const links = await viewer.get(`${P()}/location-links?targetId=${notFileId}`);
+    expect(JSON.stringify(links.body)).not.toContain("not.txt");
+    expect((await viewer.put(`${P()}/location-links`, { kind: "file", targetId: notFileId, locationId: loc.body.id })).status).toBe(404);
+    // Assets: the document is not linked by someone who cannot see it, nor listed for them.
+    const asset = await admin.post(`${P()}/assets`, { code: "PANO-1", name: "Pano", documentFileIds: [notFileId, planFileId] });
+    expect(asset.status, JSON.stringify(asset.body)).toBe(200);
+    const list = await editor.get(`${P()}/assets`);
+    const docs = JSON.stringify(list.body);
+    expect(docs).toContain("plan.txt");
+    expect(docs).not.toContain("not.txt");
+    expect((await editor.post(`${P()}/assets`, { code: "PANO-2", name: "Pano 2", documentFileIds: [notFileId] })).status).toBe(404);
+    // OpenCDE document picker (select documents) of the viewer.
+    const token = newToken("api");
+    await handle.db.insert(tokens).values({ userId: viewerUser.id, kind: "api", name: "picker", tokenHash: hashToken(token), scope: "read", projectIds: null });
+    const start = await app.inject({
+      method: "POST",
+      url: "/documents/1.0/select-documents",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { callback: { url: "http://127.0.0.1:53111/cde-callback", expires_in: 600 } },
+    });
+    expect(start.statusCode, start.body).toBe(200);
+    const key = new URL(start.json().select_documents_url).searchParams.get("key")!;
+    const picked = await viewer.get(`/opencde/sessions/${key}/projects/${pid}/documents?q=txt`);
+    expect(picked.status, JSON.stringify(picked.body)).toBe(200);
+    const names = picked.body.map((r: { name: string }) => r.name);
+    expect(names).toContain("plan.txt");
+    expect(names).not.toContain("not.txt");
   });
 
   it("a class still used by a folder or file cannot be removed from the list", async () => {

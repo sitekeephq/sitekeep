@@ -67,10 +67,22 @@ async function save(db: Db, userId: string, projectId: string, set: Partial<Omit
     .onConflictDoUpdate({ target: [todaySummaries.userId, todaySummaries.projectId], set });
 }
 
-/** The summary is written in the reader's language: a language switch makes it due again. */
+/**
+ * The summary is written in the reader's language: the stamp starts with it ("tr:<hash>"), so a
+ * summary of another language is neither shown nor kept waiting 15 minutes after a switch (#289).
+ */
 function summaryStamp(input: CompactInput, lang: string | undefined): string {
-  return inputStamp(`${lang ?? DEFAULT_LANGUAGE}\n${input.text}`);
+  const code = lang ?? DEFAULT_LANGUAGE;
+  return `${code}:${inputStamp(`${code}\n${input.text}`)}`;
 }
+
+/** The language a stored summary was written in; rows from before the prefix have none. */
+export function stampLanguage(stamp: string | null | undefined): string | null {
+  const i = stamp?.indexOf(":") ?? -1;
+  return i > 0 ? stamp!.slice(0, i) : null;
+}
+
+const sameLanguage = (row: Row | undefined, stamp: string) => stampLanguage(row?.stamp) === stampLanguage(stamp);
 
 const lastFailed = (row: Row | undefined) => !!row?.error && (!row.generatedAt || (row.errorAt ?? new Date(0)) > row.generatedAt);
 
@@ -82,6 +94,9 @@ export function summaryDue(row: Row | undefined, stamp: string, now: Date, manua
   const changed = !row?.bullets?.length || row.stamp !== stamp;
   if (manual) return changed || lastFailed(row);
   if (!changed) return false;
+  // Another language: the automatic summary is on screen until this one is written (after a
+  // failure the 15 minutes hold again).
+  if (!sameLanguage(row, stamp) && !lastFailed(row)) return true;
   return !row?.attemptedAt || now.getTime() - row.attemptedAt.getTime() >= TODAY_SUMMARY_MIN_INTERVAL_MS;
 }
 
@@ -144,9 +159,9 @@ async function openQueueTask(db: Db, userId: string, projectId: string): Promise
 }
 
 function toDto(row: Row | undefined, o: { auto: TodaySummaryDto["auto"]; mode: TodaySummaryAi; stamp: string; today: string; key: string; queueTask: TodaySummaryDto["queueTask"] }): TodaySummaryDto {
-  // Only today's AI summary is shown (yesterday's would talk about another day).
+  // Only today's AI summary in the reader's language is shown (yesterday's would talk about another day).
   const ai =
-    o.mode !== "off" && row?.bullets?.length && row.generatedAt && todayIso(row.generatedAt) === o.today
+    o.mode !== "off" && row?.bullets?.length && row.generatedAt && todayIso(row.generatedAt) === o.today && sameLanguage(row, o.stamp)
       ? {
           bullets: row.bullets,
           generatedAt: row.generatedAt.toISOString(),

@@ -43,6 +43,54 @@ function nextNightBackup(): Date {
   return today.getTime() > Date.now() ? today : atHour(2, 0, 1);
 }
 
+/**
+ * The server's own backup reports here: deploy/backup-db.sh (or any host cron) writes this JSON after each run,
+ * { "lastSuccessAt", "lastError", "nextAt", "schedule", "copies" }. No file = no schedule. docs/onprem/backups.md
+ */
+export function backupStatusFile(env = process.env): string {
+  return env.SITEKEEP_BACKUP_STATUS_FILE || "/data/backup-status.json";
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/** "02:30 UTC" → the next 02:30 UTC after now; anything else → null. */
+function nextDailyRun(schedule: string | null, now: number): string | null {
+  const m = schedule?.match(/^(\d{1,2}):(\d{2})\s*UTC$/i);
+  if (!m) return null;
+  const [h, min] = [Number(m[1]), Number(m[2])];
+  if (h > 23 || min > 59) return null;
+  const d = new Date(now);
+  d.setUTCHours(h, min, 0, 0);
+  if (d.getTime() <= now) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString();
+}
+
+export function readBackupStatus(file = backupStatusFile(), now = Date.now()): AdminStatusDto["backup"] {
+  const none = { scheduled: false, lastSuccessAt: null, lastError: null, nextAt: null };
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  } catch {
+    return none;
+  }
+  const iso = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
+  const lastSuccessAt = iso(raw.lastSuccessAt);
+  const schedule = typeof raw.schedule === "string" && raw.schedule.trim() ? raw.schedule.trim().slice(0, 40) : null;
+  let nextAt = iso(raw.nextAt) ?? nextDailyRun(schedule, now);
+  if (!nextAt && lastSuccessAt) nextAt = new Date(Date.parse(lastSuccessAt) + DAY_MS).toISOString();
+  const lastError = typeof raw.lastError === "string" && raw.lastError.trim() ? raw.lastError.trim().slice(0, 500) : null;
+  return {
+    scheduled: true,
+    lastSuccessAt,
+    lastError,
+    nextAt,
+    source: "host",
+    copies: typeof raw.copies === "number" && raw.copies >= 0 ? Math.floor(raw.copies) : null,
+    schedule,
+    stale: !lastSuccessAt || now - Date.parse(lastSuccessAt) > 26 * 3600 * 1000,
+  };
+}
+
 /** The running version: the release build's SITEKEEP_VERSION (what /api/v1/app-info reports), else apps/server/package.json. */
 export function packageVersion(): string | null {
   const built = appVersion();
@@ -104,12 +152,12 @@ export async function adminStatus(deps: AppDeps): Promise<AdminStatusDto> {
   const storageRoot = deps.storage.scratchDir;
   const disk = await diskOf(storageRoot);
   const storage = await storageStatus(deps.storage);
-  const backup = { scheduled: false, lastSuccessAt: null, lastError: null, nextAt: null };
-  // No backup schedule on a fresh install is not a warning: the backup job is not wired to the queue yet.
+  // No status file (fresh install) is not a warning; a reported backup that failed or is older than 26 h is.
+  const backup = readBackupStatus();
   const kill = killSwitchOn();
   let level: StatusLevel = "ok";
   if (!databaseOk || !storage.ok || (disk && disk.usedRatio >= 0.95)) level = "danger";
-  else if ((disk && disk.usedRatio >= 0.8) || kill || tallies.failed > 0) level = "warn";
+  else if ((disk && disk.usedRatio >= 0.8) || kill || tallies.failed > 0 || (backup.scheduled && (backup.stale || backup.lastError))) level = "warn";
 
   const live: AdminStatusDto = {
     level,

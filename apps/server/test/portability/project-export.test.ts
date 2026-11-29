@@ -30,6 +30,7 @@ import {
   projectCdeSettings,
   projectMembers,
   projectRoles,
+  projectSecurityClasses,
   projects,
   users,
 } from "../../src/db/schema.js";
@@ -89,6 +90,7 @@ async function client(inst: Install, email: string) {
     get: (u: string) => call("GET", u),
     post: (u: string, p?: unknown) => call("POST", u, p ?? {}),
     put: (u: string, p: unknown) => call("PUT", u, p),
+    patch: (u: string, p: unknown) => call("PATCH", u, p),
     del: (u: string) => call("DELETE", u),
     upload: (url: string, name: string, content: string) => multipart(url, [{ name: "file", value: content, fileName: name }]),
     multipart,
@@ -181,6 +183,18 @@ describe("full project export", () => {
     expect((await admin.put(`${P()}/folders/${F.published}/permissions`, { entries: [{ subjectType: "user", subjectId: e!.id, level: "edit" }] })).status).toBe(200);
 
     expect((await eda.post(`${P()}/issues`, { title: "Clash at grid A-3", description: "Duct through beam" })).status).toBe(200);
+  });
+
+  it("sets security classes (#279): a renamed class with an allowed role, a folder and a file class", async () => {
+    const [arc] = await A.handle.db.select().from(projectRoles).where(and(eq(projectRoles.projectId, pid), eq(projectRoles.name, "ARC")));
+    const classes = (await admin.get(`${P()}/security-classes`)).body as { code: string }[];
+    const saved = await admin.put(`${P()}/security-classes`, {
+      classes: classes.map((c) => (c.code === "internal" ? { ...c, name: "Firma İçi", allowedRoleIds: [arc!.id] } : c)),
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect((await admin.patch(`${P()}/folders/${F.published}`, { securityClass: "internal" })).status).toBe(200);
+    const [docP] = await A.handle.db.select().from(files).where(and(eq(files.projectId, pid), eq(files.name, "DOC-P.txt")));
+    expect((await admin.patch(`${P()}/files/${docP!.id}`, { securityClass: "internal" })).status).toBe(200);
   });
 
   it("is for project administrators only", async () => {
@@ -345,6 +359,16 @@ describe("restore into another installation", () => {
     expect(teamFolder.ownerTeamId).toBe(team!.id);
     const [cde] = await db.select().from(projectCdeSettings).where(eq(projectCdeSettings.projectId, newPid));
     expect(cde).toMatchObject({ wipPolicy: "team_only", adminSeesWip: false });
+
+    // Security classes (#279): the list with its allowed role remapped, the folder's and the file's class.
+    const classes = await db.select().from(projectSecurityClasses).where(eq(projectSecurityClasses.projectId, newPid));
+    const internal = classes.find((c) => c.code === "internal")!;
+    expect(classes.map((c) => c.code).sort()).toEqual(["internal", "open", "sensitive"]);
+    expect(internal).toMatchObject({ name: "Firma İçi", restrictShare: true, allowedRoleIds: [team!.id] });
+    expect(fs.find((f) => f.state === "published")!.securityClass).toBe("internal");
+    expect(teamFolder.securityClass).toBeNull();
+    expect(fl.find((f) => f.name === "DOC-P.txt")!.securityClass).toBe("internal");
+    expect(doc1.securityClass).toBeNull();
 
     // Members by e-mail (case-insensitive): Pelin as project administrator; Eda and the source admin are reported.
     const [pel] = await db.select().from(users).where(eq(users.email, "PA@7d.test"));

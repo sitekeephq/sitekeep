@@ -200,6 +200,7 @@ async function build(deps: ExportJobDeps, row: ExportRow, lang: string): Promise
             containerId: e.file.containerId,
             cdeState: e.state,
             cdeStatus: e.file.cdeStatus,
+            securityClass: e.file.securityClass ?? null,
             currentVersion: e.file.currentVersion,
             createdBy: people.get(e.file.createdBy),
             createdAt: e.file.createdAt.toISOString(),

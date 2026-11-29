@@ -122,6 +122,30 @@ function store(code: string) {
   }
 }
 
+/**
+ * A choice not yet saved in the profile. The profile's language wins at sign-in and on a reload, so
+ * a page left before the save finished would bring the old language back (#289): until the save
+ * is confirmed, this browser's choice is the one sent to the profile instead.
+ */
+const PENDING_KEY = `${LANGUAGE_STORAGE_KEY}.pending`;
+
+export function markLanguagePending(code: string | null): void {
+  try {
+    if (code) localStorage.setItem(PENDING_KEY, code);
+    else localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Private mode: the save is still attempted, only not retried after a reload.
+  }
+}
+
+export function pendingLanguage(): string | null {
+  try {
+    return supportedLanguage(localStorage.getItem(PENDING_KEY));
+  } catch {
+    return null;
+  }
+}
+
 function applyToDocument(code: string) {
   if (typeof document === "undefined") return;
   const meta = languageMeta(code);

@@ -4,7 +4,7 @@
  * through the SDK, Manage sets its RFI, submittal and meeting types.
  */
 import { and, eq } from "drizzle-orm";
-import { checkNumberingPattern, type WorkTypeSettings } from "@sitekeep/shared";
+import { checkNumberingPattern, localizedWorkType, type WorkTypeSettings } from "@sitekeep/shared";
 import type { Db } from "../db/index.js";
 import { workTypes } from "../db/schema.js";
 import { DEFAULT_LANGUAGE } from "../i18n/index.js";
@@ -56,7 +56,8 @@ export async function patchWorkType(
   }
   if (fields !== type.fields) set.fields = fields;
   if (patch.numberingPattern) {
-    const errors = checkNumberingPattern(patch.numberingPattern, fields, lang);
+    // Field tokens may use the English labels of a built-in type too (lifecycle.ts).
+    const errors = checkNumberingPattern(patch.numberingPattern, [...fields, ...localizedWorkType({ ...type, fields }, "en").fields], lang);
     if (errors.length) problems.push(`${patch.numberingPattern}: ${errors.join(" ")}`);
     else set.numberingPattern = patch.numberingPattern;
   }

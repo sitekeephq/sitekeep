@@ -19,25 +19,63 @@ const PRIMARY = [".project-outlet .page-head button.primary", ".project-outlet .
 const FILTERS = [".project-outlet input[type=search]", ".project-outlet .filters", ".project-outlet .toolbar", ".project-outlet select"];
 const LIST = [".project-outlet table", ".project-outlet .list", ".project-outlet .card"];
 
-function steps(module: string, extra: PageTourStep[] = []): PageTourStep[] {
+/**
+ * The common four steps of a module page. `action`: the page's main button is not "new record" (Geri Yükle,
+ * İçe Aktar…), so its step has its own title (`pageTour.<module>.actionTitle`). `list`: page-specific list targets.
+ */
+function steps(module: string, opts: { action?: boolean; list?: string[]; extra?: PageTourStep[] } = {}): PageTourStep[] {
   return [
     { targets: TITLE, titleKey: `pageTour.${module}.title` as PageTourKey, bodyKey: `pageTour.${module}.body` as PageTourKey },
-    { targets: PRIMARY, titleKey: "pageTour.common.create.title", bodyKey: `pageTour.${module}.create` as PageTourKey },
+    {
+      targets: PRIMARY,
+      titleKey: (opts.action ? `pageTour.${module}.actionTitle` : "pageTour.common.create.title") as PageTourKey,
+      bodyKey: `pageTour.${module}.create` as PageTourKey,
+    },
     { targets: FILTERS, titleKey: "pageTour.common.filters.title", bodyKey: "pageTour.common.filters.body" },
-    { targets: LIST, titleKey: "pageTour.common.list.title", bodyKey: `pageTour.${module}.list` as PageTourKey },
-    ...extra,
+    { targets: [...(opts.list ?? []), ...LIST], titleKey: "pageTour.common.list.title", bodyKey: `pageTour.${module}.list` as PageTourKey },
+    ...(opts.extra ?? []),
   ];
 }
 
-/** Page tours by the project section (the path segment after /projects/:pid/). */
+/**
+ * Page tours by the project section (the path segment after /projects/:pid/): every menu page has one
+ * (#289 T6), module pages included; a module that is off has no page, so its tour is never offered.
+ */
 export const PAGE_TOURS: Readonly<Record<string, PageTourStep[]>> = {
+  today: [
+    { targets: TITLE, titleKey: "pageTour.today.title", bodyKey: "pageTour.today.body" },
+    { targets: [".project-outlet .today-summary"], titleKey: "pageTour.today.summary.title", bodyKey: "pageTour.today.summary.body" },
+    { targets: ['[data-tour="today-grid"]'], titleKey: "pageTour.today.cards.title", bodyKey: "pageTour.today.cards.body" },
+    { targets: PRIMARY, titleKey: "pageTour.common.create.title", bodyKey: "pageTour.today.create" },
+  ],
   works: steps("works"),
   issues: steps("issues"),
   reviews: steps("reviews"),
   sheets: steps("sheets"),
   "delivery-plan": steps("deliveryPlan"),
+  forms: steps("forms"),
+  photos: steps("photos", { action: true, list: [".project-outlet .photo-grid"] }),
   coordination: steps("coordination"),
+  "param-changes": steps("paramChanges"),
+  schedule: steps("schedule", { action: true }),
+  contracts: steps("contracts"),
+  quantities: steps("quantities", { action: true }),
+  locations: steps("locations", { action: true }),
+  assets: steps("assets"),
   reports: steps("reports"),
+  bridges: steps("bridges"),
+  spec: steps("spec", { action: true }),
+  deleted: steps("deleted", { action: true }),
+  settings: [
+    { targets: TITLE, titleKey: "pageTour.settings.title", bodyKey: "pageTour.settings.body" },
+    { targets: [".project-outlet .settings-tabs"], titleKey: "pageTour.settings.tabs.title", bodyKey: "pageTour.settings.tabs.body" },
+    { targets: PRIMARY, titleKey: "pageTour.settings.actionTitle", bodyKey: "pageTour.settings.create" },
+    { targets: LIST, titleKey: "pageTour.common.list.title", bodyKey: "pageTour.settings.list" },
+  ],
+  "sistem-durumu": steps("systemStatus", { action: true }),
+  "forma-esitleme": steps("formaSync", { action: true }),
+  delegations: steps("delegations"),
+  "notify-rules": steps("notifyRules", { action: true }),
   files: [
     { targets: ['[data-tour="files-tree"]'], titleKey: "pageTour.files.tree.title", bodyKey: "pageTour.files.tree.body" },
     { targets: ['[data-tour="files-upload"]'], titleKey: "pageTour.files.upload.title", bodyKey: "pageTour.files.upload.body" },
@@ -47,7 +85,8 @@ export const PAGE_TOURS: Readonly<Record<string, PageTourStep[]>> = {
   viewer: [
     { targets: ['[data-tour="viewer-models"]'], titleKey: "pageTour.viewer.models.title", bodyKey: "pageTour.viewer.models.body" },
     { targets: ['[data-tour="viewer-hud"]'], titleKey: "pageTour.viewer.hud.title", bodyKey: "pageTour.viewer.hud.body" },
-    { targets: [".vt-rail", ".vt-cube-host"], titleKey: "pageTour.viewer.tools.title", bodyKey: "pageTour.viewer.tools.body" },
+    // T5: without a model the rail and cube are not there yet; the scene itself still is.
+    { targets: [".vt-rail", ".vt-cube-host", ".viewer-container"], titleKey: "pageTour.viewer.tools.title", bodyKey: "pageTour.viewer.tools.body" },
   ],
 };
 
@@ -62,24 +101,5 @@ export function pageTourStorageKey(userId: string, section: string): string {
   return `cde.pageTour.v1.${userId}.${section}`;
 }
 
-type Rect = { top: number; left: number; width: number; height: number };
-
-/**
- * Where the bubble goes so it never covers the step's target: below it when there is room, else above, else
- * beside; clamped to the viewport with a margin.
- */
-export function bubblePosition(target: Rect, bubble: { width: number; height: number }, viewport: { width: number; height: number }, gap = 12): { top: number; left: number } {
-  const margin = 8;
-  const clampLeft = (x: number) => Math.max(margin, Math.min(x, viewport.width - bubble.width - margin));
-  const clampTop = (y: number) => Math.max(margin, Math.min(y, viewport.height - bubble.height - margin));
-  const below = target.top + target.height + gap;
-  if (below + bubble.height <= viewport.height - margin) return { top: below, left: clampLeft(target.left) };
-  const above = target.top - gap - bubble.height;
-  if (above >= margin) return { top: above, left: clampLeft(target.left) };
-  const right = target.left + target.width + gap;
-  if (right + bubble.width <= viewport.width - margin) return { top: clampTop(target.top), left: right };
-  const left = target.left - gap - bubble.width;
-  if (left >= margin) return { top: clampTop(target.top), left };
-  // No free side (a target as large as the screen): the bottom corner.
-  return { top: viewport.height - bubble.height - margin, left: clampLeft(viewport.width - bubble.width - margin) };
-}
+/** Balloon placement, shared with the product tour (tour-geometry.ts). */
+export { placeBubble as bubblePosition } from "./tour-geometry";

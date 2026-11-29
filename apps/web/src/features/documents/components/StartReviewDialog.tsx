@@ -7,6 +7,7 @@ import { api, type ReviewPreview } from "../../../shared/api/api";
 import { documentsApi } from "../api";
 import { useLoad } from "../../../app/context/project";
 import { Dialog } from "../../../shared/ui/Dialog";
+import { FieldLabel, hintId } from "../../../shared/ui/FieldLabel";
 import { FolderTree } from "./FolderTree";
 import type { ReviewStep } from "./cde/CdeTransitions";
 
@@ -130,12 +131,12 @@ export function StartReviewDialog({
       <div className="muted small">
         {t("startReview.pinned", { count: files.length, files: files.map((f) => `${f.name} (V${f.currentVersion})`).join(", ") })}
       </div>
-      <label>{t("startReview.fields.template")}</label>
+      <FieldLabel htmlFor="review-template" text={t("startReview.fields.template")} hint={t("startReview.hints.template")} />
       {tplError && <p className="error">{tplError}</p>}
       {templates?.length === 0 ? (
         <p className="notice">{t("startReview.noTemplates")}</p>
       ) : (
-        <select value={template?.id ?? ""} onChange={(e) => setTemplateId(e.target.value)}>
+        <select id="review-template" aria-describedby={hintId("review-template")} value={template?.id ?? ""} onChange={(e) => setTemplateId(e.target.value)}>
           {templates?.map((tpl) => (
             <option key={tpl.id} value={tpl.id}>
               {tpl.name}
@@ -148,8 +149,12 @@ export function StartReviewDialog({
           {stageText(template)}
         </div>
       )}
-      <label>{numbered ? t("startReview.fields.subject") : t("startReview.fields.name")}</label>
-      <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t("startReview.namePlaceholder")} />
+      <FieldLabel
+        htmlFor="review-name"
+        text={numbered ? t("startReview.fields.subject") : t("startReview.fields.name")}
+        hint={numbered ? t("startReview.hints.subject") : t("startReview.hints.name")}
+      />
+      <input id="review-name" aria-describedby={hintId("review-name")} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t("startReview.namePlaceholder")} />
       {numbered && (
         <div className="small" style={{ marginTop: 4 }}>
           <Trans
@@ -165,9 +170,9 @@ export function StartReviewDialog({
           {resolvedSteps.map((s) => `${s.name}: ${s.resolvedBy!.attribute} = ${s.resolvedBy!.values.join(", ")}`).join(" · ")}
         </div>
       )}
-      <label>{t("startReview.fields.note")}</label>
-      <textarea value={note} onChange={(e) => setNote(e.target.value)} style={{ minHeight: 60 }} />
-      <label className="row" style={{ color: "var(--text)", fontSize: 13 }}>
+      <FieldLabel htmlFor="review-note" text={t("startReview.fields.note")} hint={t("startReview.hints.note")} />
+      <textarea id="review-note" aria-describedby={hintId("review-note")} value={note} onChange={(e) => setNote(e.target.value)} style={{ minHeight: 60 }} />
+      <label className="row" style={{ color: "var(--text)", fontSize: 13 }} title={t("startReview.hints.copy")}>
         <input type="checkbox" style={{ width: "auto" }} checked={copy} onChange={(e) => setCopy(e.target.checked)} />
         {t("startReview.options.copy")}
       </label>

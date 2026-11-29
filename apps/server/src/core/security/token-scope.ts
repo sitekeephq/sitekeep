@@ -65,7 +65,8 @@ export function enforceTokenScope(req: FastifyRequest) {
   if (!token || (token.kind !== "api" && token.kind !== "oauth")) return;
   const route = req.routeOptions.url ?? req.url.split("?")[0]!;
   const method = req.method.toUpperCase();
-  const reading = method === "GET" || method === "HEAD";
+  // The WebDAV view (webdav/routes.ts) reads with OPTIONS and PROPFIND too; its writes (PUT, LOCK, MOVE …) need a write key.
+  const reading = method === "GET" || method === "HEAD" || (route.startsWith("/api/v1/dav") && (method === "PROPFIND" || method === "OPTIONS"));
 
   if (CONSENT.test(route)) throw forbidden(msg("errors:tokenScope.consentSessionOnly"));
 

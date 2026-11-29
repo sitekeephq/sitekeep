@@ -5,7 +5,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { splitExtension, type IdsReportDto } from "@sitekeep/shared";
+import { splitExtension, type IdsReportDto, type IdsSpecResult } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import { FolderTree, isUuid, projectAccess, userNames, type AuthUser } from "../../core/security/access.js";
 import { audit } from "../../core/platform/audit.js";
@@ -14,7 +14,8 @@ import { fileVersions, files, idsReports } from "../../db/schema.js";
 import { badRequest, notFound } from "../../core/platform/http.js";
 import { requireModule } from "../../projects/modules.js";
 import { loadVersion, requireView } from "../../modules/documents/files.js";
-import { msg, tReq } from "../../i18n/index.js";
+import { currentLanguage, msg, requestLanguage, tReq } from "../../i18n/index.js";
+import { renderStoredText } from "../../jobs/job-text.js";
 
 type ReportRow = typeof idsReports.$inferSelect;
 
@@ -65,6 +66,7 @@ export async function idsRoutes(api: FastifyInstance, { db, jobs }: AppDeps) {
   api.get<{ Params: { pid: string; rid: string } }>("/projects/:pid/ids-reports/:rid/csv", async (req, reply) => {
     const { row, info } = await loadReport(db, req.params.pid, req.params.rid, req.user!);
     const t = tReq(req);
+    const lang = requestLanguage(req);
     const lines = [
       [
         t("coordination:csv.specification"),
@@ -79,7 +81,7 @@ export async function idsRoutes(api: FastifyInstance, { db, jobs }: AppDeps) {
       ],
     ];
     const statusTr = { pass: t("coordination:csv.statusPass"), fail: t("coordination:csv.statusFail"), skipped: t("coordination:csv.statusSkipped") } as const;
-    for (const s of row.specs) {
+    for (const s of shownSpecs(row.specs, lang)) {
       const base = [s.name, statusTr[s.status], String(s.applicable), String(s.passed), String(s.failed)];
       if (!s.failures.length) lines.push([...base, "", "", "", s.note ?? ""]);
       for (const f of s.failures) lines.push([...base, f.globalId, f.ifcClass, f.name ?? "", f.reasons.join("; ")]);
@@ -98,6 +100,15 @@ export async function idsRoutes(api: FastifyInstance, { db, jobs }: AppDeps) {
     await db.delete(idsReports).where(eq(idsReports.id, row.id));
     return { ok: true };
   });
+}
+
+/** Reasons and notes of a stored report in the reader's language (jobs/job-text.ts, #289). */
+function shownSpecs(specs: IdsSpecResult[], lang: string): IdsSpecResult[] {
+  return specs.map((s) => ({
+    ...s,
+    note: renderStoredText(s.note, lang) ?? undefined,
+    failures: s.failures.map((f) => ({ ...f, reasons: f.reasons.map((x) => renderStoredText(x, lang)) })),
+  }));
 }
 
 function csvCell(v: string): string {
@@ -146,9 +157,9 @@ function toDto(r: ReportRow, info: Awaited<ReturnType<typeof versionInfo>>, name
     ifcFileName: ifc?.file.name ?? null,
     ifcVersion: ifc?.version.version ?? null,
     status: r.status,
-    error: r.error,
+    error: renderStoredText(r.error, currentLanguage()),
     title: r.title,
-    specs: r.specs,
+    specs: shownSpecs(r.specs, currentLanguage()),
     totals: r.totals ?? null,
     createdBy: r.createdBy,
     createdByName: r.createdBy ? names.get(r.createdBy) : undefined,

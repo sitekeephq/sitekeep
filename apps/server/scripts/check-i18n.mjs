@@ -7,6 +7,8 @@
 //     a default name stored as data, a log line);
 //   - a whole file with `// i18n-ok-file: <reason>` in its first lines (a prompt library, demo data).
 // The `*_LABELS_TR` tables of packages/shared are skipped: they are the Turkish enum labels (§5).
+// A marker without a reason is itself a finding; every text a marker lets through is listed in
+// the output (CI), with its reason (#289).
 //
 // Run: npm test -w @sitekeep/server (test/i18n/i18n.test.ts) or node apps/server/scripts/check-i18n.mjs [dir]
 import fs from "node:fs";
@@ -29,22 +31,43 @@ function* walk(dir) {
   }
 }
 
+/** The `i18n-ok` marker of a line: null without one; `reason` empty when it gives none. */
+export function i18nMarker(line) {
+  const m = /i18n-ok(?!-file)(?::\s*(.*))?/.exec(line ?? "");
+  if (!m) return null;
+  return { reason: (m[1] ?? "").replace(/\s*\*\/.*$/, "").trim() };
+}
+
 function checkFile(file, root) {
   const src = fs.readFileSync(file, "utf8");
   const rel = path.relative(root, file).replace(/\\/g, "/");
-  if (/^\s*\/\/ i18n-ok-file:/m.test(src.split("\n").slice(0, 15).join("\n"))) return [];
+  const fileMark = /^\s*\/\/ i18n-ok-file:\s*(.*)$/m.exec(src.split("\n").slice(0, 15).join("\n"));
+  if (fileMark?.[1]?.trim()) return { problems: [], marked: [`${rel}  whole file  (${fileMark[1].trim()})`] };
+  if (fileMark) return { problems: [`${rel}  i18n-ok-file without a reason ("i18n-ok-file: <reason>")`], marked: [] };
   const lines = src.split("\n");
   let ast;
   try {
     ast = parseSync(file, src, { lang: "ts" }).program;
   } catch (e) {
-    return [`${rel}: could not parse (${e.message})`];
+    return { problems: [`${rel}: could not parse (${e.message})`], marked: [] };
   }
   const problems = [];
+  const marked = [];
+  const reasonless = new Set();
   const report = (node, text) => {
     const line = src.slice(0, node.start).split("\n").length;
-    if (lines[line - 1]?.includes("i18n-ok")) return;
-    problems.push(`${rel}:${line}  "${text.trim().replace(/\s+/g, " ").slice(0, 90)}"`);
+    const shown = `"${text.trim().replace(/\s+/g, " ").slice(0, 90)}"`;
+    const marker = i18nMarker(lines[line - 1]);
+    if (marker?.reason) {
+      marked.push(`${rel}:${line}  ${shown}  (${marker.reason})`);
+      return;
+    }
+    if (marker) {
+      if (!reasonless.has(line)) problems.push(`${rel}:${line}  i18n-ok without a reason ("i18n-ok: <reason>")`);
+      reasonless.add(line);
+      return;
+    }
+    problems.push(`${rel}:${line}  ${shown}`);
   };
   const visit = (node, parent, key) => {
     if (!node || typeof node !== "object") return;
@@ -65,21 +88,33 @@ function checkFile(file, root) {
     for (const k of Object.keys(node)) if (k !== "type" && k !== "start" && k !== "end" && node[k] && typeof node[k] === "object") visit(node[k], node, k);
   };
   visit(ast, null, null);
-  return problems;
+  // A marker gives its reason even where nothing needs it yet.
+  lines.forEach((text, i) => {
+    const marker = i18nMarker(text);
+    if (marker && !marker.reason && !reasonless.has(i + 1)) problems.push(`${rel}:${i + 1}  i18n-ok without a reason ("i18n-ok: <reason>")`);
+  });
+  return { problems, marked };
 }
 
+/** `problems`: Turkish texts to move to the locales; `marked`: texts an `i18n-ok: <reason>` lets through. */
 export function findServerTexts(root = SERVER_SRC) {
   const problems = [];
+  const marked = [];
   let files = 0;
   for (const file of walk(root)) {
     files++;
-    problems.push(...checkFile(file, root));
+    const r = checkFile(file, root);
+    problems.push(...r.problems);
+    marked.push(...r.marked);
   }
-  return { files, problems };
+  return { files, problems, marked };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const { files, problems } = findServerTexts(path.resolve(process.argv[2] ?? SERVER_SRC));
+  const { files, problems, marked } = findServerTexts(path.resolve(process.argv[2] ?? SERVER_SRC));
+  // Every text let through by a marker, so a review (and CI's log) sees what stays Turkish.
+  console.log(`i18n: ${marked.length} marked line(s) (i18n-ok: <reason>):`);
+  for (const m of marked) console.log(`  ${m}`);
   if (problems.length) {
     console.error(`Turkish text in server code (${problems.length}); see docs/architecture/i18n.md §8:`);
     for (const p of problems) console.error(`  ${p}`);

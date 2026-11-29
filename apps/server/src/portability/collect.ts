@@ -28,6 +28,7 @@ import {
   works,
 } from "../db/schema.js";
 import { FolderTree, namingModeOf, type ProjectAccess } from "../core/security/access.js";
+import { loadSecurityClasses } from "../core/security/security-classes.js";
 import { cdeStateOf } from "../cde/state.js";
 import { chunks, folderPathOf, pickFolders, planVersions, type PlannedEntry } from "../closeout/collect.js";
 import { projectTypes, viewerOf } from "../works/work-core.js";
@@ -107,6 +108,8 @@ export async function projectPart(db: Db, a: ProjectAccess) {
         }
       : null,
     namingStandards: standards.map((s) => ({ id: s.id, definition: s.definition })),
+    // Security classes (#279) with their allowed roles (role ids of members.json).
+    securityClasses: await loadSecurityClasses(db, p.id),
   };
 }
 
@@ -130,6 +133,7 @@ export async function foldersPart(db: Db, tree: FolderTree, v: ExportViewer): Pr
       namingStandardId: f.namingStandardId,
       namingMode: namingModeOf(f),
       ownerTeamId: f.ownerTeamId,
+      securityClass: f.securityClass ?? null,
       requireApprovedReview: settings.get(f.id) ?? false,
       createdAt: f.createdAt.toISOString(),
       grants: tree.grants.filter((g) => g.folderId === f.id).map((g) => ({ subjectType: g.subjectType, subjectId: g.subjectId, level: g.level })),

@@ -283,7 +283,7 @@ function ReviewList() {
                   <tr key={r.id} className="clickable" onClick={() => navigate(`/projects/${project.id}/reviews/${r.id}`)}>
                     <td className="muted">
                       {reviewNumber(r)}
-                      {r.external && <div className="small">{t("external.number", { number: r.external.number ?? "?" })}</div>}
+                      {r.external && r.external.number !== r.number && <div className="small">{t("external.number", { number: r.external.number ?? "?" })}</div>}
                     </td>
                     <td>
                       {r.name}
@@ -395,7 +395,7 @@ function ReviewDetail({ reviewId }: { reviewId: string }) {
         <h1 style={{ margin: 0 }}>
           {r.external ? `#${r.number} ${r.name}` : r.code ? (r.code === r.name ? r.code : `${r.code} · ${r.name}`) : `#${r.number} ${r.name}`}
         </h1>
-        {r.external && <span className="badge info">{t("external.number", { number: r.external.number ?? "?" })}</span>}
+        {r.external && r.external.number !== r.number && <span className="badge info">{t("external.number", { number: r.external.number ?? "?" })}</span>}
         <span className={`badge ${STATUS_CLASS[r.status]}`}>{statusLabel("workflowStatus", r.status)}</span>
         {due && <span className={`badge ${due.overdue ? "danger" : ""}`}>{t("chain.due", { date: due.text })}</span>}
         <div className="spacer" />
@@ -939,6 +939,12 @@ function ExternalReview({ external: x }: { external: ReviewExternalInfo }) {
         {x.workflowName ? ` · ${t("external.workflow", { name: x.workflowName })}` : ""}
       </p>
       <dl className="setup-summary-list">
+        {x.createdBy && (
+          <div>
+            <dt>{t("external.createdBy")}</dt>
+            <dd>{x.createdBy.name}</dd>
+          </div>
+        )}
         {x.approvedBy && (
           <div>
             <dt>{t("external.approvedBy")}</dt>
@@ -999,7 +1005,17 @@ function ExternalReview({ external: x }: { external: ReviewExternalInfo }) {
                   {f.versionNumber ? <span className="muted small"> v{f.versionNumber}</span> : null}
                 </td>
                 <td data-label={t("common:fields.status")}>{f.approveStatus ?? "—"}</td>
-                <td className="small">{f.fileVersionId ? t("external.linked") : <span className="badge warn">{t("external.fileWaiting")}</span>}</td>
+                <td className="small">
+                  {!f.fileVersionId ? (
+                    <span className="badge warn">{t("external.fileWaiting")}</span>
+                  ) : f.match === "item" ? (
+                    <span className="badge info">{t("external.linkedOther", { version: f.linkedVersion ?? "?" })}</span>
+                  ) : f.match === "copy" ? (
+                    t("external.linkedCopy")
+                  ) : (
+                    t("external.linked")
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

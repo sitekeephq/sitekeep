@@ -181,14 +181,12 @@ export function fileFieldValues(
   return out;
 }
 
-/** Built-in fields for review number patterns. */
+/** Built-in fields for review number patterns, by their Turkish and English names (#289). */
 export function builtinFields(projectCode: string, now: Date): Record<string, string> {
-  return {
-    Proje: projectCode,
-    Yıl: String(now.getFullYear()),
-    Ay: String(now.getMonth() + 1).padStart(2, "0"),
-    Gün: String(now.getDate()).padStart(2, "0"),
-  };
+  const year = String(now.getFullYear());
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return { Proje: projectCode, Project: projectCode, Yıl: year, Year: year, Ay: month, Month: month, Gün: day, Day: day };
 }
 
 export interface FileFields {

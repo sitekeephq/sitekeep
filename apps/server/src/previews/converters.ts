@@ -3,8 +3,9 @@
  * - LibreOffice (MPL-2.0) headless: office files → PDF, optional last-resort converter (office files
  *   are viewed in the browser; see office/converters.ts for ONLYOFFICE / Collabora / Gotenberg)
  * - LibreDWG dwg2dxf (GPL-3.0): DWG → DXF
+ * - sitekeep-dwg (tools/dwg-acadrust, on acadrust, MPL-2.0): DWG → DXF, opt-in (CDE_DWG_CONVERTER)
  *
- * Paths: CDE_SOFFICE_PATH / CDE_DWG2DXF_PATH, else common install paths, else PATH.
+ * Paths: CDE_SOFFICE_PATH / CDE_DWG2DXF_PATH / CDE_ACADRUST_PATH, else common install paths, else PATH.
  * One conversion at a time, each in its own temp directory (LibreOffice also gets its own user
  * profile there, so a running desktop LibreOffice or a stale lock does not block it).
  */
@@ -22,6 +23,19 @@ const t = tFor(DEFAULT_LANGUAGE);
 
 export const SOFFICE_HINT = t("previews:converter.sofficeHint");
 export const DWG2DXF_HINT = t("previews:converter.dwg2dxfHint");
+export const ACADRUST_HINT = t("previews:converter.acadrustHint");
+
+/**
+ * Which program reads DWG files (CDE_DWG_CONVERTER):
+ * - libredwg (default): LibreDWG dwg2dxf
+ * - acadrust: sitekeep-dwg (acadrust); keeps HELIX, ACAD_TABLE, ARC_DIMENSION and dynamic-block content
+ * - auto: sitekeep-dwg when installed, LibreDWG when it is missing or fails on a drawing
+ */
+export type DwgConverterChoice = "libredwg" | "acadrust" | "auto";
+export function dwgConverterChoice(env: NodeJS.ProcessEnv = process.env): DwgConverterChoice {
+  const v = env.CDE_DWG_CONVERTER?.trim().toLowerCase();
+  return v === "acadrust" || v === "auto" ? v : "libredwg";
+}
 
 /** The converter binary is not installed: the preview becomes "unavailable", not "failed". */
 export class ConverterUnavailableError extends Error {
@@ -95,6 +109,9 @@ export type ProcessRunner = (command: string, args: string[], opts: RunOptions) 
 export interface ConvertersOptions {
   sofficePath?: string | null;
   dwg2dxfPath?: string | null;
+  acadrustPath?: string | null;
+  /** Default: CDE_DWG_CONVERTER. */
+  dwgConverter?: DwgConverterChoice;
   runner?: ProcessRunner;
   /** Max time for one conversion (default 180 s, CDE_CONVERT_TIMEOUT_MS). */
   timeoutMs?: number;
@@ -163,6 +180,26 @@ export function findDwg2dxf(env: NodeJS.ProcessEnv = process.env): Found {
   if (auto) return { path: auto, source: "auto" };
   const p = onPath(process.platform === "win32" ? ["dwg2dxf.exe"] : ["dwg2dxf"], env);
   return p ? { path: p, source: "path" } : null;
+}
+
+/** Finds sitekeep-dwg (acadrust): CDE_ACADRUST_PATH, the image's path, PATH. */
+export function findAcadrust(env: NodeJS.ProcessEnv = process.env): Found {
+  const fromEnv = env.CDE_ACADRUST_PATH?.trim();
+  if (fromEnv) return isFile(fromEnv) ? { path: fromEnv, source: "env" } : null;
+  const candidates = process.platform === "win32" ? [] : ["/usr/local/bin/sitekeep-dwg", "/opt/acadrust/bin/sitekeep-dwg"];
+  const auto = candidates.find(isFile);
+  if (auto) return { path: auto, source: "auto" };
+  const p = onPath(process.platform === "win32" ? ["sitekeep-dwg.exe"] : ["sitekeep-dwg"], env);
+  return p ? { path: p, source: "path" } : null;
+}
+
+/** The JSON line sitekeep-dwg prints (tools/dwg-acadrust/src/main.rs). */
+interface AcadrustSummary {
+  ok: boolean;
+  error?: string;
+  entities?: Record<string, number>;
+  skippedRecords?: number;
+  recoveredErrors?: number;
 }
 
 /** Default runner: spawn without a shell, kill the whole process tree on timeout. */
@@ -246,6 +283,16 @@ export class Converters {
     return findDwg2dxf(this.env);
   }
 
+  private acadrust(): Found {
+    if (this.opts.acadrustPath !== undefined) return this.opts.acadrustPath ? { path: this.opts.acadrustPath, source: "env" } : null;
+    return findAcadrust(this.env);
+  }
+
+  /** The DWG reader in use (CDE_DWG_CONVERTER). */
+  dwgConverter(): DwgConverterChoice {
+    return this.opts.dwgConverter ?? dwgConverterChoice(this.env);
+  }
+
   status(): ConvertersDto {
     const one = (f: Found, hint: string): ConverterStatusDto => ({
       available: !!f,
@@ -253,7 +300,12 @@ export class Converters {
       source: f?.source ?? null,
       hint: f ? "Kurulu." : hint,
     });
-    return { soffice: one(this.soffice(), SOFFICE_HINT), dwg2dxf: one(this.dwg2dxf(), DWG2DXF_HINT) };
+    return {
+      soffice: one(this.soffice(), SOFFICE_HINT),
+      dwg2dxf: one(this.dwg2dxf(), DWG2DXF_HINT),
+      acadrust: one(this.acadrust(), ACADRUST_HINT),
+      dwgConverter: this.dwgConverter(),
+    };
   }
 
   /** One conversion at a time (LibreOffice is heavy; dwg2dxf can use a lot of memory). */
@@ -334,7 +386,47 @@ export class Converters {
    * lines dwg2dxf wrote and, of those, the ones about drawing entities: many of those mean
    * entities it could not read (see cadCheck in service.ts).
    */
-  dwgToDxf(inputPath: string, outPath: string): Promise<{ errors: number; entityErrors: number }> {
+  async dwgToDxf(inputPath: string, outPath: string): Promise<{ errors: number; entityErrors: number; converter: "libredwg" | "acadrust" }> {
+    const choice = this.dwgConverter();
+    const ar = choice === "libredwg" ? null : this.acadrust();
+    if (choice === "acadrust" && !ar) throw new ConverterUnavailableError(ACADRUST_HINT);
+    if (ar) {
+      try {
+        return await this.acadrustToDxf(ar.path, inputPath, outPath);
+      } catch (err) {
+        // auto: LibreDWG reads what acadrust could not (when it is installed).
+        if (choice === "acadrust" || !this.dwg2dxf()) throw err;
+        (this.opts.warn ?? console.warn)(`sitekeep-dwg failed, LibreDWG used: ${err instanceof Error ? err.message : String(err)}`); // i18n-ok: log line
+      }
+    }
+    return { ...(await this.libredwgToDxf(inputPath, outPath)), converter: "libredwg" };
+  }
+
+  /** sitekeep-dwg (acadrust). Skipped source records count as entity errors (they may be drawn objects). */
+  private acadrustToDxf(bin: string, inputPath: string, outPath: string): Promise<{ errors: number; entityErrors: number; converter: "acadrust" }> {
+    return this.serial(() =>
+      this.withTempDir(async (dir) => {
+        const src = path.join(dir, "input.dwg");
+        await copyFile(inputPath, src);
+        const out = path.join(dir, "output.dxf");
+        const r = await this.run(bin, ["--failsafe", src, out], dir);
+        let summary: AcadrustSummary | null = null;
+        try {
+          summary = JSON.parse(r.stdout.trim().split(/\r?\n/).pop() ?? "") as AcadrustSummary;
+        } catch {
+          /* no summary: the output decides */
+        }
+        if (r.code !== 0 || !summary?.ok || !existsSync(out) || (await stat(out)).size === 0) {
+          throw new Error(t("previews:converter.dwgFailed", { code: r.code, detail: tail(summary?.error ?? (r.stderr || r.stdout)) }).trim());
+        }
+        await copyFile(out, outPath);
+        const skipped = summary.skippedRecords ?? 0;
+        return { errors: skipped + (summary.recoveredErrors ?? 0), entityErrors: skipped, converter: "acadrust" as const };
+      }),
+    );
+  }
+
+  private libredwgToDxf(inputPath: string, outPath: string): Promise<{ errors: number; entityErrors: number }> {
     const bin = this.dwg2dxf();
     if (!bin) return Promise.reject(new ConverterUnavailableError(DWG2DXF_HINT));
     return this.serial(() =>

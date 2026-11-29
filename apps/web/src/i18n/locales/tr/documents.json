@@ -298,6 +298,13 @@
     "missing": "eksik: {{fields}}",
     "actions": {
       "start": "Başlat"
+    },
+    "hints": {
+      "template": "İncelemenin hangi adımlardan ve kimlerden geçeceğini belirler. Şablonlar Proje Ayarları → İş Akışları'nda tanımlanır.",
+      "name": "İncelemeyi listelerde ve bildirimlerde tanımak için kısa bir ad. Tek dosyada dosya adı önerilir.",
+      "subject": "İncelemenin konusu; numaranın yanında listede ve bildirimlerde görünür.",
+      "note": "İnceleyenlere iletilecek açıklama: neye bakılmalı, ne değişti.",
+      "copy": "İnceleme onaylanınca dosyaların kopyası seçtiğiniz klasöre konur."
     }
   },
   "deleted": {
@@ -563,7 +570,12 @@
     "newFolder": "yeni klasör",
     "nameOk": "Ad geçerli",
     "requiredOk": "Dolu",
-    "suggestionsLimited": "İlk {{count}} PDF'in anteti okundu ({{total}} PDF var)."
+    "suggestionsLimited": "İlk {{count}} PDF'in anteti okundu ({{total}} PDF var).",
+    "hints": {
+      "suitability": "ISO 19650 uygunluk kodu: dosyanın ne amaçla paylaşıldığını gösterir (ör. S2 bilgi için, S4 onay için). Listede klasörün durumuna uyan kodlar var.",
+      "revision": "Bu versiyonun revizyon kodu (ör. P01.01, C02). Alan proje kuralının önerdiği sıradaki revizyonla dolar; yalnız gerekirse değiştirin.",
+      "comment": "Bu versiyonda neyin değiştiğini kısaca yazın. Versiyon geçmişinde ve bildirimlerde görünür."
+    }
   },
   "grid": {
     "sortBy": "{{column}} sırala",

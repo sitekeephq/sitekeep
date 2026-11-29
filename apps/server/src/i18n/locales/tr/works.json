@@ -215,5 +215,26 @@
       "dueDate": "Termin",
       "created": "Oluşturma"
     }
+  },
+  "events": {
+    "itemsSubmitted_one": "{{count}} kalem onaya gönderildi",
+    "itemsSubmitted_other": "{{count}} kalem onaya gönderildi",
+    "revising": "Rev {{rev}} hazırlanıyor",
+    "fromItems": "Kalemlerden güncellendi",
+    "autoFromWork": "{{number}} akışı tamamlanınca otomatik oluşturuldu",
+    "autoFromReview": "İnceleme #{{number}} tamamlanınca otomatik oluşturuldu",
+    "autoNoteFromReview": "İnceleme #{{number}} sonucu otomatik oluşturuldu.",
+    "transmittalLinked": "Gönderim formu: {{number}}",
+    "answeredBy": "{{number}} ile cevaplandı",
+    "replyTo": "{{number}} sayılı yazıya cevap",
+    "replyDraft": "Cevap taslağı: {{number}}",
+    "mailSent": "E-posta sunucudan gönderildi",
+    "mailMarked": "E-posta gönderildi olarak işaretlendi"
+  },
+  "versionComments": {
+    "cover": "{{number}} gönderim formu kapak sayfası",
+    "letter": "{{number}} resmi yazı",
+    "source": "{{number}} kaynak dosyası",
+    "approvedCopy": "İnceleme {{review}} ile onaylandı (kaynak V{{version}})"
   }
 }

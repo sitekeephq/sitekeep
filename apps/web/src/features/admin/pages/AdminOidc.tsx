@@ -133,8 +133,8 @@ export function AdminOidcSection() {
   );
 }
 
-const ID_EXAMPLE = "entra"; // i18n-ok
-const DOMAINS_EXAMPLE = "contoso.com, contoso.com.tr"; // i18n-ok
+const ID_EXAMPLE = "entra"; // i18n-ok: example value, not a text
+const DOMAINS_EXAMPLE = "contoso.com, contoso.com.tr"; // i18n-ok: example domains, not a text
 
 const EMPTY: OidcProviderInput = {
   id: "",

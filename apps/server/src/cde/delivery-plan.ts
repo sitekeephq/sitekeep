@@ -210,6 +210,8 @@ interface MatchedFile {
   suitabilityCode: string | null;
   revisionCode: string | null;
   at: number;
+  /** Own security class (#279): a hidden file's name and link are withheld like a folder without rights. */
+  securityClass: string | null;
 }
 
 interface CodeMatch {
@@ -243,6 +245,7 @@ async function matchCodes(db: Db, projectId: string, tree: FolderTree, norms: st
       containerId: files.containerId,
       documentCode: files.documentCode,
       flag: files.cdeStatus,
+      securityClass: files.securityClass,
       suitabilityCode: fileVersions.suitabilityCode,
       revisionCode: fileVersions.revisionCode,
       at: fileVersions.uploadedAt,
@@ -264,6 +267,7 @@ async function matchCodes(db: Db, projectId: string, tree: FolderTree, norms: st
       suitabilityCode: r.suitabilityCode ?? null,
       revisionCode: r.revisionCode ?? null,
       at: r.at ? r.at.getTime() : 0,
+      securityClass: r.securityClass,
     });
   }
   return out;
@@ -322,7 +326,7 @@ export async function loadDeliveryPlan(db: Db, a: ProjectAccess, opts: { teamId?
     let document: DeliverableDocumentDto | null = null;
     if (best) {
       document = { state: best.state, suitabilityCode: best.suitabilityCode, revisionCode: best.revisionCode };
-      if (tree.permission(a.principal, best.folderId).level !== "none") Object.assign(document, { fileId: best.id, folderId: best.folderId, name: best.name });
+      if (tree.permission(a.principal, best.folderId).level !== "none" && !tree.fileRestricted(a.principal, best, "hideFromOthers")) Object.assign(document, { fileId: best.id, folderId: best.folderId, name: best.name });
     }
     return {
       id: r.id,

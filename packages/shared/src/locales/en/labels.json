@@ -713,6 +713,8 @@
     "BIM": "BIM",
     "bilgi": "For information",
     "onay": "For approval",
-    "uygulama": "For construction"
+    "uygulama": "For construction",
+    "Saha": "Site",
+    "Form": "Form"
   }
 }

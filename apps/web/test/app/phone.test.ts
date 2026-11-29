@@ -129,8 +129,8 @@ describe("DocsCards component (Dokümanlar on phones)", () => {
   it("shows folders as rows and files as cards with icon, name, version, day and badges", () => {
     const html = render({ selectedId: "f1", badges: () => createElement("span", { className: "badge ok" }, "Onaylandı") });
     expect(html).toContain('<ul class="doc-cards" aria-label="Klasör içeriği">');
-    // data-tour-folder: the product tour points at the folder by name.
-    expect(html).toContain('<li class="doc-folder"><button type="button" class="doc-folder-main" data-tour-folder="01 Mimari"><span aria-hidden="true">📁</span><span class="doc-card-name">01 Mimari</span>');
+    // data-tour-folder-id: the product tour points at the folder by id (#289 T1).
+    expect(html).toContain('<li class="doc-folder"><button type="button" class="doc-folder-main" data-tour-folder-id="fo1"><span aria-hidden="true">📁</span><span class="doc-card-name">01 Mimari</span>');
     expect(html).toContain('<span class="badge info">Paylaşılan</span>');
     expect(html).toContain('<li class="doc-card selected">');
     expect(html).toContain('<span class="doc-card-icon" aria-hidden="true">📕</span>');

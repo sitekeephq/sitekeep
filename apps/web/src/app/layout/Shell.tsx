@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PRIVACY_CHANGED_EVENT, privacyApi } from "../../shared/api/api-privacy";
@@ -12,6 +12,8 @@ import { countView, startUsage } from "../../shared/lib/usage";
 
 export function Shell() {
   const { user } = useAuth();
+  // Re-renders on a language switch; the routed page is mounted anew under it (key below).
+  const { i18n } = useTranslation();
   // After the first paint, the most used pages are fetched in the background (#206).
   useEffect(() => prefetchCommonPages(), []);
   // Usage count (#207 §11): only page patterns, only when Gizlilik Merkezi turned it on.
@@ -24,7 +26,11 @@ export function Shell() {
       <TopBar />
       {user?.isAdmin && <KillSwitchBanner />}
       <main className="main">
-        <Outlet />
+        {/* Pages load the server's texts (in the request's language) when they mount: a language
+            switch mounts them again, so nothing stays in the old language until a reload (#289). */}
+        <Fragment key={i18n.language}>
+          <Outlet />
+        </Fragment>
       </main>
       <ShortcutsHost />
       <HelpHost />

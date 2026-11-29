@@ -79,7 +79,12 @@
     "share": "Dış Doküman Bağlantıları",
     "shareLinks_one": "{{count}} bağlantı açık",
     "shareLinks_other": "{{count}} bağlantı açık",
-    "shareManaged": "Yönetim ekranından açılıp kapatılır. Bağlantılar rastgele anahtar taşır (özeti saklanır), süresi dolar, geri alınabilir; indirmeler denetim günlüğündedir"
+    "shareManaged": "Yönetim ekranından açılıp kapatılır. Bağlantılar rastgele anahtar taşır (özeti saklanır), süresi dolar, geri alınabilir; indirmeler denetim günlüğündedir",
+    "webdav": "Masaüstü Görünümü (WebDAV)",
+    "webdavNotes": "Dokümanlar Windows Gezgini ve macOS Finder'da ağ klasörü olarak açılır. Kişisel API anahtarıyla bağlanılır, uygulamadaki klasör izinleri geçerlidir. Her indirme denetim kaydına yazılır.",
+    "webdavWrite": "Masaüstü Görünümü: Kaydetme (WebDAV yazma)",
+    "webdavWriteNotes": "Gezgin, Finder ve Office'ten masaüstü görünümüyle kaydetme: kaydedilen dosya yeni sürüm olur (geçmiş korunur); yeni dosya ve klasörler uygulamadaki klasör izinlerine, adlandırma standardına ve inceleme kurallarına uyar; ad değiştirme, taşıma ve silme uygulamadakiyle aynıdır. Yazma yetkili API anahtarı gerekir. Yalnız masaüstü görünümü açıkken çalışır.",
+    "webdavWriteForcedOff": "Bu sunucuda kapalı tutuluyor (SITEKEEP_WEBDAV_WRITE=off)."
   },
   "csv": {
     "fileName": "giden-baglanti-kaydi.csv",

@@ -20,6 +20,7 @@ import { AttributeInput } from "../../../shared/ui/AttributeInput";
 import { ConfidenceBadge } from "./AntetPanel";
 import { Icon } from "../../../shared/ui/Icon";
 import { Dialog } from "../../../shared/ui/Dialog";
+import { FieldLabel, hintId } from "../../../shared/ui/FieldLabel";
 import { LoadingSpinner } from "../../../shared/ui/LoadingIndicator";
 import { codeErrorText, codeHints, useFolderCodes } from "./cde/CodeChips";
 
@@ -527,8 +528,8 @@ export function UploadDialog({
           </p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "0 12px" }}>
             <div>
-              <label htmlFor="upload-suitability">{tc("codes.suitability")}</label>
-              <input id="upload-suitability" list="upload-suitability-list" value={suitability} onChange={(e) => setSuitability(e.target.value)} />
+              <FieldLabel htmlFor="upload-suitability" text={tc("codes.suitability")} hint={t("upload.hints.suitability")} />
+              <input id="upload-suitability" aria-describedby={hintId("upload-suitability")} list="upload-suitability-list" value={suitability} onChange={(e) => setSuitability(e.target.value)} />
               <datalist id="upload-suitability-list">
                 {allowedSuitability(codeRules.profile, codeState).map((c) => (
                   <option key={c} value={c} />
@@ -536,8 +537,8 @@ export function UploadDialog({
               </datalist>
             </div>
             <div>
-              <label htmlFor="upload-revision">{tc("codes.revision")}</label>
-              <input id="upload-revision" value={revision} onChange={(e) => setRevision(e.target.value)} />
+              <FieldLabel htmlFor="upload-revision" text={tc("codes.revision")} hint={t("upload.hints.revision")} />
+              <input id="upload-revision" aria-describedby={hintId("upload-revision")} value={revision} onChange={(e) => setRevision(e.target.value)} />
             </div>
           </div>
           {newVersions.length > 1 && revision.trim() && <p className="muted small">{tc("codes.upload.multipleVersions")}</p>}
@@ -550,8 +551,8 @@ export function UploadDialog({
       )}
       {!result && (
         <>
-          <label>{t("upload.fields.comment")}</label>
-          <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("upload.commentPlaceholder")} />
+          <FieldLabel htmlFor="upload-comment" text={t("upload.fields.comment")} hint={t("upload.hints.comment")} />
+          <input id="upload-comment" aria-describedby={hintId("upload-comment")} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("upload.commentPlaceholder")} />
         </>
       )}
       {error && <p className="error">{error}</p>}

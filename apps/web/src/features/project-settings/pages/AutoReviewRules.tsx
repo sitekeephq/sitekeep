@@ -287,7 +287,7 @@ function RuleEditor({
         ))}
       </div>
       <label htmlFor="ar-title">{t("autoReviews.fields.title")}</label>
-      <input id="ar-title" className="mono" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="{discipline} Onay - Otomatik" /* i18n-ok: pattern example (data) */ />
+      <input id="ar-title" className="mono" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("autoReviews.titlePlaceholder")} />
       <p className="muted small" style={{ marginTop: 2 }}>
         {t("autoReviews.titleHelp")}
       </p>

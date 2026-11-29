@@ -173,7 +173,7 @@ export function FolderTree({ projectId, rootId, activeId, version, onSelect }: P
         key={f.id}
         className={`tree-node${f.id === activeId ? " active" : ""}`}
         style={windowed ? { position: "absolute", top: index * TREE_ROW_HEIGHT, left: 0, right: 0, height: TREE_ROW_HEIGHT - 2, paddingLeft: 8 + depth * 14 } : { paddingLeft: 8 + depth * 14 }}
-        data-tour-folder={f.name}
+        data-tour-folder-id={f.id}
         data-folder-id={f.id}
         onClick={() => onSelect(f.id)}
       >

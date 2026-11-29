@@ -6,6 +6,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { seededText } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import { isUuid, projectAccess, userNames } from "../../core/security/access.js";
 import { audit } from "../../core/platform/audit.js";
@@ -169,7 +170,7 @@ export async function issueListRoutes(api: FastifyInstance, { db }: AppDeps) {
         r.title,
         labelFor(lang, "issueStatus", r.status),
         labelFor(lang, "issuePriority", r.priority),
-        r.type ?? "",
+        r.type ? seededText(r.type, lang) : "",
         next ? (compName.get(next) ?? "") : "",
         responsible,
         names.get(r.createdBy) ?? "",

@@ -247,3 +247,12 @@ customer-ready form: no table row counts and no test projects.
 - k6 / stress testing is separate; no k6 against production. The protected capacity test on the customer server
   and user count warnings: [Capacity](capacity.md).
 - Administration does not open on a site (şantiye) tablet; monitoring belongs to the desktop administrator.
+
+## Backup status from the server (#196)
+
+The Automatic Backup card reads `/data/backup-status.json` from the app's data volume (`SITEKEEP_BACKUP_STATUS_FILE`
+overrides the path). A nightly dump job writes it with `deploy/backup-status.sh ok <dump dir> [pattern]` after a good dump, or
+`deploy/backup-status.sh fail "<message>"` after a failed one (`BACKUP_SCHEDULE="02:30 UTC"` sets the time shown).
+`deploy/backup-db.sh` calls it; on our live server `/usr/local/bin/db-backup.sh` does. With no file the card says no schedule
+and that is not a warning. A failed run, or a last success older than 26 hours, turns System Status to a warning. While the
+host reports, the demo copy list and Back Up Now are hidden; the copies live on the server and in its backup store.

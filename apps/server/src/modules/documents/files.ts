@@ -19,7 +19,7 @@ import { isModelFile, noPreviewReason } from "../../files/model-formats.js";
 import { queueFailedConversions, queueVersionConversion } from "../../files/model-backfill.js";
 import { checkDocumentCode, checkMove, checkUpload } from "../../cde/guards.js";
 import { documentCodeWarning, registerNewFileCode } from "../../cde/document-code.js";
-import { clientInfo, recordTransition, recordView } from "../../cde/events.js";
+import { clientInfo, recordTransition, recordView, type ClientInfo } from "../../cde/events.js";
 import { cdeStateOf } from "../../cde/state.js";
 import { warningDtos } from "../../cde/codes.js";
 import { cleanFileName, toFileDto, toVersionDto } from "./mapper.js";
@@ -245,233 +245,19 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
 
   api.patch<{ Params: { pid: string; id: string } }>("/projects/:pid/files/:id", async (req) => {
     const { a, file, tree } = await loadFile(db, req.params.pid, req.params.id, req.user!);
-    const body = z
-      .object({
-        name: z.string().trim().min(1).max(250).optional(),
-        folderId: z.string().uuid().optional(),
-        attributes: z.record(z.string(), z.string()).optional(),
-        description: z.string().trim().max(500).nullable().optional(),
-        /** Security class code set on the file (#279); null = the folder's class. */
-        securityClass: z.string().trim().min(1).max(40).nullable().optional(),
-        /** Reason for a change that needs one (e.g. renaming a document that is shared). */
-        reason: z.string().trim().max(500).optional(),
-      })
-      .parse(req.body);
-    requireView(tree, a, file);
-    requireAction(tree, a, file.folderId, "edit");
-    const description = body.description === undefined ? file.description : body.description || null;
-    const targetFolder = body.folderId ?? file.folderId;
-    const moved = !!body.folderId && body.folderId !== file.folderId;
-    const lang = requestLanguage(req);
-    const guard = { projectId: a.project.id, access: a, tree, source: "move", lang, reason: body.reason ?? null } as const;
-    if (moved) {
-      requireAction(tree, a, body.folderId!, "upload");
-      // ISO 19650 transition rules (enforced projects): a move is the transition between the two states.
-      await checkMove(db, { ...guard, fileId: file.id, fromFolderId: file.folderId, toFolderId: body.folderId! });
-      // The folder's review gate still applies; the state part of the gate was decided by checkMove
-      // (a move inside one state is no transition).
-      const gate = await folderGate(db, tree, body.folderId!);
-      if (gate.gated && !gate.message) throw forbidden(GATE_MESSAGE);
-    }
-    const newName = body.name !== undefined ? cleanFileName(body.name) : file.name;
-    if (!newName) throw badRequest(msg("documents:errors.invalidFileName"));
-    let attributes = file.attributes;
-    if (body.attributes) {
-      const defs = await effectiveDefinitions(db, tree, targetFolder);
-      const errors = [
-        ...validateAttributes(defs, body.attributes, { partial: true, lang: requestLanguage(req) }),
-        ...freeAttributeErrors(a.project, defs, body.attributes, file.attributes, requestLanguage(req)),
-      ];
-      if (errors.length) throw badRequest(errors.map((e) => e.message).join(" "), errors);
-      attributes = { ...file.attributes };
-      for (const [k, v] of Object.entries(body.attributes)) {
-        // An empty value removes the attribute.
-        if (v.trim()) attributes[k] = v.trim();
-        else delete attributes[k];
-      }
-    }
-    // Security class (#279): raised by whoever may edit the file, lowered only by project administrators.
-    // A move that would lower the class of a file that only inherits it keeps the class on the file.
-    const classBefore = tree.fileClassCode(file);
-    let securityClass = file.securityClass;
-    if (body.securityClass !== undefined) {
-      if (body.securityClass) requireClassCode(tree, body.securityClass);
-      securityClass = body.securityClass;
-    }
-    const classAfter = securityClass || tree.folderClassCode(targetFolder);
-    if (classAfter !== classBefore) {
-      if (body.securityClass !== undefined) requireClassChangeAllowed(tree, a, classBefore, classAfter);
-      else if (tree.securityClass(classAfter).rank < tree.securityClass(classBefore).rank && !a.isProjectAdmin) securityClass = classBefore;
-    }
-    let documentCode = file.documentCode;
-    let nameFields = file.nameFields;
-    if (newName !== file.name || targetFolder !== file.folderId) {
-      const standard = await standardForFolder(db, tree, targetFolder);
-      if (standard) {
-        const r = validateName(standard, newName, lang);
-        if (!r.ok) throw badRequest(msg("documents:errors.nameNotStandard", { errors: r.errors.join("; ") }), r);
-      }
-      const checked = await checkDocumentCode(db, { ...guard, folderId: targetFolder, name: newName, fileId: file.id, containerId: file.containerId });
-      documentCode = checked.documentCode ?? documentCode;
-      nameFields = checked.nameFields;
-    }
-    const [row] = await db
-      .update(files)
-      .set({
-        name: newName,
-        folderId: targetFolder,
-        attributes,
-        description,
-        documentCode,
-        nameFields,
-        securityClass,
-      })
-      .where(eq(files.id, file.id))
-      .returning();
-    const classNow = tree.fileClassCode({ folderId: targetFolder, securityClass });
-    if (classNow !== classBefore || (securityClass ?? null) !== (file.securityClass ?? null))
-      await audit(db, {
-        projectId: a.project.id,
-        userId: a.user.id,
-        action: "file.security_class_changed",
-        targetType: "file",
-        targetId: file.id,
-        details: { name: newName, from: classBefore, to: classNow, fromOwn: file.securityClass ?? null, toOwn: securityClass ?? null, ...(moved ? { moved: true } : {}) },
-      });
-    await audit(db, {
-      projectId: a.project.id,
-      userId: a.user.id,
-      action: "file.updated",
-      targetType: "file",
-      targetId: file.id,
-      details: { from: { name: file.name, folderId: file.folderId }, ...body },
-    });
-    if (moved)
-      await audit(db, {
-        projectId: a.project.id,
-        userId: a.user.id,
-        action: "file.moved",
-        targetType: "file",
-        targetId: file.id,
-        details: { name: newName, fromFolderId: file.folderId, toFolderId: targetFolder },
-      });
-    if (moved)
-      await recordTransition(db, {
-        projectId: a.project.id,
-        userId: a.user.id,
-        fileId: file.id,
-        fromFolderId: file.folderId,
-        toFolderId: targetFolder,
-        fromState: cdeStateOf(tree, file.folderId),
-        toState: cdeStateOf(tree, targetFolder),
-        mode: "direct",
-        client: clientInfo(req),
-      });
-    const [v] = await db
-      .select()
-      .from(fileVersions)
-      .where(and(eq(fileVersions.fileId, file.id), eq(fileVersions.version, row!.currentVersion)));
-    // Automatic review rules of the target folder (#213).
-    if (moved)
-      await queueAutoReviews(db, jobs, { projectId: a.project.id, folderId: targetFolder, fileId: file.id, versionId: v!.id, event: "move", actorId: a.user.id }, (m, e) => req.log.error(e, m));
-    return toFileDto(row!, v!, await userNames(db, [v!.uploadedBy]), tree);
+    const body = fileUpdateSchema.parse(req.body);
+    return updateFile(deps, a, tree, file, body, { lang: requestLanguage(req), client: clientInfo(req), log: (m, e) => req.log.error(e, m) });
   });
 
   api.post<{ Params: { pid: string; id: string } }>("/projects/:pid/files/:id/copy", async (req) => {
     const { a, file, tree } = await loadFile(db, req.params.pid, req.params.id, req.user!);
-    requireView(tree, a, file);
-    if (!can(tree.permission(a.principal, file.folderId).level, "download"))
-      throw forbidden(msg("documents:errors.copyNeedsDownload"));
-    requireClassAllows(tree, a, file, "restrictDownload");
-    const body = z
-      .object({
-        folderId: z.string().uuid(),
-        name: z.string().trim().min(1).max(250).optional(),
-      })
-      .parse(req.body);
-    requireAction(tree, a, body.folderId, "upload");
-    await assertDirectWriteAllowed(db, tree, body.folderId);
-    const name = cleanFileName(body.name ?? file.name);
-    if (!name) throw badRequest(msg("documents:errors.invalidFileName"));
-    // A copy is a new document (its own container); the CDE guards decide like for an upload.
-    const guard = { projectId: a.project.id, access: a, tree, source: "copy", lang: requestLanguage(req) } as const;
-    await checkUpload(db, { ...guard, folderId: body.folderId, name, existingFileId: null });
-    const standard = await standardForFolder(db, tree, body.folderId);
-    if (standard) {
-      const result = validateName(standard, name, requestLanguage(req));
-      if (!result.ok) throw badRequest(msg("documents:errors.nameNotStandard", { errors: result.errors.join("; ") }), result);
-    }
-    const defs = await effectiveDefinitions(db, tree, body.folderId);
-    const attrErrors = validateAttributes(defs, file.attributes, { lang: requestLanguage(req) });
-    if (attrErrors.length) throw badRequest(attrErrors.map((e) => e.message).join(" "), attrErrors);
-    const [collision] = await db
-      .select({ id: files.id })
-      .from(files)
-      .where(and(eq(files.folderId, body.folderId), eq(files.name, name), isNull(files.deletedAt)));
-    if (collision) throw conflict(msg("documents:errors.existsInTarget", { name }));
-    const [source] = await db
-      .select()
-      .from(fileVersions)
-      .where(and(eq(fileVersions.fileId, file.id), eq(fileVersions.version, file.currentVersion)));
-    if (!source) throw notFound(msg("documents:entities.fileVersion"));
-    // The copy keeps the class of its source unless the target folder's is the same or higher (#279).
-    const copyClass = tree.copyClass(file, body.folderId);
-    const copied = await db.transaction(async (tx) => {
-      const { documentCode, nameFields } = await checkDocumentCode(tx as unknown as Db, {
-        ...guard,
-        folderId: body.folderId,
-        name,
-        fileId: null,
-        containerId: null,
-      });
-      const [inserted] = await tx
-        .insert(files)
-        .values({
-          projectId: a.project.id,
-          folderId: body.folderId,
-          name,
-          attributes: file.attributes,
-          documentCode,
-          nameFields,
-          securityClass: copyClass,
-          createdBy: a.user.id,
-        })
-        .returning();
-      const newFile = await registerNewFileCode(tx as unknown as Db, inserted!, "copy");
-      const pendingDerivative = isModelFile(name);
-      const [version] = await tx
-        .insert(fileVersions)
-        .values({
-          fileId: newFile.id,
-          version: 1,
-          storageKey: source.storageKey,
-          size: source.size,
-          sha256: source.sha256,
-          uploadedBy: a.user.id,
-          comment: render(requestLanguage(req), msg("documents:messages.copiedFrom", { name: file.name })),
-          derivativeStatus: pendingDerivative ? "pending" : "none",
-        })
-        .returning();
-      return { file: newFile, version: version! };
-    });
-    await afterVersionAdded(db, jobs, a, copied, { copiedFromFileId: file.id });
-    await logClassAccess(db, tree, a, file, "copy", { copyId: copied.file.id });
-    return toFileDto(copied.file, copied.version, await userNames(db, [a.user.id]), tree);
+    const body = fileCopySchema.parse(req.body);
+    return copyFile(deps, a, tree, file, body, { lang: requestLanguage(req), client: clientInfo(req) });
   });
 
   api.delete<{ Params: { pid: string; id: string } }>("/projects/:pid/files/:id", async (req) => {
     const { a, file, tree } = await loadFile(db, req.params.pid, req.params.id, req.user!);
-    requireAction(tree, a, file.folderId, "edit");
-    await db.update(files).set({ deletedAt: new Date() }).where(eq(files.id, file.id));
-    await audit(db, {
-      projectId: a.project.id,
-      userId: a.user.id,
-      action: "file.deleted",
-      targetType: "file",
-      targetId: file.id,
-      details: { name: file.name },
-    });
-    return { ok: true };
+    return deleteFile(db, a, tree, file);
   });
 
   api.get<{ Params: { pid: string; vid: string } }>("/projects/:pid/versions/:vid/download", async (req, reply) => {
@@ -617,6 +403,256 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
       }))
       .sort((x, y) => x.folderPath.localeCompare(y.folderPath, "tr") || x.fileName.localeCompare(y.fileName, "tr"));
   });
+}
+
+/** PATCH /files/:id body: rename, move, attributes, description, security class. */
+export const fileUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(250).optional(),
+    folderId: z.string().uuid().optional(),
+    attributes: z.record(z.string(), z.string()).optional(),
+    description: z.string().trim().max(500).nullable().optional(),
+    /** Security class code set on the file (#279); null = the folder's class. */
+    securityClass: z.string().trim().min(1).max(40).nullable().optional(),
+    /** Reason for a change that needs one (e.g. renaming a document that is shared). */
+    reason: z.string().trim().max(500).optional(),
+  });
+export type FileUpdate = z.infer<typeof fileUpdateSchema>;
+
+/** Context of a write that does not come from the route's own request (e.g. the WebDAV view). */
+export interface WriteContext {
+  lang: string;
+  client: ClientInfo;
+  log?: (m: string, e?: unknown) => void;
+}
+
+/**
+ * Rename, move and edit a document (PATCH /files/:id, WebDAV MOVE): edit right on the folder, upload
+ * right on a target folder, ISO 19650 transition rules, review gate, naming standard, document code,
+ * security class rules; audited.
+ */
+export async function updateFile(deps: Pick<AppDeps, "db" | "jobs">, a: ProjectAccess, tree: FolderTree, file: FileRow, body: FileUpdate, ctx: WriteContext) {
+  const { db, jobs } = deps;
+  requireView(tree, a, file);
+  requireAction(tree, a, file.folderId, "edit");
+  const description = body.description === undefined ? file.description : body.description || null;
+  const targetFolder = body.folderId ?? file.folderId;
+  const moved = !!body.folderId && body.folderId !== file.folderId;
+  const lang = ctx.lang;
+  const guard = { projectId: a.project.id, access: a, tree, source: "move", lang, reason: body.reason ?? null } as const;
+  if (moved) {
+    requireAction(tree, a, body.folderId!, "upload");
+    // ISO 19650 transition rules (enforced projects): a move is the transition between the two states.
+    await checkMove(db, { ...guard, fileId: file.id, fromFolderId: file.folderId, toFolderId: body.folderId! });
+    // The folder's review gate still applies; the state part of the gate was decided by checkMove
+    // (a move inside one state is no transition).
+    const gate = await folderGate(db, tree, body.folderId!);
+    if (gate.gated && !gate.message) throw forbidden(GATE_MESSAGE);
+  }
+  const newName = body.name !== undefined ? cleanFileName(body.name) : file.name;
+  if (!newName) throw badRequest(msg("documents:errors.invalidFileName"));
+  let attributes = file.attributes;
+  if (body.attributes) {
+    const defs = await effectiveDefinitions(db, tree, targetFolder);
+    const errors = [
+      ...validateAttributes(defs, body.attributes, { partial: true, lang: ctx.lang }),
+      ...freeAttributeErrors(a.project, defs, body.attributes, file.attributes, ctx.lang),
+    ];
+    if (errors.length) throw badRequest(errors.map((e) => e.message).join(" "), errors);
+    attributes = { ...file.attributes };
+    for (const [k, v] of Object.entries(body.attributes)) {
+      // An empty value removes the attribute.
+      if (v.trim()) attributes[k] = v.trim();
+      else delete attributes[k];
+    }
+  }
+  // Security class (#279): raised by whoever may edit the file, lowered only by project administrators.
+  // A move that would lower the class of a file that only inherits it keeps the class on the file.
+  const classBefore = tree.fileClassCode(file);
+  let securityClass = file.securityClass;
+  if (body.securityClass !== undefined) {
+    if (body.securityClass) requireClassCode(tree, body.securityClass);
+    securityClass = body.securityClass;
+  }
+  const classAfter = securityClass || tree.folderClassCode(targetFolder);
+  if (classAfter !== classBefore) {
+    if (body.securityClass !== undefined) requireClassChangeAllowed(tree, a, classBefore, classAfter);
+    else if (tree.securityClass(classAfter).rank < tree.securityClass(classBefore).rank && !a.isProjectAdmin) securityClass = classBefore;
+  }
+  let documentCode = file.documentCode;
+  let nameFields = file.nameFields;
+  if (newName !== file.name || targetFolder !== file.folderId) {
+    const standard = await standardForFolder(db, tree, targetFolder);
+    if (standard) {
+      const r = validateName(standard, newName, lang);
+      if (!r.ok) throw badRequest(msg("documents:errors.nameNotStandard", { errors: r.errors.join("; ") }), r);
+    }
+    const checked = await checkDocumentCode(db, { ...guard, folderId: targetFolder, name: newName, fileId: file.id, containerId: file.containerId });
+    documentCode = checked.documentCode ?? documentCode;
+    nameFields = checked.nameFields;
+  }
+  const [row] = await db
+    .update(files)
+    .set({
+      name: newName,
+      folderId: targetFolder,
+      attributes,
+      description,
+      documentCode,
+      nameFields,
+      securityClass,
+    })
+    .where(eq(files.id, file.id))
+    .returning();
+  const classNow = tree.fileClassCode({ folderId: targetFolder, securityClass });
+  if (classNow !== classBefore || (securityClass ?? null) !== (file.securityClass ?? null))
+    await audit(db, {
+      projectId: a.project.id,
+      userId: a.user.id,
+      action: "file.security_class_changed",
+      targetType: "file",
+      targetId: file.id,
+      details: { name: newName, from: classBefore, to: classNow, fromOwn: file.securityClass ?? null, toOwn: securityClass ?? null, ...(moved ? { moved: true } : {}) },
+    });
+  await audit(db, {
+    projectId: a.project.id,
+    userId: a.user.id,
+    action: "file.updated",
+    targetType: "file",
+    targetId: file.id,
+    details: { from: { name: file.name, folderId: file.folderId }, ...body },
+  });
+  if (moved)
+    await audit(db, {
+      projectId: a.project.id,
+      userId: a.user.id,
+      action: "file.moved",
+      targetType: "file",
+      targetId: file.id,
+      details: { name: newName, fromFolderId: file.folderId, toFolderId: targetFolder },
+    });
+  if (moved)
+    await recordTransition(db, {
+      projectId: a.project.id,
+      userId: a.user.id,
+      fileId: file.id,
+      fromFolderId: file.folderId,
+      toFolderId: targetFolder,
+      fromState: cdeStateOf(tree, file.folderId),
+      toState: cdeStateOf(tree, targetFolder),
+      mode: "direct",
+      client: ctx.client,
+    });
+  const [v] = await db
+    .select()
+    .from(fileVersions)
+    .where(and(eq(fileVersions.fileId, file.id), eq(fileVersions.version, row!.currentVersion)));
+  // Automatic review rules of the target folder (#213).
+  if (moved)
+    await queueAutoReviews(db, jobs, { projectId: a.project.id, folderId: targetFolder, fileId: file.id, versionId: v!.id, event: "move", actorId: a.user.id }, ctx.log);
+  return toFileDto(row!, v!, await userNames(db, [v!.uploadedBy]), tree);
+}
+
+export const fileCopySchema = z
+  .object({
+    folderId: z.string().uuid(),
+    name: z.string().trim().min(1).max(250).optional(),
+  });
+
+/**
+ * Copy a document into a folder as a new document (POST /files/:id/copy, WebDAV COPY): view and download
+ * rights and the security class on the source, upload right, review gate, CDE guards, naming standard and
+ * required attributes on the target; a name already used there is a conflict.
+ */
+export async function copyFile(deps: Pick<AppDeps, "db" | "jobs">, a: ProjectAccess, tree: FolderTree, file: FileRow, body: z.infer<typeof fileCopySchema>, ctx: WriteContext) {
+  const { db, jobs } = deps;
+  requireView(tree, a, file);
+  if (!can(tree.permission(a.principal, file.folderId).level, "download"))
+    throw forbidden(msg("documents:errors.copyNeedsDownload"));
+  requireClassAllows(tree, a, file, "restrictDownload");
+  requireAction(tree, a, body.folderId, "upload");
+  await assertDirectWriteAllowed(db, tree, body.folderId);
+  const name = cleanFileName(body.name ?? file.name);
+  if (!name) throw badRequest(msg("documents:errors.invalidFileName"));
+  // A copy is a new document (its own container); the CDE guards decide like for an upload.
+  const guard = { projectId: a.project.id, access: a, tree, source: "copy", lang: ctx.lang } as const;
+  await checkUpload(db, { ...guard, folderId: body.folderId, name, existingFileId: null });
+  const standard = await standardForFolder(db, tree, body.folderId);
+  if (standard) {
+    const result = validateName(standard, name, ctx.lang);
+    if (!result.ok) throw badRequest(msg("documents:errors.nameNotStandard", { errors: result.errors.join("; ") }), result);
+  }
+  const defs = await effectiveDefinitions(db, tree, body.folderId);
+  const attrErrors = validateAttributes(defs, file.attributes, { lang: ctx.lang });
+  if (attrErrors.length) throw badRequest(attrErrors.map((e) => e.message).join(" "), attrErrors);
+  const [collision] = await db
+    .select({ id: files.id })
+    .from(files)
+    .where(and(eq(files.folderId, body.folderId), eq(files.name, name), isNull(files.deletedAt)));
+  if (collision) throw conflict(msg("documents:errors.existsInTarget", { name }));
+  const [source] = await db
+    .select()
+    .from(fileVersions)
+    .where(and(eq(fileVersions.fileId, file.id), eq(fileVersions.version, file.currentVersion)));
+  if (!source) throw notFound(msg("documents:entities.fileVersion"));
+  // The copy keeps the class of its source unless the target folder's is the same or higher (#279).
+  const copyClass = tree.copyClass(file, body.folderId);
+  const copied = await db.transaction(async (tx) => {
+    const { documentCode, nameFields } = await checkDocumentCode(tx as unknown as Db, {
+      ...guard,
+      folderId: body.folderId,
+      name,
+      fileId: null,
+      containerId: null,
+    });
+    const [inserted] = await tx
+      .insert(files)
+      .values({
+        projectId: a.project.id,
+        folderId: body.folderId,
+        name,
+        attributes: file.attributes,
+        documentCode,
+        nameFields,
+        securityClass: copyClass,
+        createdBy: a.user.id,
+      })
+      .returning();
+    const newFile = await registerNewFileCode(tx as unknown as Db, inserted!, "copy");
+    const pendingDerivative = isModelFile(name);
+    const [version] = await tx
+      .insert(fileVersions)
+      .values({
+        fileId: newFile.id,
+        version: 1,
+        storageKey: source.storageKey,
+        size: source.size,
+        sha256: source.sha256,
+        uploadedBy: a.user.id,
+        comment: render(ctx.lang, msg("documents:messages.copiedFrom", { name: file.name })),
+        derivativeStatus: pendingDerivative ? "pending" : "none",
+      })
+      .returning();
+    return { file: newFile, version: version! };
+  });
+  await afterVersionAdded(db, jobs, a, copied, { copiedFromFileId: file.id });
+  await logClassAccess(db, tree, a, file, "copy", { copyId: copied.file.id });
+  return toFileDto(copied.file, copied.version, await userNames(db, [a.user.id]), tree);
+}
+
+/** Soft delete of a document (to the trash; DELETE /files/:id, WebDAV DELETE): edit right on its folder; audited. */
+export async function deleteFile(db: Db, a: ProjectAccess, tree: FolderTree, file: FileRow, details: Record<string, unknown> = {}) {
+  requireAction(tree, a, file.folderId, "edit");
+  await db.update(files).set({ deletedAt: new Date() }).where(eq(files.id, file.id));
+  await audit(db, {
+    projectId: a.project.id,
+    userId: a.user.id,
+    action: "file.deleted",
+    targetType: "file",
+    targetId: file.id,
+    details: { name: file.name, ...details },
+  });
+  return { ok: true };
 }
 
 export async function loadFile(db: Db, pid: string, id: string, user: NonNullable<import("fastify").FastifyRequest["user"]>) {

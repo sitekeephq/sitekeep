@@ -4,6 +4,9 @@
  * GLM workflow, 14 file versions. Reviews imported by 0.6.0 (title only, numbers reversed) are upgraded in
  * place on the next incremental sync; steps, people (by e-mail, else by name), approval, files (linked or
  * awaited, linked late when the file arrives), ACC numbers; no duplicates, no notifications or reminders.
+ * Connect 0.9.0: SiteKeep number = ACC sequenceId when free, key ACC-REV-<full id>, steps once each from ACC's
+ * workflow (history keeps a step sent back), people from ACC's project users when the sync did not read them,
+ * files linked by the approval copy or by the same ACC file in another version.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -18,7 +21,7 @@ import { hashPassword } from "../../../src/core/security/auth.js";
 import { encryptSecret } from "../../../src/core/platform/secrets.js";
 import { LocalStorage } from "../../../src/core/platform/storage.js";
 import { openDb, type DbHandle } from "../../../src/db/index.js";
-import { fileVersions, files, notifications, reviewFiles, reviews, users, workflowInstances, workflowTemplates } from "../../../src/db/schema.js";
+import { fileVersions, files, notifications, projectMembers, reviewFiles, reviews, users, workflowInstances, workflowTemplates } from "../../../src/db/schema.js";
 import { JobQueue } from "../../../src/jobs/queue.js";
 import { runDueReminders } from "../../../src/workflow/reminders.js";
 import { autodeskConnections, autodeskFileImports, externalEntities, externalEntityLinks, integrationSyncRuns } from "@sitekeephq/sitekeep-ee-connect/internal/schema-tables.js";
@@ -59,8 +62,16 @@ const accReviews = [
     updatedAt: "2026-11-26T09:00:00Z",
   },
 ];
+const REV4 = "5c1b2a90-1111-4222-8333-944455556666";
 const progress = (id: string) =>
-  STEPS.map((name, i) => ({
+  id === REV4
+    ? [
+        { stepId: "s0", stepName: "Başlatan", status: "COMPLETED", actionBy: person("AYSE", "Ayşe Yılmaz"), endTime: "2026-11-27T08:00:00Z" },
+        { stepId: "s1", stepName: "İnceleme", status: "COMPLETED", actionBy: person("OZGUR", "Özgür Camoğlu"), endTime: "2026-11-27T09:00:00Z" },
+        { stepId: "s2", stepName: "Onay", status: "REJECTED", actionBy: person("MERTCAN", "Mertcan Sarı"), endTime: "2026-11-27T10:00:00Z", notes: "Geri gönderildi" },
+        { stepId: "s1", stepName: "İnceleme", status: "CLAIMED", claimedBy: [person("OZGUR", "Özgür Camoğlu")], dueDate: "2026-11-30T10:00:00Z" },
+      ]
+    : STEPS.map((name, i) => ({
     stepId: `s${i}`,
     stepName: name,
     status: id === "rev-3" ? (i < 2 ? "COMPLETED" : i === 2 ? "IN_PROGRESS" : "NOT_STARTED") : "COMPLETED",
@@ -76,6 +87,13 @@ const versions = Array.from({ length: 14 }, (_, i) => ({
   approveStatus: { label: "Approved", value: "APPROVED" },
   copiedFileVersionUrn: null,
 }));
+// rev-4: one file approved and copied by ACC (the copy is in SiteKeep), one whose ACC file is in SiteKeep in
+// another version, one not in SiteKeep.
+const versions4 = [
+  { urn: "urn:adsk.wipprod:fs.file:vf.g0?version=1", itemUrn: "urn:adsk.wipprod:dm.lineage:g0", name: "K-01.pdf", approveStatus: { label: "Approved" }, copiedFileVersionUrn: "urn:adsk.wipprod:fs.file:vf.c0?version=1" },
+  { urn: "urn:adsk.wipprod:fs.file:vf.g1?version=2", itemUrn: "urn:adsk.wipprod:dm.lineage:g1", name: "K-02.dwg", approveStatus: { label: "Approved" }, copiedFileVersionUrn: null },
+  { urn: "urn:adsk.wipprod:fs.file:vf.g2?version=1", itemUrn: "urn:adsk.wipprod:dm.lineage:g2", name: "K-03.xlsx", approveStatus: null, copiedFileVersionUrn: null },
+];
 const calls: URL[] = [];
 
 function fakeAcc(input: unknown): Response {
@@ -83,8 +101,10 @@ function fakeAcc(input: unknown): Response {
   calls.push(url);
   const p = url.pathname;
   const m = /\/reviews\/([^/]+)\/(progress|versions)$/.exec(p);
-  if (m) return m[2] === "progress" ? json({ results: progress(m[1]!) }) : json({ results: m[1] === "17e862dd" ? versions : [], pagination: { hasMore: false } });
-  if (p.endsWith(`/workflows/${WF}`)) return json({ id: WF, name: "GLM-Onay", steps: STEPS.map((name) => ({ name })) });
+  if (m) return m[2] === "progress" ? json({ results: progress(m[1]!) }) : json({ results: m[1] === "17e862dd" ? versions : m[1] === REV4 ? versions4 : [], pagination: { hasMore: false } });
+  if (p.endsWith(`/workflows/${WF}`)) return json({ id: WF, name: "GLM-Onay", steps: STEPS.map((name, i) => ({ id: `s${i}`, name })) });
+  // ACC's project users (users are not among the connection's kinds): Ayşe only here.
+  if (p.endsWith("/construction/admin/v1/projects/acc-1/users")) return json({ results: [{ id: "u-AYSE", autodeskId: "AYSE", name: "Ayşe Yılmaz", email: "Ayse@GLM.test" }], pagination: { hasMore: false } });
   if (p.endsWith("/reviews")) return json({ results: accReviews, pagination: { hasMore: false } });
   return json({ message: `unexpected ${p}` }, 500);
 }
@@ -212,7 +232,7 @@ describe("Forma Sync: ACC reviews with steps, people, files and numbers (#208)",
     expect(calls.some((u) => u.pathname.endsWith("/17e862dd/progress"))).toBe(true);
     expect(await handle.db.select().from(reviews).where(eq(reviews.projectId, pid))).toHaveLength(3);
     const r = await reviewOf("17e862dd");
-    expect(r.external).toMatchObject({ number: 2, status: "CLOSED", workflowName: "GLM-Onay", version: 2 });
+    expect(r.external).toMatchObject({ number: 2, status: "CLOSED", workflowName: "GLM-Onay", version: 3 });
     // Numbers in ACC's order now: ACC 1 → #1, ACC 2 → #2, ACC 3 → #3.
     expect([(await reviewOf("rev-1")).number, r.number, (await reviewOf("rev-3")).number]).toEqual([1, 2, 3]);
   });
@@ -284,5 +304,60 @@ describe("Forma Sync: ACC reviews with steps, people, files and numbers (#208)",
     expect(after).toHaveLength(3);
     expect(after.map((r) => [r.id, r.number]).sort()).toEqual(before.map((r) => [r.id, r.number]).sort());
     expect(await handle.db.select().from(reviewFiles)).toHaveLength(1);
+  });
+  it("a new ACC review: ACC's number unless SiteKeep holds it, full key, steps once each, people, copies and other versions", async () => {
+    // A review made in SiteKeep holds #4; ACC's 4th review comes in, created by someone the sync never read.
+    await handle.db.insert(reviews).values({ projectId: pid, number: 4, name: "SiteKeep'te açılan", createdBy: adminId });
+    const [ayse] = await handle.db.insert(users).values({ email: "ayse@glm.test", name: "Ayşe Y.", passwordHash: "x" }).returning();
+    await handle.db.insert(projectMembers).values({ projectId: pid, userId: ayse!.id });
+    // The copy ACC made of K-01 is in SiteKeep (Seçerek Getir); K-02 is in SiteKeep linked to ACC at version 3.
+    const put = async (name: string) => {
+      const obj = await storage.put(Readable.from([Buffer.from(name)]), `projects/${pid}/files`);
+      const [f] = await handle.db.insert(files).values({ projectId: pid, folderId, name }).returning();
+      const [v] = await handle.db.insert(fileVersions).values({ fileId: f!.id, version: 1, storageKey: obj.key, size: obj.size, sha256: name }).returning();
+      return { f: f!, v: v! };
+    };
+    const copy = await put("K-01.pdf");
+    await handle.db.insert(autodeskFileImports).values({ connectionId: cid, projectId: pid, externalItemId: "urn:adsk.wipprod:dm.lineage:c0", externalVersionId: versions4[0]!.copiedFileVersionUrn!, versionNumber: 1, name: "K-01.pdf", targetFolderId: folderId, status: "done", fileId: copy.f.id, fileVersionId: copy.v.id });
+    const other = await put("K-02.dwg");
+    await handle.db.insert(externalEntityLinks).values({ connectionId: cid, kind: "document", externalId: versions4[1]!.itemUrn, nativeType: "file", nativeId: other.f.id, metadata: { versionId: "urn:adsk.wipprod:fs.file:vf.g1?version=3", versionNumber: 3 } });
+    accReviews.push({
+      id: REV4,
+      sequenceId: 4,
+      name: "K blok sunumu",
+      status: "OPEN",
+      workflowId: WF,
+      currentStepId: "s1",
+      currentStepDueDate: "2026-11-30T10:00:00Z",
+      createdBy: person("AYSE", "Ayşe Yılmaz"),
+      nextActionBy: { claimedBy: [person("OZGUR", "Özgür Camoğlu")], candidates: { users: [], roles: [], companies: [] } },
+      createdAt: "2026-11-27T08:00:00Z",
+      updatedAt: "2026-11-27T10:00:00Z",
+    } as (typeof accReviews)[number]);
+    await sync();
+    expect(calls.some((u) => u.pathname.endsWith("/construction/admin/v1/projects/acc-1/users"))).toBe(true);
+    const r = await reviewOf(REV4);
+    // #4 is SiteKeep's: the next free number, ACC's number beside it; the key is the whole ACC id.
+    expect(r).toMatchObject({ number: 5, code: `ACC-REV-${REV4}`, createdBy: ayse!.id });
+    expect(r.external).toMatchObject({ number: 4, createdBy: { userId: ayse!.id, name: "Ayşe Yılmaz" }, currentStepName: "İnceleme", nextActionBy: [{ userId: null, name: "Özgür Camoğlu" }] });
+    // The history keeps the step sent back; the workflow has each step once, the current one by ACC's step id.
+    expect(r.external!.steps.map((s) => s.name)).toEqual(["Başlatan", "İnceleme", "Onay", "İnceleme"]);
+    expect(r.external!.steps[2]).toMatchObject({ status: "REJECTED", notes: "Geri gönderildi" });
+    const [i] = await handle.db.select().from(workflowInstances).where(eq(workflowInstances.subjectId, r.id));
+    expect(i!.template.steps.map((s) => s.name)).toEqual(STEPS);
+    expect(i).toMatchObject({ stepIndex: 1, status: "running", templateId: expect.any(String) });
+    // Files: the approval copy, the same ACC file in another version, one awaited.
+    expect(r.external!.files.map((f) => [f.name, f.fileVersionId, f.match, f.linkedVersion])).toEqual([
+      ["K-01.pdf", copy.v.id, "copy", 1],
+      ["K-02.dwg", other.v.id, "item", 1],
+      ["K-03.xlsx", null, null, null],
+    ]);
+    expect(r.external!.waitingFiles).toBe(1);
+    expect((await handle.db.select().from(reviewFiles).where(eq(reviewFiles.reviewId, r.id))).map((x) => x.fileVersionId).sort()).toEqual([copy.v.id, other.v.id].sort());
+    // The other imported reviews keep ACC's numbers; another sync changes nothing.
+    expect([(await reviewOf("rev-1")).number, (await reviewOf("17e862dd")).number, (await reviewOf("rev-3")).number]).toEqual([1, 2, 3]);
+    await sync();
+    expect(await handle.db.select().from(reviews).where(eq(reviews.projectId, pid))).toHaveLength(5);
+    expect((await reviewOf(REV4)).number).toBe(5);
   });
 });

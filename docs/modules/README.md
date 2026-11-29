@@ -13,17 +13,17 @@ published as a versioned package and pulled into the application at a pinned ver
 | Module | Repository | Package | Version in this repository | Status |
 |---|---|---|---|---|
 | **Cost**: contracts, progress payments (hakediş), quantity take-off (metraj), 2D take-off, 5D, Suggest Items | [sitekeep-cost](https://github.com/sitekeephq/sitekeep-cost) (private) | `@sitekeephq/sitekeep-ee-cost` | `0.10.0` | Separate repository, GitHub Packages. [Details](cost.md) |
-| **Field**: form templates, forms, approval workflow, form PDFs | [sitekeep-field](https://github.com/sitekeephq/sitekeep-field) (private) | `@sitekeephq/sitekeep-ee-field` | `0.10.1` | Separate repository, GitHub Packages. [Details](field.md) |
-| **Coordinate**: clash tests, parameter change | [sitekeep-coordinate](https://github.com/sitekeephq/sitekeep-coordinate) (private) | `@sitekeephq/sitekeep-ee-coordinate` | `0.7.1` | Separate repository, GitHub Packages. [Details](coordinate.md) |
-| **Planning**: Schedule (P6, MS Project, Excel), CPM and authoring, time–distance view, resources, payments schedule, KPIs, versions, 4D | [sitekeep-planning](https://github.com/sitekeephq/sitekeep-planning) (private) | `@sitekeephq/sitekeep-ee-planning` | `0.6.2` | Separate repository, GitHub Packages. [Details](planning.md) |
+| **Field**: form templates, forms, approval workflow, form PDFs | [sitekeep-field](https://github.com/sitekeephq/sitekeep-field) (private) | `@sitekeephq/sitekeep-ee-field` | `0.11.0` | Separate repository, GitHub Packages. [Details](field.md) |
+| **Coordinate**: clash tests, parameter change | [sitekeep-coordinate](https://github.com/sitekeephq/sitekeep-coordinate) (private) | `@sitekeephq/sitekeep-ee-coordinate` | `0.8.0` | Separate repository, GitHub Packages. [Details](coordinate.md) |
+| **Planning**: Schedule (P6, MS Project, Excel), CPM and authoring, time–distance view, resources, payments schedule, KPIs, versions, 4D | [sitekeep-planning](https://github.com/sitekeephq/sitekeep-planning) (private) | `@sitekeephq/sitekeep-ee-planning` | `0.7.0` | Separate repository, GitHub Packages. [Details](planning.md) |
 | **AI**: providers, Ask the project, task queue, MCP | [sitekeep-ai](https://github.com/sitekeephq/sitekeep-ai) (private) | `@sitekeephq/sitekeep-ee-ai` | `0.6.2` | Separate repository, GitHub Packages. [Details](ai.md) |
 | **Manage**: RFI, submittals, meetings, correspondence tools, Drop and save | [sitekeep-manage](https://github.com/sitekeephq/sitekeep-manage) (private) | `@sitekeephq/sitekeep-ee-manage` | `0.8.0` | Separate repository; the Works engine is in the core. [Details](manage.md) |
-| **Connect**: Autodesk Forma / ACC sync and file import, Office editing in the browser (WOPI) | [sitekeep-connect](https://github.com/sitekeephq/sitekeep-connect) (private) | `@sitekeephq/sitekeep-ee-connect` | `0.8.0` | Separate repository; Office conversion is in the core. [Details](connect.md) |
+| **Connect**: Autodesk Forma / ACC sync and file import, Office editing in the browser (WOPI) | [sitekeep-connect](https://github.com/sitekeephq/sitekeep-connect) (private) | `@sitekeephq/sitekeep-ee-connect` | `0.9.0` | Separate repository; Office conversion is in the core. [Details](connect.md) |
 | **Platform**: report dashboards (builder with AI, templates, HTML editor; dashboard frame and charts; sharing, versions, PDF snapshots); approval delegation (vekâlet) | [sitekeep-platform](https://github.com/sitekeephq/sitekeep-platform) (private) | `@sitekeephq/sitekeep-ee-platform` | `0.6.0` | Separate repository; the report datasets, queries, fixed lists and CSV are in the core. [Details](platform.md) |
 
 | Package | Source | Version |
 |---|---|---|
-| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.26.0` |
+| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.28.0` |
 
 The version rows are kept in line with `apps/server/package.json` and `apps/web/package.json` (`module-boundary.test.ts` requires pinned versions).
 
@@ -148,6 +148,20 @@ the person's choice, project default applied; the actor, disabled and pending us
 `text(language)` for the title and body. A throw is logged and never breaks the workflow. A channel registered by a
 module that is off is not called. The channel makes its own outbound calls through `moduleOutboundFetch` with a
 connection declared by `registerPrivacyConnection`.
+
+### Field hints and decimal inputs (SDK 0.28.0)
+
+The web SDK exports `FieldLabel` and `hintId` (a label with a "?" hint beside it, as on the New Issue form; give the
+field `aria-describedby={hintId(id)}`), `DecimalInput` (a number field that takes "," or "." and shows the value with
+the interface language's separator) and `parseDecimal` / `decimalText` (the same rules for a module's own inputs).
+Field 0.11.0 uses `FieldLabel` on the new form dialog and needs SDK 0.28.0 (issue #307).
+
+### Imported review files: how they were linked (SDK 0.27.0)
+
+`ReviewExternalInfo.files[]` gains two optional fields: `match` (`"version"` the very ACC version, `"copy"` the copy
+ACC made on approval, `"item"` the same ACC file in another version, SiteKeep's latest linked) and `linkedVersion`
+(the SiteKeep version number). The review page tells "SiteKeep'te v5 (bu sürüm SiteKeep'te yok)" for `"item"`.
+Connect 0.9.0 fills them (issue #208).
 
 ### Form photos, issue ↔ form links, company columns (SDK 0.26.0)
 

@@ -18,27 +18,11 @@ import { parentPort, workerData } from "node:worker_threads";
 import * as WebIFC from "web-ifc";
 
 // ---- Texts (docs/architecture/i18n.md §8) -----------------------------------------------------
-// Worker threads import no local modules, so this one reads its texts ("jobs" namespace) itself,
-// in the installation's language (CDE_DEFAULT_LANGUAGE, else English): its results are stored.
-const LOCALES = new URL("../i18n/locales/", import.meta.url);
-function localeJson(lang: string, file: string): Record<string, unknown> | null {
-  try {
-    return JSON.parse(readFileSync(new URL(`${lang}/${file}`, LOCALES), "utf8")) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-const ENV_LANG = process.env.CDE_DEFAULT_LANGUAGE?.trim() || "en";
-const TEXT_LANG = localeJson(ENV_LANG, "meta.json") ? ENV_LANG : "en";
-const TEXTS = [localeJson(TEXT_LANG, "jobs.json"), localeJson("en", "jobs.json")];
-/** Intl locale for numbers in the texts ("tr" → "tr-TR"). */
-const TEXT_INTL = String(localeJson(TEXT_LANG, "meta.json")?.intl ?? TEXT_LANG);
+// Worker threads import no local modules. Texts of the results ("jobs" namespace) are written as a
+// key and its parameters; the module that stores them renders them in the reader's language
+// (jobs/job-text.ts renderStoredText, #289).
 function jt(key: string, params: Record<string, string | number> = {}): string {
-  for (const tree of TEXTS) {
-    const v = key.split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), tree);
-    if (typeof v === "string" && v.trim()) return v.replace(/\{\{(\w+)\}\}/g, (_, p: string) => String(params[p] ?? ""));
-  }
-  return key;
+  return `\u2063${key}\u2064${encodeURIComponent(JSON.stringify(params))}\u2063`;
 }
 
 type Scalar = string | number | boolean;

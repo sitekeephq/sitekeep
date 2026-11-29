@@ -575,7 +575,7 @@ export function ViewerPage() {
       <div className="canvas-wrap">
         <div ref={container} className="viewer-container" />
         <MarkupLayer mm={markups} visible={markupsOpen} />
-        <div className="viewer-hud" data-tour="viewer-hud">
+        <div className="viewer-hud" data-tour="viewer-hud" data-loaded={loaded.length ? "" : undefined}>
           <button className="viewer-models-btn primary" data-tour="viewer-models" onClick={() => setModelsOpen(true)} aria-haspopup="dialog">
             {requested.length ? t("viewer.actions.modelsCount", { n: requested.length }) : t("viewer.actions.models")}
           </button>

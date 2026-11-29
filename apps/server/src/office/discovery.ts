@@ -10,7 +10,7 @@
  */
 import { trimTrailingSlashes } from "@sitekeep/shared";
 import { proofKeysFrom, type ProofKeyAttributes, type ProofKeys } from "./proof.js";
-import { DEFAULT_LANGUAGE, tFor } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, currentLanguage, intlLocale, tFor } from "../i18n/index.js";
 
 export interface DiscoveryAction {
   app: string;
@@ -134,7 +134,7 @@ export function extensionsWith(d: Discovery, mode: "edit" | "view"): string[] {
 }
 
 export interface ActionUrlOptions {
-  /** UI and document language (UI_LLCC, DC_LLCC), e.g. "tr-TR". */
+  /** UI and document language (UI_LLCC, DC_LLCC), e.g. "tr-TR"; default: the request's language. */
   lang?: string;
   /** Extra query parameters (Collabora: lang, closebutton). */
   extra?: Record<string, string>;
@@ -146,7 +146,7 @@ export interface ActionUrlOptions {
  */
 export function buildActionUrl(urlsrc: string, wopiSrc: string, opts: ActionUrlOptions = {}): string {
   let hasSource = false;
-  const lang = opts.lang ?? "tr-TR";
+  const lang = opts.lang ?? intlLocale(currentLanguage());
   let url = urlsrc.replace(/<([A-Za-z0-9_]+)=([A-Z0-9_]+)&?>/g, (_m, key: string, ph: string) => {
     switch (ph) {
       case "UI_LLCC":

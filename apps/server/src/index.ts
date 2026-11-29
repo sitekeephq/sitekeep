@@ -58,6 +58,8 @@ import { trustProxyFromEnv } from "./app/trust-proxy.js";
  *                      and invitation links are handed to the inviter
  *   CDE_SOFFICE_PATH   LibreOffice soffice, last-resort office → PDF converter (default: install paths, then PATH)
  *   CDE_DWG2DXF_PATH   LibreDWG dwg2dxf for DWG previews (default: install paths, then PATH)
+ *   CDE_DWG_CONVERTER  DWG reader: libredwg (default), acadrust (sitekeep-dwg) or auto (acadrust, LibreDWG fallback)
+ *   CDE_ACADRUST_PATH  sitekeep-dwg (acadrust) path (default: /usr/local/bin, then PATH)
  *   CDE_CONVERT_TIMEOUT_MS  max time of one conversion (default 180000)
  *   Office integration defaults (the admin page overrides them; docs/features/OFFICE_INTEGRATION.md):
  *   CDE_OFFICE_EDITOR  onlyoffice | collabora      CDE_OFFICE_EDITOR_URL, CDE_OFFICE_EDITOR_PUBLIC_URL
@@ -169,7 +171,7 @@ const port = Number(process.env.PORT ?? 8080);
 await app.listen({ port, host: process.env.HOST ?? "0.0.0.0" });
 {
   const c = converters.status();
-  app.log.info(`viewers: soffice ${c.soffice.path ?? "yok"}, dwg2dxf ${c.dwg2dxf.path ?? "yok"}`);
+  app.log.info(`viewers: soffice ${c.soffice.path ?? "yok"}, dwg2dxf ${c.dwg2dxf.path ?? "yok"}, sitekeep-dwg ${c.acadrust?.path ?? "yok"}, DWG: ${c.dwgConverter}`);
 }
 app.log.info(`${editionName()} ready on :${port} (database: ${kind}, data: ${dataDir})`);
 // Review step due-date reminders ("termin yaklaşıyor" / "termin geçti"), every 15 minutes.

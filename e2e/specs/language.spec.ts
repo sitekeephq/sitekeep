@@ -21,6 +21,35 @@ test("English by default, switches to Turkish from the top bar and remembers it"
   // The admin's profile says Turkish (global setup): it wins after sign-in.
   await expect(page.locator("html")).toHaveAttribute("lang", "tr");
 
+  // Texts the server writes in the request's language change with the switch, without a reload
+  // (#289): the default role names and the built-in work types.
+  await page.goto(`/projects/${project.id}/settings?sekme=roller`);
+  const main = page.locator("main");
+  await expect(main.getByText("Görüntüleyici", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: /^Dil: Türkçe$/ }).click();
+  await page.getByRole("menuitemradio", { name: /English/ }).click();
+  await expect(main.getByText("Viewer", { exact: true }).first()).toBeVisible();
+  await expect(main.getByText("Görüntüleyici", { exact: true })).toHaveCount(0);
+  // Work Types is an advanced tab: opened by its address (in English now), then switched back.
+  await page.goto(`/projects/${project.id}/settings?sekme=is-tipleri`);
+  const actionType = main.getByRole("row").filter({ hasText: "aksiyon" }).first();
+  await expect(actionType).toContainText("Action");
+  await page.getByRole("button", { name: "Language: English" }).click();
+  await page.getByRole("menuitemradio", { name: /Türkçe/ }).click();
+  await expect(actionType).toContainText("Eylem");
+  await expect(actionType).not.toContainText("Action");
+  // The Bugün summary (written by the server in the request's language) follows as well.
+  await page.goto(`/projects/${project.id}/today`);
+  const summary = page.locator(".today-summary");
+  await expect(summary).toContainText(/Size düşen|Size bekleyen/);
+  await page.getByRole("button", { name: /^Dil: Türkçe$/ }).click();
+  await page.getByRole("menuitemradio", { name: /English/ }).click();
+  await expect(summary).toContainText(/You have|Nothing is waiting/);
+  await expect(summary).not.toContainText(/Size düşen|Size bekleyen/);
+  await page.getByRole("button", { name: "Language: English" }).click();
+  await page.getByRole("menuitemradio", { name: /Türkçe/ }).click();
+  await expect(summary).toContainText(/Size düşen|Size bekleyen/);
+
   await page.goto(`/projects/${project.id}/files`);
   const menu = page.getByRole("button", { name: /^Dil: Türkçe$/ });
   await menu.click();
@@ -50,6 +79,8 @@ test("English by default, switches to Turkish from the top bar and remembers it"
   await page.getByRole("button", { name: "Language: English" }).click();
   await page.getByRole("menuitemradio", { name: /Türkçe/ }).click();
   await expect(page.getByRole("link", { name: "Görevlerim" })).toBeVisible();
-  const prefs = await page.evaluate(async () => (await fetch("/api/v1/me/prefs")).json());
-  expect(prefs.language).toBe("tr");
+  // The choice is saved in the background (#289): wait for the profile, not the first read.
+  await expect
+    .poll(async () => (await page.evaluate(async () => (await fetch("/api/v1/me/prefs")).json())).language)
+    .toBe("tr");
 });

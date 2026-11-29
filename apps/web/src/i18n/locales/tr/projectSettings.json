@@ -855,6 +855,7 @@
     "csv": {
       "title": "CSV'den Konum İçe Aktar",
       "description": "Başlık satırı gerekli. Sütunlar: <code>Kod</code>, <code>Ad</code>, <code>Tip</code>, <code>Üst kod</code>, <code>Km başlangıç</code>, <code>Km bitiş</code>, <code>Sıra</code> (ayraç ; , veya sekme). Aynı kodlu konumlar güncellenir. Bir satırda hata varsa hiçbir kayıt değişmez.",
+      "template": "Kod;Ad;Tip;Üst kod;Km başlangıç;Km bitiş",
       "fields": {
         "parent": "Üst kodu boş satırlar şuraya eklenir"
       },
@@ -926,6 +927,8 @@
       "stepsHeading": "Adımlar",
       "numberHeading": "Numara ve Kopya Hedefi",
       "namePatternHint": "{Proje}, {Yıl}, {Ay} ve dosya alanları (öznitelik veya isimlendirme alanı) kullanılabilir; {0000} sayaçtır. Sayaç proje ve önek başına benzersizdir.",
+      "namePatternPlaceholder": "{Proje}-{Tip}-{0000}",
+      "subfolderPatternPlaceholder": "{Bölge}/{Disiplin}/{Tip}",
       "copyFolderNotSet": "Seçilmedi (inceleme başlatılırken seçilir)",
       "options": {
         "copyToBase": "Alanı Eksik Dosyayı Hedef Klasörün Kendisine Kopyala (yoksa kopyalanmaz, raporlanır)"
@@ -1206,6 +1209,7 @@
       "ownerYou": "Kuralın sahibi (siz)"
     },
     "titleHelp": "Yer tutucular: {discipline}, {file}, {folder}, {date}, {count}, {rule} ve {Disiplin} gibi isimlendirme alanları. Boşsa şablonun inceleme numarası, o da yoksa kural adı.",
+    "titlePlaceholder": "{discipline} Onay - Otomatik",
     "pathHelp": "Proje kökünden yoluna göre çok sayıda klasörü birden ekleyin: * klasör adı içinde her şey, ** herhangi sayıda klasör. Örnek: **/01-Paylaşılan*/**/ARC, adı 01-Paylaşılan ile başlayan klasörlerin altındaki ARC klasörlerini seçer.",
     "pathPlaceholder": "**/01-Paylaşılan*/**",
     "foundFolders": "{{count}} klasör eşleşti.",

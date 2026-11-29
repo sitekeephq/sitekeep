@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CompanyDto, IssueDto, IssueFieldValue, MemberDto, ProjectDto, ProjectRoleDto } from "@sitekeep/shared";
 import { api } from "../../../shared/api/api";
+import { DecimalInput } from "../../../shared/ui/DecimalInput";
+import { parseDecimal } from "../../../shared/lib/decimal";
 
 export type CustomValues = Record<string, IssueFieldValue>;
 
@@ -86,15 +88,17 @@ export function CustomFieldInputs({
                   </option>
                 ))}
               </select>
+            ) : f.type === "number" ? (
+              <DecimalInput id={id} disabled={off} required={f.required && !off} value={typeof raw === "number" ? raw : typeof raw === "string" && raw ? parseDecimal(raw) : null} onChange={(v) => set(f.name, v)} />
             ) : (
               <input
                 id={id}
                 disabled={off}
                 required={f.required && !off}
-                type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
+                type={f.type === "date" ? "date" : "text"}
                 maxLength={1000}
                 value={raw == null ? "" : String(raw)}
-                onChange={(e) => set(f.name, e.target.value === "" ? null : f.type === "number" ? Number(e.target.value) : e.target.value)}
+                onChange={(e) => set(f.name, e.target.value === "" ? null : e.target.value)}
               />
             )}
           </div>

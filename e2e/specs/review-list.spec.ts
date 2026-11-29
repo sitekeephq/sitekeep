@@ -19,6 +19,8 @@ test("review list: search, assigned to me and filters", async ({ page, request }
   await expect(rows.filter({ hasText: seeded.mine })).toBeVisible();
   await expect(rows.filter({ hasText: seeded.other })).toHaveCount(0);
   await page.getByRole("button", { name: "Tümü", exact: true }).click();
+  // Both filters write the address: let "Tümü" land before the search writes it again.
+  await expect(page).not.toHaveURL(/bana=1/);
 
   // Search (Turkish case folding) and a template filter from the address.
   await page.getByPlaceholder("No, ad, şablon, adım ara…").fill("zemin raporu");

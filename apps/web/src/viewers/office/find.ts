@@ -17,7 +17,7 @@ export function foldKeepLength(s: string): string {
     else if (c === " " || c === "\t" || c === "\n" || c === "\r") out += " ";
     else {
       // Turkish folding on purpose (İ/ı), whatever the interface language: document text matching.
-      const l = c.toLocaleLowerCase("tr-TR"); // i18n-ok
+      const l = c.toLocaleLowerCase("tr-TR"); // i18n-ok: Turkish case rules for matching document text
       out += l.length === 1 ? l : c;
     }
   }

@@ -364,7 +364,8 @@ function LocationDetail({
 function CsvDialog({ parentId, all, onClose, onDone }: { parentId: string | null; all: LocationDto[]; onClose(): void; onDone(): void }) {
   const { t } = useTranslation(["projectSettings", "common"]);
   const project = useProject();
-  const [csv, setCsv] = useState("Kod;Ad;Tip;Üst kod;Km başlangıç;Km bitiş\n"); // i18n-ok: CSV column names the server reads
+  // Header names in the reader's language; the server reads Turkish and English ones.
+  const [csv, setCsv] = useState(() => `${t("locations.csv.template")}\n`);
   const [parent, setParent] = useState<string | null>(parentId);
   const [result, setResult] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ line: number; message: string }[]>([]);

@@ -153,6 +153,7 @@ describe("IDS subset parser", () => {
 
 describe("model coordination", () => {
   let admin: ReturnType<typeof api>;
+  let adminCookie = "";
   let semih: ReturnType<typeof api>; // view only, no company assignment
   let murat: ReturnType<typeof api>; // view, member of the MEP company
   let osman: ReturnType<typeof api>; // member without folder access
@@ -187,7 +188,8 @@ describe("model coordination", () => {
   }
 
   it("sets up users, permissions and two intersecting IFC models", async () => {
-    admin = api(await login("admin@7d.test"));
+    adminCookie = await login("admin@7d.test");
+    admin = api(adminCookie);
     mepCompanyId = (await admin.post("/companies", { name: "Mekanik A.Ş." })).body.id;
     const ids: Record<string, string> = {};
     for (const [key, name, companyId] of [
@@ -462,12 +464,23 @@ describe("model coordination", () => {
       const { run } = await runTest(clearId);
       expect(run.status).toBe("failed");
       expect(run.error).toMatch(/çok fazla eleman/);
+      // Stored as key + parameters: an English reader gets it in English (#289).
+      const en = await app.inject({ method: "GET", url: `/api/v1/projects/${projectId}/clash-tests/${clearId}/runs`, headers: { cookie: adminCookie, "x-sitekeep-language": "en" } });
+      expect(en.json()[0].error).toMatch(/^Too many elements in the selection/);
     } finally {
       delete process.env.CLASH_MAX_ELEMENTS;
     }
     // Earlier results are untouched by the failed run.
     const r = await admin.get(`/projects/${projectId}/clash-tests/${clearId}/results`);
     expect(r.body.clashes).toHaveLength(3);
+    // Storey groups: the title follows the reader's language (#289).
+    expect((await admin.patch(`/projects/${projectId}/clash-tests/${clearId}`, { groupBy: "storey" })).status).toBe(200);
+    expect((await runTest(clearId)).run.status).toBe("done");
+    const groupsIn = async (lang: string) =>
+      ((await app.inject({ method: "GET", url: `/api/v1/projects/${projectId}/clash-tests/${clearId}/results`, headers: { cookie: adminCookie, "x-sitekeep-language": lang } })).json().groups as { title: string }[]).map((g) => g.title);
+    expect(await groupsIn("tr")).toContain("Kat: Zemin Kat");
+    expect(await groupsIn("en")).toContain("Storey: Zemin Kat");
+    expect((await admin.patch(`/projects/${projectId}/clash-tests/${clearId}`, { groupBy: "classPair" })).status).toBe(200);
   });
 
   it("checks an IFC version against an IDS file and exports the report", async () => {

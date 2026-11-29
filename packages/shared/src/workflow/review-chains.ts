@@ -89,6 +89,19 @@ export function outcomeLabel(
   return Object.hasOwn(OUTCOME_LABELS_TR, code) ? labelText(lang, "outcome", code) : code;
 }
 
+/**
+ * A stored outcome label (revision decision, "decided" event) as its reader sees it: a default
+ * label of the outcome code in any bundled language (written in the installation language when it
+ * was decided) is shown in `lang`; a label a template defined is shown as written (#289).
+ */
+export function shownOutcomeLabel(label: string | null, code: string | null | undefined, lang: string): string | null {
+  if (!label || !code || !Object.hasOwn(OUTCOME_LABELS_TR, code)) return label;
+  const c = code as keyof typeof APPROVAL_TERMS_TR;
+  const terms: { result: string; workStatus?: string } = APPROVAL_TERMS_TR[c];
+  const defaults = [OUTCOME_LABELS_TR[c], terms.workStatus, labelText("en", "outcome", code), labelText("tr", "outcome", code)];
+  return defaults.includes(label) ? labelText(lang, "outcome", code) : label;
+}
+
 export function kindSeverity(kind: OutcomeKind): number {
   return OUTCOME_SEVERITY[OUTCOME_KIND_CODE[kind]];
 }

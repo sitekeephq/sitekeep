@@ -9,6 +9,7 @@ import {
   labelText,
   localizedWorkType,
   seededText,
+  ISSUE_TYPES_TR,
   shownFolderName,
   shownRole,
   shownRoleName,
@@ -25,6 +26,8 @@ describe("seeded texts", () => {
     expect(seededText("Düşük", "en")).toBe("Low");
     expect(seededText("Düşük", "tr")).toBe("Düşük");
     expect(seededText("Benim değerim", "en")).toBe("Benim değerim");
+    // The built-in issue types (#289).
+    expect(ISSUE_TYPES_TR.map((x) => seededText(x, "en"))).toEqual(["Coordination", "Design", "Site", "Quality", "HSE", "Other", "Form"]);
   });
 
   it("translates the default roles while unchanged", () => {

@@ -243,12 +243,12 @@ async function projectMembersOf(db: Db, projectId: string): Promise<Member[]> {
 async function visibleModels(db: Db, a: ProjectAccess): Promise<ModelVersion[]> {
   const tree = await FolderTree.load(db, a.project.id);
   const rows = await db
-    .select({ versionId: fileVersions.id, version: fileVersions.version, summary: fileVersions.ifcSummary, name: files.name, current: files.currentVersion, folderId: files.folderId })
+    .select({ versionId: fileVersions.id, version: fileVersions.version, summary: fileVersions.ifcSummary, name: files.name, current: files.currentVersion, folderId: files.folderId, securityClass: files.securityClass })
     .from(files)
     .innerJoin(fileVersions, eq(fileVersions.fileId, files.id))
     .where(and(eq(files.projectId, a.project.id), isNull(files.deletedAt)));
   return rows
-    .filter((r) => /\.ifc$/i.test(r.name) && tree.byId.has(r.folderId) && can(tree.permission(a.principal, r.folderId).level, "view"))
+    .filter((r) => /\.ifc$/i.test(r.name) && tree.byId.has(r.folderId) && can(tree.permission(a.principal, r.folderId).level, "view") && !tree.fileRestricted(a.principal, r, "hideFromOthers"))
     .map((r) => ({ versionId: r.versionId, fileName: r.name, projectGuid: r.summary?.projectGuid ?? null, isLatest: r.version === r.current }));
 }
 

@@ -47,7 +47,7 @@ e-mail is the key a restore matches them by.
 manifest.json            schema, project, who exported it, scope, counts, the parts, the checksum list
 SHA256SUMS               SHA-256 of every other entry (sha256sum -c format)
 README.txt               what the package is (in the exporter's language)
-project.json             project: code, name, description, settings, CDE settings, naming standards
+project.json             project: code, name, description, settings, CDE settings, naming standards, security classes
 folders.json             folder tree: states, naming standard, owning task team, permissions
 files.json               every file with all its versions and their metadata
 files/<folders>/<name>   the bytes of every version in the folder structure
@@ -83,7 +83,8 @@ it, and every other entry by both. Check a package with `sha256sum -c SHA256SUMS
 root), `path` (from the root, root = `""`), `name`, `description`, `state` (its own CDE state: `wip`,
 `shared`, `published`, `archived` or null), `cdeState` (the effective one: own or nearest ancestor's),
 `stateLabel`, `namingStandardId` (in project.json), `ownerTeamId` (a task team in members.json),
-`requireApprovedReview`, `createdAt` and `grants`: `{ subjectType: "user" | "company" | "role",
+`securityClass` (the class set on the folder itself, [security classes](SECURITY_CLASSES.md); null =
+inherited), `requireApprovedReview`, `createdAt` and `grants`: `{ subjectType: "user" | "company" | "role",
 subjectId, level }` (subjects in members.json; levels `none`, `view`, `view_download`, `view_download_markup`, `upload_only`, `edit`, `manage`).
 
 ### files.json
@@ -91,7 +92,8 @@ subjectId, level }` (subjects in members.json; levels `none`, `view`, `view_down
 `{ "files": [...] }`. Per file: `id`, `folderId`, `folderPath`, `name`, `description`, `attributes`
 (name → value), `documentCode` ([document codes](DOCUMENT_CODES.md)), `containerId` (the information
 container; review copies of one document share it), `cdeState`, `cdeStatus` (`superseded`,
-`returned`, `withdrawn` or null), `currentVersion`, `createdBy`, `createdAt` and `versions`, oldest first.
+`returned`, `withdrawn` or null), `securityClass` (set on the file itself; null = the folder's),
+`currentVersion`, `createdBy`, `createdAt` and `versions`, oldest first.
 
 Each version has the fields of the close-out manifest entry ([close-out archive](CLOSEOUT_ARCHIVE.md#contents)):
 `path` (its bytes in the ZIP), `fileId`, `versionId`, `version`, `latest`, `name`, `folderPath`,

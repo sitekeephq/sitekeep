@@ -45,6 +45,8 @@ import {
   buildLetterPdf,
   canDeleteWork,
   companyNames,
+  eventDetails,
+  eventMessage,
   loadVisibleWork,
   projectTypes,
   resolveLinks,
@@ -188,7 +190,7 @@ export function createWorksRouteContext(api: FastifyInstance, deps: ResolvedDeps
       work.id,
       "mail",
       a.user.id,
-      how === "smtp" ? "E-posta sunucudan gönderildi" : "E-posta gönderildi olarak işaretlendi", // i18n-ok: event message stored as data
+      msg(how === "smtp" ? "works:events.mailSent" : "works:events.mailMarked"),
       { how, ...details },
     );
     await audit(db, {
@@ -250,8 +252,8 @@ export function createWorksRouteContext(api: FastifyInstance, deps: ResolvedDeps
         kind: e.kind,
         userId: e.userId,
         userName: e.userId ? names.get(e.userId) : undefined,
-        message: e.message,
-        details: e.details,
+        message: eventMessage(e, lang),
+        details: eventDetails(e.details),
         at: e.at.toISOString(),
       })),
       workflowInstanceId: w.workflowInstanceId,

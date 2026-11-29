@@ -158,3 +158,29 @@ describe("GET /modules", () => {
     expect(editionName(["cost"])).toBe("SiteKeep Enterprise");
   });
 });
+
+describe("backup status file (#196)", () => {
+  it("no file means no schedule; a recent run is scheduled, an old or failed one is flagged", async () => {
+    const { readBackupStatus } = await import("../../src/admin/status.js");
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "sk-backup-"));
+    const file = join(dir, "backup-status.json");
+    const now = Date.parse("2026-11-29T12:00:00Z");
+    expect(readBackupStatus(file, now)).toEqual({ scheduled: false, lastSuccessAt: null, lastError: null, nextAt: null });
+
+    writeFileSync(file, JSON.stringify({ lastSuccessAt: "2026-11-29T02:31:00Z", schedule: "02:30 UTC", copies: 14 }));
+    const ok = readBackupStatus(file, now);
+    expect(ok).toMatchObject({ scheduled: true, source: "host", copies: 14, schedule: "02:30 UTC", stale: false, lastError: null });
+    // The next run comes from the stated time (02:30 UTC), not from the last success.
+    expect(ok.nextAt).toBe("2026-11-30T02:30:00.000Z");
+    expect(readBackupStatus(file, Date.parse("2026-11-29T01:00:00Z")).nextAt).toBe("2026-11-29T02:30:00.000Z");
+
+    writeFileSync(file, JSON.stringify({ lastSuccessAt: "2026-11-27T02:31:00Z", lastError: "dump looks empty" }));
+    expect(readBackupStatus(file, now)).toMatchObject({ scheduled: true, stale: true, lastError: "dump looks empty" });
+
+    writeFileSync(file, "not json");
+    expect(readBackupStatus(file, now).scheduled).toBe(false);
+  });
+});

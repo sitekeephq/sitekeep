@@ -261,7 +261,7 @@ describe("build works: RFI, submittal, meetings", () => {
     d = (await semih.get(`${P()}/works/${itemId}`)).body;
     expect(d.status).toBe("onaylandi");
     expect(d.build.revisions.map((r: any) => [r.rev, r.outcomeLabel])).toEqual([
-      [0, "Revize Et ve Tekrar Gönder"],
+      [0, "Revize Et, Tekrar Gönder"], // a default outcome label, shown from the outcome table (#289)
       [1, "Onaylandı"],
     ]);
     expect(d.build.revisions[0].steps[0].answers[0].comment).toBe("Ses değerleri eksik");

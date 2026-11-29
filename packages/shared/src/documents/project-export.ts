@@ -156,6 +156,8 @@ export interface ExportFileEntry {
   containerId: string;
   cdeState: string | null;
   cdeStatus: string | null;
+  /** Security class set on the file itself (#279); absent in older exports, null = the folder's. */
+  securityClass?: string | null;
   currentVersion: number;
   createdBy: ExportPerson | null;
   createdAt: string;
@@ -177,6 +179,8 @@ export interface ExportFolderEntry {
   /** Absent in exports before #213 (then "standard" when namingStandardId is set, else "inherit"). */
   namingMode?: "inherit" | "none" | "standard";
   ownerTeamId: string | null;
+  /** Security class set on the folder itself (#279); absent in older exports, null = inherited. */
+  securityClass?: string | null;
   requireApprovedReview: boolean;
   createdAt: string;
   /** Folder permissions; subjects are ids in members.json (user, company or role). */

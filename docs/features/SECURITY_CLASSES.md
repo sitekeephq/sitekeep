@@ -80,3 +80,6 @@ log, watermark text), `apps/server/src/previews/watermark.ts` (PDF watermark).
   needs it.
 - The class of a file attached to an existing review or work is checked when the attachment is
   downloaded; the record itself stays visible to its participants.
+- A project export carries the list (project.json `securityClasses`, allowed roles as members.json
+  role ids) and the class of each folder and file; a restore remaps the roles and drops the ones not in
+  the package. Exports made before #279 restore with the default list and no classes.

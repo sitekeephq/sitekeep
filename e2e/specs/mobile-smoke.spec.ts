@@ -183,8 +183,8 @@ test("iPhone home and account fit; login form stays submittable", async ({ page,
   await page.getByRole("button", { name: "Y", exact: true }).click();
   await assertNotUnderProjectBar(page, page.locator(".menu-profile"), ".menu-profile");
   // The top bar has no room for the tour button on phones; the account menu offers it.
-  await expect(page.getByRole("button", { name: "Sanal tur" })).toBeHidden();
-  await expect(page.getByRole("menuitem", { name: "Sanal tur" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ürün Turu" })).toBeHidden();
+  await expect(page.getByRole("menuitem", { name: "Ürün Turu" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Hesap ayarları" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Hesabım" })).toBeVisible();

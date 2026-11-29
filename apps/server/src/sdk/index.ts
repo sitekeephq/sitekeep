@@ -39,7 +39,7 @@ export { FolderTree, isUuid, projectAccess, requireAction, requireProjectAdmin, 
 export { projectModules, requireModule } from "../projects/modules.js";
 
 // i18n
-export { DEFAULT_LANGUAGE, intlLocale, labelFor, msg, profileLanguage, render, requestLanguage, tFor, tReq, type Msg, type MsgKey } from "../i18n/index.js";
+export { DEFAULT_LANGUAGE, currentLanguage, intlLocale, labelFor, msg, profileLanguage, render, requestLanguage, tFor, tReq, type Msg, type MsgKey } from "../i18n/index.js";
 
 // Formats
 export { readXlsx, writeXlsx, type Cell, type Sheet } from "../core/formats/xlsx.js";
@@ -135,6 +135,8 @@ export { wasmDir, type JobKindOptions, type JobLane, type JobQueue, type JobRow 
 // Model formats a module converts to IFC (ServerModule.modelFormats)
 export type { ModelFormat, ModelSourceInfo } from "../files/model-formats.js";
 export type { ParamWorkerItem, ParamWorkerOutcome } from "../jobs/param-change-worker.js";
+// Texts stored with job results, shown in the reader's language (SDK 0.29.0, #289)
+export { renderStoredText, storableJobError, storedText, type StoredTextParams } from "../jobs/job-text.js";
 
 // API contracts of Coordinate (parameter changes), shared with the AI features
 export { paramPlanSchema, paramQuerySchema, setListSchema } from "../contracts/param-change.js";

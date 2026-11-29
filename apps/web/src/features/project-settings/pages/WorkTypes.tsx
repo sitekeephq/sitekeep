@@ -6,6 +6,7 @@ import {
   WORK_FIELD_TYPES,
   checkNumberingPattern,
   numberingTokens,
+  defaultNumberingPattern,
   BUILD_NUMBERING_PRESETS,
   type BuildNumberingPreset,
   type TransmittalPurpose,
@@ -125,7 +126,7 @@ function TypeEditor({ type, onClose, onSaved }: { type: WorkTypeDto | null; onCl
   const [key, setKey] = useState(type?.key ?? "");
   const [name, setName] = useState(type?.name ?? "");
   const [category, setCategory] = useState<WorkCategory>(type?.category ?? "generic");
-  const [pattern, setPattern] = useState(type?.numberingPattern ?? "{Proje}-{Tip}-{YYYY}-{0000}");
+  const [pattern, setPattern] = useState(type?.numberingPattern ?? defaultNumberingPattern(i18n.language));
   const [counterGroup, setCounterGroup] = useState(type?.counterGroup ?? "");
   const [icon, setIcon] = useState(type?.icon ?? "");
   const [color, setColor] = useState(type?.color ?? "#1f4e79");

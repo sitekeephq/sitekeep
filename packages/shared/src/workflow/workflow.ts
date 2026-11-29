@@ -154,6 +154,14 @@ export interface ReviewExternalInfo {
     approveStatus: string | null;
     /** The SiteKeep file version it is linked to; null while the file is not in SiteKeep yet. */
     fileVersionId: string | null;
+    /**
+     * How it was linked (SDK 0.27.0): "version" the very ACC version, "copy" the copy ACC made on approval
+     * (copiedFileVersionUrn), "item" the same ACC file (lineage) in another version: SiteKeep has that file
+     * but not this version, so its latest version is linked.
+     */
+    match?: "version" | "copy" | "item" | null;
+    /** The SiteKeep version number of the linked version (SDK 0.27.0). */
+    linkedVersion?: number | null;
   }[];
   /** Files not in SiteKeep yet ("dosya bekleniyor"); linked when they arrive. */
   waitingFiles: number;

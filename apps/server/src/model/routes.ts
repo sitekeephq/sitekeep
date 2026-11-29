@@ -18,7 +18,7 @@ import { modelReportDraft, setModelDatasetStorage } from "../model/report-datase
 import { rulesQuery } from "../model/rules.js";
 import { ifcVersion, preparing, versionModelIndex, type LoadedVersion } from "../model/service.js";
 import { abortOnClose, compareOf, loadComparePair } from "./compare.js";
-import { msg, render, requestLanguage } from "../i18n/index.js";
+import { currentLanguage, msg, render, requestLanguage } from "../i18n/index.js";
 import { aiBlockedText } from "../core/security/security-classes.js";
 
 type User = Parameters<typeof ifcVersion>[3];
@@ -96,13 +96,13 @@ export async function modelRoutes(api: FastifyInstance, deps: AppDeps) {
         throw new HttpError(422, "index_failed", msg("model:errors.indexUpgradeFailed"));
       }
       const c = compareOf(p);
-      return { v: p.b, vocab: p.newIdx.vocab(), candidates: diffCandidates(p.oldIdx, p.newIdx, c), compareFrom, versionKey: vid };
+      return { v: p.b, vocab: p.newIdx.vocab(currentLanguage()), candidates: diffCandidates(p.oldIdx, p.newIdx, c), compareFrom, versionKey: vid };
     }
     const ids = [...new Set([vid, ...(extraVersionIds ?? [])])];
     if (ids.length === 1) {
       const v = await ifcVersion(db, pid, vid, user);
       const { index } = await versionModelIndex({ db, storage, queue: deps.jobs }, v, { detail: true });
-      return { v, vocab: index.vocab(), candidates: versionCandidates(index), versionKey: vid };
+      return { v, vocab: index.vocab(currentLanguage()), candidates: versionCandidates(index), versionKey: vid };
     }
     const loaded = await Promise.all(ids.map((id) => ifcVersion(db, pid, id, user)));
     const pending: string[] = [];
@@ -122,7 +122,7 @@ export async function modelRoutes(api: FastifyInstance, deps: AppDeps) {
     );
     return {
       v: indexed[0]!.v,
-      vocab: mergeVocabs(indexed.map((x) => x.index.vocab())),
+      vocab: mergeVocabs(indexed.map((x) => x.index.vocab(currentLanguage()))),
       candidates,
       versionKey: [...ids].sort().join(","),
     };

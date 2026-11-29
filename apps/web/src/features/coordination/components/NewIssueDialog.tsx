@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IssueDto, IssuePriority } from "@sitekeep/shared";
+import { seededText, type IssueDto, type IssuePriority } from "@sitekeep/shared";
 import { api } from "../../../shared/api/api";
 import { isQueuedOffline } from "../../../offline/queue";
 import { useLoad, useProject } from "../../../app/context/project";
@@ -19,16 +19,16 @@ import { AssignedParty, CustomFieldInputs, PhotoButton, WatcherPicker, type Cust
 /** Issue type values as stored on the issue (Turkish, like existing data); labels: `newIssue.types.<key>`. */
 export const ISSUE_TYPES: { value: string; key: "coordination" | "design" | "site" | "quality" | "ohs" | "other" }[] = [
   { value: "Koordinasyon", key: "coordination" },
-  { value: "Tasarım", key: "design" }, // i18n-ok
+  { value: "Tasarım", key: "design" }, // i18n-ok: issue type value stored as data
   { value: "Saha", key: "site" },
   { value: "Kalite", key: "quality" },
-  { value: "İSG", key: "ohs" }, // i18n-ok
-  { value: "Diğer", key: "other" }, // i18n-ok
+  { value: "İSG", key: "ohs" }, // i18n-ok: issue type value stored as data
+  { value: "Diğer", key: "other" }, // i18n-ok: issue type value stored as data
 ];
 
 /** The project's issue types (from its template), else the built-in ones. */
 export function IssueTypeSelect({ value, onChange, id }: { value: string; onChange(v: string): void; id?: string }) {
-  const { t } = useTranslation(["coordination"]);
+  const { t, i18n } = useTranslation(["coordination"]);
   const project = useProject();
   const projectTypes = project.issueTypes?.filter((g) => g.types.length);
   return (
@@ -38,7 +38,7 @@ export function IssueTypeSelect({ value, onChange, id }: { value: string; onChan
             <optgroup key={g.category} label={g.category}>
               {g.types.map((x) => (
                 <option key={x} value={x}>
-                  {x}
+                  {seededText(x, i18n.language)}
                 </option>
               ))}
             </optgroup>

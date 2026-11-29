@@ -1,8 +1,9 @@
 {
   "tour": {
-    "navigateNote": "Tur sizi Bugün sayfasına götürecek; devam etmek için İleri'ye basın.",
-    "label": "Ürün turu",
+    "navigateNote": "Tur sizi {{page}} sayfasına götürecek; devam etmek için İleri'ye basın.",
+    "label": "Ürün Turu",
     "progress": "{{current}} / {{total}}",
+    "loadingModel": "Model yükleniyor…",
     "actions": {
       "skip": "Atla",
       "finish": "Bitir"
@@ -13,71 +14,89 @@
         "body": "Projenin giriş ekranı. Size düşen işler, gecikenler ve yaklaşan terminler burada toplanır."
       },
       "todayGrid": {
-        "title": "Günlük özet",
-        "body": "Kartlar: bana düşenler, gecikenler, yaklaşan terminler ve son değişiklikler. Yeni kayıt sağ üstten açılır."
+        "title": "Günlük Özet",
+        "body": "Kartlar: bana düşenler, gecikenler, yaklaşan terminler ve son değişiklikler. Üstteki Günün Özeti bunları birkaç cümlede anlatır; yeni kayıt sağ üstten açılır."
       },
       "navFiles": {
         "title": "Dokümanlar",
-        "body": "Proje dosyaları bu menüde. IFC, PDF, CAD ve ofis dosyaları klasörlere yüklenir."
+        "body": "Projenin ortak veri ortamı (CDE). IFC, PDF, CAD ve ofis dosyaları klasörlerde, sürüm ve onay durumlarıyla tutulur."
       },
       "filesTree": {
         "title": "Klasörler",
-        "body": "Soldan (telefonda alttan) klasör seçin. Şimdi istasyon klasörüne ineceğiz."
+        "body": "Soldaki ağaçtan (telefonda listeden) bir klasör seçin. Klasör yapısı proje şablonundan gelir.",
+        "bodyModel": "Soldaki ağaçtan (telefonda listeden) bir klasör seçin. Birazdan klasörlerden geçerek bir model dosyasına ineceğiz."
       },
       "filesUpload": {
         "title": "Yükle",
-        "body": "Dosyayı buradan seçin veya listeye sürükleyin. IFC yüklenince model görüntüleyici için otomatik hazırlanır."
+        "body": "Dosya ya da bütün bir klasörü buradan yükleyin veya listeye sürükleyin. Adlandırma kuralı yüklemeden önce denetlenir; IFC yüklenince görüntüleyici için kendiliğinden hazırlanır."
       },
-      "folderTasarim": {
-        "title": "Tasarım çalışmaları",
-        "body": "Proje Dosyaları altındaki 01-TASARIM ÇALIŞMALARI. İleri bu klasörü açar."
-      },
-      "folderOnaya": {
-        "title": "Onaya sunulan",
-        "body": "02-Onaya Sunulan (Shared for Approval) — paylaşılan tasarım klasörü."
-      },
-      "folderIstasyonlar": {
-        "title": "İstasyonlar",
-        "body": "002-İstasyonlar. Her istasyonun kendi klasörü burada."
-      },
-      "folderS16": {
-        "title": "S16",
-        "body": "S16 istasyonu. Disiplin modelleri bu klasörün içinde."
-      },
-      "disciplineFolders": {
-        "title": "Beş disiplin",
-        "body": "Sağda beş klasör: 00-Koordinasyon Modeli, 01-Mimari, 02-Yapısal, 04-Mekanik, 05-Elektrik."
-      },
-      "folderMimari": {
-        "title": "Mimari",
-        "body": "01-Mimari klasörünü açın. Model dosyası ve onay durumu burada."
+      "folder": {
+        "title": "Klasör: {{name}}",
+        "bodyFirst": "Model dosyasına giden yol bu klasörden başlıyor. İleri klasörü açar; klasöre tıklamak da olur.",
+        "bodyNext": "Bir alt klasör: {{name}}. İleri ile açın.",
+        "bodyModel": "Model dosyası bu klasörde. İleri ile açın."
       },
       "docsMeta": {
-        "title": "Tarih ve onay",
-        "body": "Tabloyu sağa kaydırın. Tarih ve onay sütunları ismin sağında; model hazırsa Modeli Aç çıkar."
+        "title": "Sürüm, Tarih ve Onay",
+        "body": "Her dosyanın sürümü, tarihi, durumu ve onayı ismin sağındaki sütunlarda. Geniş tabloyu sağa kaydırarak bütün sütunları görün."
       },
       "openModel": {
-        "title": "Modeli aç",
-        "body": "Modeli Aç — IFC görüntüleyiciye gider. Dönüşüm bitmeden bu rozet çıkmaz."
+        "title": "Modeli Aç",
+        "body": "Dönüşümü biten IFC modelinde Modeli Aç rozeti çıkar. İleri modeli görüntüleyicide açar."
       },
       "navViewer": {
-        "title": "Model görüntüleyici",
-        "body": "Yüklenen IFC modelleri 3B burada açılır. Koordinasyon ve sorunlar da bu sahneye bağlanır."
+        "title": "Model Görüntüleyici",
+        "body": "IFC ve Revit modelleri tarayıcıda 3B açılır. Sorunlar, işaretlemeler ve koordinasyon bu sahneye bağlanır."
       },
       "viewerModels": {
         "title": "Modeller",
-        "body": "Listeden bir veya birkaç modeli işaretleyin. Telefonda listeyi Modeller düğmesi açar."
+        "body": "Listeden bir veya birkaç modeli işaretleyin; birlikte açılırlar. Telefonda listeyi Modeller düğmesi açar."
       },
       "viewerHud": {
-        "title": "Sahne araçları",
-        "body": "Sığdır, sorun aç, iş programı (4D) ve Modele Sor bu çubukta. Tur bitti; Atla ile de kapatabilirsiniz."
+        "title": "Sahne Araçları",
+        "body": "Sığdır, Noktadan Sorun, Görünümden Sorun, Takvim (4D), İşaretlemeler, Model Ağacı, Ara, Görünümler, 2B/3B ve Modele Sor bu çubukta. Bir elemana tıklayınca özellikleri açılır.",
+        "bodyEmpty": "Bir model açıldığında Sığdır, Noktadan Sorun, Görünümden Sorun, Takvim (4D), İşaretlemeler, Model Ağacı, Ara, Görünümler, 2B/3B ve Modele Sor bu çubukta çalışır."
+      },
+      "modules": {
+        "works": {
+          "title": "İşler",
+          "body": "Yazışmalar, bilgi talepleri, teknik onaylar, toplantılar ve gönderim formları tek listede; Sıradaki taraf topun kimde olduğunu gösterir. Fotoğraflar da İşler'in görünümlerinden açılır."
+        },
+        "issues": {
+          "title": "Sorunlar",
+          "body": "Sahada, modelde ve paftada açılan sorunlar: durum, öncelik, sorumlu ve konum. Telefonda Fotoğraftan Sorun kamerayı açar; satır menüsü sık işlemleri sunar."
+        },
+        "forms": {
+          "title": "Formlar",
+          "body": "Günlük rapor, iş güvenliği ve kalite kontrol formları sahada telefondan doldurulur; fotoğraf ve imza eklenir, onay akışından geçer."
+        },
+        "coordination": {
+          "title": "Koordinasyon",
+          "body": "Model setleri, çakışma testleri ve bilgi gereksinimi (IDS) kontrolleri. Bir çakışmadan tek tıkla sorun açılır."
+        },
+        "schedule": {
+          "title": "İş Programı",
+          "body": "MS Project, Primavera P6, Excel veya CSV iş programını içe aktarın; Gantt ve S-eğrisi burada. Görüntüleyicideki Takvim (4D) modeli tarihe göre oynatır."
+        },
+        "contracts": {
+          "title": "Sözleşme ve Hakediş",
+          "body": "Sözleşmeler, birim fiyatlar ve hakedişler. Hakediş onay akışından geçer; Excel ve PDF çıktısı alınır."
+        },
+        "quantities": {
+          "title": "Metraj",
+          "body": "IFC modelinden sınıf ve kata göre metraj, sürümler arası fark ve metraj onayı. PDF ve DWG/DXF üzerinde 2B metraj da yapılır; onaylanan metraj hakedişe aktarılır."
+        }
+      },
+      "pageTours": {
+        "title": "Sayfa Turları",
+        "body": "Her sayfanın sağ üstündeki Sayfa Turu o sayfayı adım adım anlatır; Yardım kısayolları ve terimleri açar. Ürün Turu burada bitiyor."
       }
     }
   },
   "pageTour": {
     "start": "? Sayfa Turu",
     "again": "? Turu Tekrarla",
-    "label": "Sayfa turu",
+    "label": "Sayfa Turu",
     "progress": "{{n}} / {{total}}",
     "next": "İleri",
     "back": "Geri",
@@ -85,10 +104,10 @@
     "nothing": "Bu sayfada gösterilecek bir şey bulunamadı.",
     "common": {
       "create": {
-        "title": "Yeni kayıt"
+        "title": "Yeni Kayıt"
       },
       "filters": {
-        "title": "Arama ve filtreler",
+        "title": "Arama ve Filtreler",
         "body": "Listeyi burada daraltın. Filtreler adres çubuğunda kalır; bağlantıyı paylaşan kişi aynı listeyi görür."
       },
       "list": {
@@ -160,8 +179,131 @@
       },
       "tools": {
         "title": "Görünüm araçları",
-        "body": "Yörünge ve yürüme, kesit, ölçüm ve görünürlük araçları; küp ile hazır bakış yönleri."
+        "body": "Model açıkken yörünge ve yürüme, kesit, ölçüm ve görünürlük araçları ile hazır bakış yönleri için küp burada. Bir elemana tıklayınca özellikleri açılır."
       }
+    },
+    "today": {
+      "title": "Bugün",
+      "body": "Projede bugün sizi ilgilendirenler tek sayfada.",
+      "summary": {
+        "title": "Günün Özeti",
+        "body": "Durumun birkaç cümlelik özeti; yapay zekâ açıksa onun yazdığı özet. Yenile ile yeniden üretilir."
+      },
+      "cards": {
+        "title": "Kartlar",
+        "body": "Bana düşenler, gecikenler, yaklaşan terminler ve son değişiklikler. Bir satıra tıklayınca kayıt açılır."
+      },
+      "create": "Yeni iş, sorun ya da form buradan açılır."
+    },
+    "forms": {
+      "title": "Formlar",
+      "body": "Günlük rapor, iş güvenliği ve kalite kontrol formları. Sahada telefondan doldurulur, onay akışından geçer.",
+      "create": "Yeni formu bir şablondan başlatın; fotoğraf ve imza ekleyebilirsiniz.",
+      "list": "Formu açmak için satıra tıklayın; durumu ve sıradaki onaylayıcı listede görünür."
+    },
+    "photos": {
+      "title": "Fotoğraflar",
+      "body": "Sahadan yüklenen fotoğraflar; sorunlara, formlara ve konumlara bağlanır.",
+      "actionTitle": "Fotoğraf Yükle",
+      "create": "Fotoğrafları buradan yükleyin; telefonda kamera açılır.",
+      "list": "Fotoğrafa tıklayınca büyük açılır; bağlı olduğu kayda oradan gidilir."
+    },
+    "paramChanges": {
+      "title": "Parametre Değişiklikleri",
+      "body": "Model elemanlarının parametre değerleri için değişiklik talepleri: kim istedi, onay durumu ve uygulandı mı.",
+      "create": "Yeni talebi görüntüleyicide elemanları seçerek ya da buradan açın.",
+      "list": "Talebi açınca değerleri, onayı ve IFC'ye uygulamayı görürsünüz."
+    },
+    "schedule": {
+      "title": "İş Programı",
+      "body": "Projenin iş programı: Gantt, S-eğrisi ve 5D. Görüntüleyicideki Takvim (4D) bu programı kullanır.",
+      "actionTitle": "İçe Aktar",
+      "create": "MS Project, Primavera P6, Excel veya CSV iş programını içe aktarın ya da sıfırdan hazırlayın.",
+      "list": "Faaliyetler, tarihleri ve ilerlemeleri; bir faaliyete tıklayınca ayrıntısı açılır."
+    },
+    "contracts": {
+      "title": "Sözleşme ve Hakediş",
+      "body": "Sözleşmeler, birim fiyatlar, hakedişler, değişiklikler ve teminatlar.",
+      "create": "Yeni sözleşme buradan eklenir; kalemler ve hakediş dönemi sözleşmenin içinde tanımlanır.",
+      "list": "Sözleşmeyi açınca kalemler, hakedişler ve harcanan/kalan tutar görünür."
+    },
+    "quantities": {
+      "title": "Metraj",
+      "body": "IFC modelinden sınıf ve kata göre metraj, sürümler arası fark ve metraj onayı.",
+      "actionTitle": "Ana İşlem",
+      "create": "Bir model sürümü seçip metrajı çıkarın ya da onaylayın; 2B metraj PDF ve DWG/DXF üzerinde yapılır.",
+      "list": "Gruplara tıklayınca elemanlar ve kaynak özellik açılır; Excel olarak indirilebilir."
+    },
+    "locations": {
+      "title": "Konumlar",
+      "body": "Yapı, kat ve mahal ağacı. Sorunlar, formlar, fotoğraflar ve dosyalar konuma bağlanır.",
+      "actionTitle": "Konum Ekle",
+      "create": "Konum ekleyin, CSV ile içe aktarın ya da katları bir IFC modelinden çıkarın.",
+      "list": "Ağaçtaki her konum düzenlenebilir; alt konumlar girintili görünür."
+    },
+    "assets": {
+      "title": "Varlıklar",
+      "body": "Projedeki ekipman ve demirbaşlar: konumu, model elemanı ve belgeleri.",
+      "create": "Yeni varlığı buradan ekleyin ya da bir model elemanından oluşturun.",
+      "list": "Varlığa tıklayınca bilgileri ve bağlı belgeleri açılır; liste CSV olarak indirilebilir."
+    },
+    "bridges": {
+      "title": "Köprüler",
+      "body": "Bir klasörü ya da sorunları salt okunur olarak başka bir projeye açın.",
+      "create": "Yeni köprü buradan kurulur: hedef projeyi ve paylaşılacak içeriği seçin.",
+      "list": "Kurulu köprüler ve durumları; paylaşımlar denetim kaydına yazılır."
+    },
+    "spec": {
+      "title": "Şartname Analizi",
+      "body": "Şartname ve teknik dokümanları yapay zekâyla inceleyin: yükümlülükler, terminler ve riskler.",
+      "actionTitle": "Analiz Başlat",
+      "create": "Analiz edilecek dokümanı seçip yeni analizi buradan başlatın.",
+      "list": "Biten analizi açınca bulgular maddeler hâlinde, kaynak sayfalarıyla görünür."
+    },
+    "deleted": {
+      "title": "Silinenler",
+      "body": "Silinen dosya ve klasörler bir süre burada kalır.",
+      "actionTitle": "Geri Yükle",
+      "create": "Seçtiklerinizi geri yükleyin ya da kalıcı olarak silin.",
+      "list": "Silinen öğe, eski yeri ve silen kişiyle listelenir."
+    },
+    "settings": {
+      "title": "Proje Ayarları",
+      "body": "Üyeler, roller, firmalar, klasör yapısı, adlandırma kuralı, iş akışları, modüller ve menü erişimi.",
+      "tabs": {
+        "title": "Sekmeler",
+        "body": "Ayarlar sekmelere ayrılmıştır; her sekme kendi listesini ve düğmelerini gösterir."
+      },
+      "actionTitle": "Ekle",
+      "create": "Seçili sekmeye yeni kayıt (üye, rol, kural…) buradan eklenir.",
+      "list": "Satırları düzenleyin; değişiklikler denetim kaydına yazılır."
+    },
+    "systemStatus": {
+      "title": "Sistem Durumu",
+      "body": "Sunucu, kuyruk, depolama ve gece yedeğinin durumu (sistem yöneticileri için).",
+      "actionTitle": "İşlemler",
+      "create": "Takılan işleri yeniden başlatın ya da durumu yenileyin.",
+      "list": "Hizmetler ve işler durumlarıyla; sorunlu olanlar işaretlenir."
+    },
+    "formaSync": {
+      "title": "Forma Eşitleme",
+      "body": "Autodesk Forma ve ACC ile dosya eşitleme.",
+      "actionTitle": "Autodesk'ten Getir",
+      "create": "Autodesk'ten dosya seçip projeye getirin ya da bağlantıyı kurun.",
+      "list": "Son eşitlemeler ve durumları; reddedilenler nedeniyle görünür."
+    },
+    "delegations": {
+      "title": "Vekâletler",
+      "body": "İzin veya görev değişikliğinde onay yetkinizi bir vekile devredin.",
+      "create": "Yeni vekâlet: vekili ve tarih aralığını seçin.",
+      "list": "Süresi içinde size düşen onaylar vekile de gider; ilk yapılan işlem geçerli olur."
+    },
+    "notifyRules": {
+      "title": "Bildirim Kuralları",
+      "body": "Özet e-postanız, firma ve kanal kuralları ve e-posta şablonları.",
+      "actionTitle": "Kaydet",
+      "create": "Seçimlerinizi kaydedin; kural ve kanal eklemek yöneticilere açıktır.",
+      "list": "Her bildirim türü için e-postayı hemen, günlük ya da haftalık alın."
     }
   },
   "help": {
@@ -170,7 +312,7 @@
     "title": "Yardım",
     "close": "Yardımı kapat",
     "firstSteps": "İlk adımlar",
-    "startTour": "Sayfa turunu başlat",
+    "startTour": "Sayfa Turunu Başlat",
     "shortcuts": "Klavye kısayolları",
     "video": "Videoyu izle",
     "glossaryTitle": "Terimler: İş, Kayıt, Görev…",

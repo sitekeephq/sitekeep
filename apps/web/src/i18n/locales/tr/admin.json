@@ -412,6 +412,9 @@
     "backup": {
       "title": "Otomatik Yedek",
       "nightly": "Her gece 02:00.",
+      "nightlyAt": "Her gece {{time}}.",
+      "stale": "Son başarılı yedek 26 saatten eski; sunucudaki gece yedeğini kontrol edin.",
+      "hostNote": "Yedeği sunucunun gece işi alıyor; kopyalar sunucuda ve yedek deposunda tutuluyor.",
       "lastSuccess": "Son başarılı yedek {{time}}.",
       "next": "Sonraki {{time}}.",
       "copies_one": "{{count}} kopya tutuluyor.",

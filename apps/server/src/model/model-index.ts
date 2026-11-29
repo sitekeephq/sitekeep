@@ -242,8 +242,17 @@ export class ModelIndex {
     return res;
   }
 
-  /** Classes, storeys, types and properties with counts and sample values (filter builder, AI prompt). */
-  vocab(): Omit<ModelVocabDto, "versionId" | "fileName" | "version"> {
+  /**
+   * Classes, storeys, types and properties with counts and sample values (filter builder, AI prompt).
+   * Counted once per index; the class labels are put in `lang` on every call, as the index is shared
+   * by readers of every language (#289).
+   */
+  vocab(lang?: string): Omit<ModelVocabDto, "versionId" | "fileName" | "version"> {
+    const v = this.countVocab();
+    return { ...v, classes: v.classes.map((c) => ({ ...c, label: ifcClassLabel(c.name, lang) })) };
+  }
+
+  private countVocab(): Omit<ModelVocabDto, "versionId" | "fileName" | "version"> {
     if (this.vocabCache) return this.vocabCache;
     const classes = new Map<string, number>();
     const storeys = new Map<number, number>();
@@ -274,7 +283,7 @@ export class ModelIndex {
       elementCount: this.guids.length,
       classes: [...classes.entries()]
         .sort((a, b) => b[1] - a[1])
-        .map(([name, count]) => ({ name, label: ifcClassLabel(name), count })),
+        .map(([name, count]) => ({ name, label: name, count })),
       storeys: [
         ...(file.storeys ?? []).map((s, i) => ({ name: s.name, elevation: s.elevation, count: storeys.get(i) ?? 0 })),
       ],

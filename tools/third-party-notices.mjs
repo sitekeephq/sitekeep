@@ -424,7 +424,15 @@ export function otherComponents(root = ROOT) {
   const liberationVersion = liberation ? fontVersion(path.join(fontDir, "LiberationSans-Regular.ttf")) : "";
   const passwordLicence = path.join(root, "apps/server/assets/passwords/LICENSE-SecLists.txt");
   const seclists = fs.existsSync(passwordLicence) ? normaliseText(fs.readFileSync(passwordLicence, "utf8")) : "";
-  return { libredwg, liberation, liberationVersion, seclists };
+  // sitekeep-dwg (tools/dwg-acadrust): the Rust crates compiled into it, from crates.json
+  // (`cargo metadata --locked`, see tools/dwg-acadrust/README.md).
+  let crates = [];
+  try {
+    crates = JSON.parse(fs.readFileSync(path.join(root, "tools/dwg-acadrust/crates.json"), "utf8"));
+  } catch {
+    /* not built */
+  }
+  return { libredwg, liberation, liberationVersion, seclists, crates };
 }
 
 /** The version of a TrueType font from its name table ("Version 2.1.5" gives "2.1.5"); "" when unreadable. */
@@ -489,6 +497,22 @@ export function render({ items }, other) {
         `Corresponding source: https://ftp.gnu.org/gnu/libredwg/libredwg-${other.libredwg}.tar.xz. ` +
         "Licence text: `/usr/share/sitekeep/LIBREDWG-COPYING` in the image, https://www.gnu.org/licenses/gpl-3.0.txt.",
     );
+    out.push("");
+  }
+  if (other.crates?.length) {
+    const acad = other.crates.find((c) => c.name === "acadrust");
+    out.push(`### acadrust ${acad?.version ?? ""} and its Rust crates (sitekeep-dwg)`.replace("  ", " "));
+    out.push("");
+    out.push(
+      "The image carries `sitekeep-dwg` (tools/dwg-acadrust, AGPL-3.0-only like SiteKeep), a DWG → DXF converter built from these crates, unmodified from crates.io. " +
+        "acadrust (https://github.com/hakanaktt/acadrust) is licensed under the Mozilla Public License 2.0 (MPL-2.0); its source is the published crate at " +
+        `https://crates.io/crates/acadrust/${acad?.version ?? ""}, and the licence text is \`/usr/share/sitekeep/ACADRUST-LICENSE\` in the image (https://www.mozilla.org/MPL/2.0/). ` +
+        "The other crates are under the permissive licences listed (their texts are in each crate's source on crates.io).",
+    );
+    out.push("");
+    out.push("| Crate | Version | Licence |");
+    out.push("|---|---|---|");
+    for (const c of other.crates) out.push(`| ${cell(c.name)} | ${cell(c.version)} | ${cell(c.license)} |`);
     out.push("");
   }
   if (other.liberation) {

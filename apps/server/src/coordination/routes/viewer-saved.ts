@@ -98,7 +98,7 @@ async function visibleVersions(db: Db, a: ProjectAccess, ids: string[]): Promise
   const list = [...new Set(ids.filter(isUuid))];
   if (!list.length) return new Set();
   const rows = await db
-    .select({ versionId: fileVersions.id, folderId: files.folderId, createdBy: files.createdBy })
+    .select({ versionId: fileVersions.id, folderId: files.folderId, createdBy: files.createdBy, securityClass: files.securityClass })
     .from(fileVersions)
     .innerJoin(files, eq(files.id, fileVersions.fileId))
     .where(and(inArray(fileVersions.id, list), eq(files.projectId, a.project.id), isNull(files.deletedAt)));
@@ -106,7 +106,7 @@ async function visibleVersions(db: Db, a: ProjectAccess, ids: string[]): Promise
   return new Set(
     rows
       .filter((r) => {
-        if (!tree.byId.has(r.folderId)) return false;
+        if (!tree.byId.has(r.folderId) || tree.fileRestricted(a.principal, r, "hideFromOthers")) return false;
         const p = tree.permission(a.principal, r.folderId);
         return can(p.level, "view") || (p.canUpload && r.createdBy === a.user.id);
       })

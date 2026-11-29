@@ -259,6 +259,8 @@ function StatusCards({
   void clock;
 
   const newestBackup = backups[0]?.id;
+  /** The server's own nightly dump (status file): copies live on the server, the demo copy list and Back Up Now do not apply. */
+  const hostBackup = data?.backup.source === "host";
   const jobTarget = (job: DemoJob) => (typeof job.target === "string" ? job.target : t(`systemStatus.demo.targets.${job.target.key}`));
 
   return (
@@ -417,10 +419,14 @@ function StatusCards({
             <p className="muted small" style={{ margin: 0 }}>
               {data.backup.scheduled
                 ? [
-                    t("systemStatus.backup.nightly"),
+                    data.backup.schedule ? t("systemStatus.backup.nightlyAt", { time: data.backup.schedule }) : t("systemStatus.backup.nightly"),
                     data.backup.lastSuccessAt ? t("systemStatus.backup.lastSuccess", { time: ago(data.backup.lastSuccessAt) }) : null,
                     data.backup.nextAt ? t("systemStatus.backup.next", { time: ago(data.backup.nextAt) }) : null,
-                    t("systemStatus.backup.copies", { count: backups.length }),
+                    hostBackup
+                      ? data.backup.copies != null
+                        ? t("systemStatus.backup.copies", { count: data.backup.copies })
+                        : null
+                      : t("systemStatus.backup.copies", { count: backups.length }),
                   ]
                     .filter(Boolean)
                     .join(" ")
@@ -428,7 +434,10 @@ function StatusCards({
             </p>
             {queuedNote && <p className="success">{t("systemStatus.backup.queued")}</p>}
             {data.backup.lastError && <p className="error">{data.backup.lastError}</p>}
+            {hostBackup && data.backup.stale && !data.backup.lastError && <p className="error">{t("systemStatus.backup.stale")}</p>}
+            {hostBackup && <p className="muted small">{t("systemStatus.backup.hostNote")}</p>}
           </div>
+          {!hostBackup && (
           <div className="row wrap" style={{ gap: 8 }}>
             <button type="button" onClick={() => setPanel("backups")}>
               {t("systemStatus.backup.actions.viewCopies")}
@@ -454,6 +463,7 @@ function StatusCards({
               {t("systemStatus.backup.actions.backupNow")}
             </button>
           </div>
+          )}
         </div>
       </div>
 

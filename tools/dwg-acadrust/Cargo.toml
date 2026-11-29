@@ -1,0 +1,25 @@
+[package]
+name = "sitekeep-dwg"
+version = "0.1.0"
+edition = "2021"
+description = "DWG → ASCII DXF for SiteKeep previews, built on acadrust (MPL-2.0); run by the server as a separate process"
+license = "AGPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "sitekeep-dwg"
+path = "src/main.rs"
+
+[dependencies]
+# Pinned: the DWG reader changes quickly (one maintainer). Change together with the comparison in
+# docs/features/VIEWERS.md ("DWG readers") and crates.json (README.md).
+acadrust = { version = "=0.6.8", default-features = false }
+
+[profile.release]
+# No LTO and the default codegen units: the image builds this on a 2-vCPU VM, and a change to src/ only
+# rebuilds and links the CLI (thin LTO re-optimised the whole crate graph: 8.5 min per source edit).
+opt-level = 3
+lto = false
+codegen-units = 16
+strip = true
+panic = "unwind"

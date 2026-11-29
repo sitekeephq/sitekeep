@@ -347,7 +347,7 @@ function TemplateEditor({
       <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
         <div style={{ flex: 1 }}>
           <label>{t("workflows.editor.fields.namePattern")}</label>
-          <input className="mono" value={namePattern} onChange={(e) => setNamePattern(e.target.value)} placeholder="{Proje}-{Tip}-{0000}" />{/* i18n-ok: pattern tokens */}
+          <input className="mono" value={namePattern} onChange={(e) => setNamePattern(e.target.value)} placeholder={t("workflows.editor.namePatternPlaceholder")} />
           <p className="muted small">
             {t("workflows.editor.namePatternHint")}
           </p>
@@ -383,7 +383,7 @@ function TemplateEditor({
             className="mono"
             value={copyTarget.pattern}
             onChange={(e) => setCopyTarget((c) => ({ ...c, pattern: e.target.value }))}
-            placeholder="{Bölge}/{Disiplin}/{Tip}" // i18n-ok: pattern tokens (field names)
+            placeholder={t("workflows.editor.subfolderPatternPlaceholder")}
           />
           <label className="row" style={{ color: "var(--text)", fontSize: 12 }}>
             <input

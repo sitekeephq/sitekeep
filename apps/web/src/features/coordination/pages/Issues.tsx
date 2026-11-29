@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { type IssueDto, type IssuePriority, type IssueStatus } from "@sitekeep/shared";
+import { seededText, type IssueDto, type IssuePriority, type IssueStatus } from "@sitekeep/shared";
 import { api, formatDate, formatDay } from "../../../shared/api/api";
 import { isQueuedOffline } from "../../../offline/queue";
 import { useAuth } from "../../../app/context/auth";
@@ -34,7 +34,9 @@ const STATUSES: IssueStatus[] = ["open", "in_progress", "in_review", "closed"];
 const STATUS_CLASS: Record<IssueStatus, string> = { open: "danger", in_progress: "warn", in_review: "info", closed: "ok" };
 
 export function IssuesPage() {
-  const { t } = useTranslation(["coordination", "common"]);
+  const { t, i18n } = useTranslation(["coordination", "common"]);
+  // Built-in issue types are stored in Turkish; shown in the reader's language (#289).
+  const typeText = (type: string | null | undefined) => (type ? seededText(type, i18n.language) : type);
   const label = useLabel();
   const project = useProject();
   const { iid } = useParams();
@@ -107,7 +109,7 @@ export function IssuesPage() {
       if (party && issueNextPartyId(i, { members, companies }) !== party) return false;
       if (responsibleFilter && i.assigneeUserId !== responsibleFilter) return false;
       if (!needle) return true;
-      const hay = [`#${i.number}`, String(i.number), i.title, i.type ?? "", i.description ?? "", issueNextParty(i, { members, companies }), issueResponsible(i, { members, companies })];
+      const hay = [`#${i.number}`, String(i.number), i.title, i.type ?? "", typeText(i.type) ?? "", i.description ?? "", issueNextParty(i, { members, companies }), issueResponsible(i, { members, companies })];
       return hay.some((h) => h.toLocaleLowerCase().includes(needle));
     });
   }, [issues, q, party, responsibleFilter, members, companies, deleting]);
@@ -366,7 +368,7 @@ export function IssuesPage() {
                   id: i.id,
                   number: `#${i.number}`,
                   title: i.title,
-                  meta: [i.type, issueNextParty(i, who) || null, issueResponsible(i, who) || null],
+                  meta: [typeText(i.type), issueNextParty(i, who) || null, issueResponsible(i, who) || null],
                   status: { label: label("issueStatus", i.status), tone: STATUS_CLASS[i.status] },
                   due: dueOf(i.dueDate, i.status === "closed"),
                   chips: i.priority === "high" || i.priority === "critical" ? [{ label: label("issuePriority", i.priority), tone: "danger" }] : [],
@@ -415,9 +417,17 @@ export function IssuesPage() {
                     <td className="muted">#{i.number}</td>
                     <td>
                       {i.title}
-                      {i.type && !cols.visible("type") && <span className="badge" style={{ marginLeft: 6 }}>{i.type}</span>}
+                      {/* A space in the text too: copied or read aloud, "BH-V01 Form", not "BH-V01Form" (#289). */}
+                      {i.type && !cols.visible("type") && (
+                        <>
+                          {" "}
+                          <span className="badge" style={{ marginLeft: 2 }}>
+                            {typeText(i.type)}
+                          </span>
+                        </>
+                      )}
                     </td>
-                    {cols.visible("type") && <td className="muted col-secondary">{i.type ?? "—"}</td>}
+                    {cols.visible("type") && <td className="muted col-secondary">{typeText(i.type) ?? "—"}</td>}
                     {cols.visible("status") && (
                       <td>
                         <span className={`badge ${STATUS_CLASS[i.status]}`}>{label("issueStatus", i.status)}</span>

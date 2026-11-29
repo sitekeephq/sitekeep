@@ -354,4 +354,8 @@ export interface ConverterStatusDto {
 export interface ConvertersDto {
   soffice: ConverterStatusDto;
   dwg2dxf: ConverterStatusDto;
+  /** sitekeep-dwg (acadrust, tools/dwg-acadrust). */
+  acadrust?: ConverterStatusDto;
+  /** The DWG reader in use (CDE_DWG_CONVERTER). */
+  dwgConverter?: "libredwg" | "acadrust" | "auto";
 }

@@ -10,7 +10,7 @@ import { audit } from "../core/platform/audit.js";
 import type { Db } from "../db/index.js";
 import { fileVersions, files, users, wopiLocks } from "../db/schema.js";
 import { badRequest, conflict, forbidden } from "../core/platform/http.js";
-import { DEFAULT_LANGUAGE, msg, render } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, msg, render, type Msg } from "../i18n/index.js";
 import type { JobQueue } from "../jobs/queue.js";
 import { queuePreviewsFor } from "../previews/service.js";
 import { queueSheetsFor } from "../sheets/service.js";
@@ -36,6 +36,8 @@ export interface AddVersionOptions {
   source?: CdeWriteSource;
   /** ISO 19650 codes of the new version (suitability, revision); checked by the CDE guards. */
   codes?: Partial<CdeCodes>;
+  /** The comment as key + parameters when the system writes it (shown in the reader's language); `comment` holds it in the installation's. */
+  commentMsg?: Msg | null;
 }
 
 /** The active editor lock of a file (WOPI), or null. */
@@ -124,6 +126,7 @@ export async function addVersion(
           sha256: obj.sha256,
           uploadedBy: a.user.id,
           comment,
+          commentMsg: opts.commentMsg ?? null,
           derivativeStatus,
           ...codeColumns,
         })
@@ -159,6 +162,7 @@ export async function addVersion(
         sha256: obj.sha256,
         uploadedBy: a.user.id,
         comment,
+        commentMsg: opts.commentMsg ?? null,
         derivativeStatus,
         ...codeColumns,
       })
@@ -238,7 +242,8 @@ export async function newVersionBlocker(
   lang: string = DEFAULT_LANGUAGE,
 ): Promise<string | null> {
   const perm = tree.permission(a.principal, file.folderId);
-  if (!perm.canUpload) return render(lang, msg("files:errors.noUploadPermission"));
+  // Security class (#279): no new version of a file whose class hides it from the caller.
+  if (!perm.canUpload || tree.fileRestricted(a.principal, file, "hideFromOthers")) return render(lang, msg("files:errors.noUploadPermission"));
   if (!can(perm.level, "edit") && file.createdBy !== a.user.id) return render(lang, msg("files:errors.noNewVersionPermission"));
   const gate = await folderGate(db, tree, file.folderId);
   if (gate.gated) return render(lang, gate.message ?? GATE_MESSAGE);

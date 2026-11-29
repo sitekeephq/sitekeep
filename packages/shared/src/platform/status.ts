@@ -31,6 +31,14 @@ export interface AdminStatusDto {
     lastSuccessAt: string | null;
     lastError: string | null;
     nextAt: string | null;
+    /** "host": the server's own nightly dump reports through the status file (deploy/backup-db.sh); copies and actions are not managed here. */
+    source?: "host" | null;
+    /** Nightly dumps kept, as the status file reports. */
+    copies?: number | null;
+    /** When it runs, as the status file states it ("02:30 UTC"). */
+    schedule?: string | null;
+    /** The last success is older than 26 hours. */
+    stale?: boolean;
   };
   privacy: { killSwitch: boolean };
 }

@@ -27,6 +27,9 @@ export { AssigneePicker, namesFrom } from "../shared/ui/AssigneePicker";
 export { LoadingIndicator, LoadingSpinner } from "../shared/ui/LoadingIndicator";
 export { LocationSelect } from "../shared/ui/LocationSelect";
 export { MoreMenu } from "../shared/ui/MoreMenu";
+// Field hints ("?" beside a label) and decimal fields that take "," or "." (SDK 0.28.0, #307)
+export { FieldLabel, hintId } from "../shared/ui/FieldLabel";
+export { DecimalInput } from "../shared/ui/DecimalInput";
 // The list column chooser every list uses (SDK 0.25.0)
 export { ColumnChooser, useColumnPrefs, type ColumnDef } from "../shared/ui/ColumnChooser";
 export { RecordCards, usePhoneWidth } from "../shared/ui/RecordCards";
@@ -66,6 +69,7 @@ export { ReportShortcut, reportBuilderUrl } from "../features/documents/componen
 
 // Formatting, i18n, PDF
 export { dataLocale, formatDate, formatDay, formatNumber, formatPercent, formatSize, intlLocale, money, qty, trDate } from "../shared/lib/format";
+export { decimalText, parseDecimal } from "../shared/lib/decimal";
 
 export { currentLanguage, i18n, useLabel } from "../i18n";
 export { openPdf } from "../pdf/pdfjs";

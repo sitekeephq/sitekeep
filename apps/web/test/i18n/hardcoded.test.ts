@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error -- plain ESM script without type declarations
 import { findHardcodedTexts } from "../../scripts/check-i18n.mjs";
 
-type Result = { files: number; problems: string[] };
+type Result = { files: number; problems: string[]; marked: string[] };
 const scan = findHardcodedTexts as (dir?: string) => Result;
 
 describe("hard-coded interface text", () => {
@@ -30,15 +30,20 @@ describe("hard-coded interface text", () => {
           'export const D = () => <input placeholder={t("search.placeholder")} aria-label="IFC" />;',
           'export const E = (n: number) => `${n} dosya yüklendi`;',
           'const route: "files" | "reviews" = "files";',
-          'export const F = "Örnek İnşaat"; // i18n-ok',
+          'export const F = "Örnek İnşaat"; // i18n-ok: demo company name',
           "export const G = { yazismalar: route };",
+          'export const H = "Güncel"; // i18n-ok',
         ].join("\n"),
       );
-      expect(scan(dir).problems).toEqual([
+      const r = scan(dir);
+      expect(r.problems).toEqual([
         'Sample.tsx:3  JSX text: "Save"',
         'Sample.tsx:4  title=: "Kapat"',
         'Sample.tsx:7  Turkish template: "dosya yüklendi"',
+        'Sample.tsx:11  i18n-ok without a reason ("i18n-ok: <reason>")',
       ]);
+      // What a marker lets through is listed with its reason (CI output, #289).
+      expect(r.marked).toEqual(['Sample.tsx:9  Turkish string: "Örnek İnşaat"  (demo company name)']);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

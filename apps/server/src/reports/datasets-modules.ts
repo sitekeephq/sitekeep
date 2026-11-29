@@ -471,7 +471,8 @@ reportDatasets.register("doc_comparisons", {
       const b = byVid.get(r.toVersionId);
       if (!a || !b || !visible(a.f) || !visible(b.f)) continue;
       const res = r.result;
-      const flags = res ? compareFlags(res, r.regions ?? null).filter((f) => f.severity === "warn") : [];
+      // Warnings in the reader's language (#289).
+      const flags = res ? compareFlags(res, r.regions ?? null, ctx.lang).filter((f) => f.severity === "warn") : [];
       out.push({
         file: b.f.name,
         extension: splitExtension(b.f.name).extension.toLowerCase(),

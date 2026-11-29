@@ -248,7 +248,20 @@
     "noCompanies": "No companies defined.",
     "coReviewersHint": "Co-reviewers advise the answering side with comments; only the firm whose turn it is gives the official answer. Watchers follow the work.",
     "sheetPinned": "A sheet pin is attached to this record.",
-    "addAttachment": "Add an attachment"
+    "addAttachment": "Add an attachment",
+    "hints": {
+      "title": "A short name of the record; lists, notifications and printouts show it. The number is given separately on saving.",
+      "fromCompany": "The company that sent the incoming letter or request. The record is listed as coming from it.",
+      "to": "The companies that have to act. The record goes to them; the reply or action is expected from them.",
+      "toIncoming": "The companies the letter is addressed to (usually your own). They are expected to act on it.",
+      "cc": "Companies copied for information only. They see the record and are notified; no reply is expected from them.",
+      "owner": "The person responsible for this record. It appears in their My Tasks and they are notified of changes.",
+      "dueDate": "The last day for the reply or the work. After it the record is marked overdue.",
+      "replyRequired": "When ticked, a reply letter is expected from the recipient companies; they get a task to reply by the due date.",
+      "coReviewers": "People who advise the answering side with comments. They cannot give the official answer.",
+      "watchers": "People who follow the record. They are notified of changes and are not expected to act.",
+      "attachments": "Project files (their current versions) linked to the record. The file stays in Documents; the record shows the link."
+    }
   },
   "send": {
     "title": "Send {{number}}",

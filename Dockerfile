@@ -11,7 +11,7 @@
 # --build-arg SITEKEEP_VERSION (release version, e.g. 1.0.0) and SOURCE_COMMIT (git commit): the About page
 #   shows the version and links to its source (AGPL-3.0 §13): tag v<version> for a release, else the repository.
 # Licence texts go to /usr/share/sitekeep: LICENSE, THIRD_PARTY_NOTICES.md (tools/third-party-notices.mjs) and,
-#   with LibreDWG, LIBREDWG-COPYING; with rvt-rs (not in Community), RVT-RS-LICENSE and RVT-RS-NOTICE.
+#   with LibreDWG, LIBREDWG-COPYING; with acadrust, ACADRUST-LICENSE; with rvt-rs (not in Community), RVT-RS-LICENSE and RVT-RS-NOTICE.
 FROM node:22-bookworm-slim AS build
 ARG EDITION=
 
@@ -123,6 +123,30 @@ RUN mkdir -p /opt/rvt-rs/bin /opt/rvt-rs/legal \
       && rm -rf /tmp/rvt-rs.tar.gz "/tmp/${name}" /var/lib/apt/lists/*; \
     fi
 
+# acadrust (MPL-2.0) DWG reader: tools/dwg-acadrust builds `sitekeep-dwg`, a DWG → DXF converter that keeps
+# HELIX, ACAD_TABLE, ARC_DIMENSION and dynamic-block content (#216). Opt-in next to LibreDWG (CDE_DWG_CONVERTER,
+# docs/features/VIEWERS.md); the server runs it as a separate process. The crate version is pinned in Cargo.toml and
+# Cargo.lock (--locked); the dependencies are fetched and built in their own layer, so source edits rebuild only the
+# small CLI. Skip with --build-arg WITH_ACADRUST=0.
+FROM rust:1.99-slim-bookworm AS acadrust
+ARG WITH_ACADRUST=1
+WORKDIR /src
+COPY tools/dwg-acadrust/Cargo.toml tools/dwg-acadrust/Cargo.lock ./
+RUN mkdir -p /opt/acadrust/bin /opt/acadrust/legal \
+ && if [ "$WITH_ACADRUST" = 1 ]; then \
+      mkdir -p src && echo 'fn main() {}' > src/main.rs \
+      && cargo build --release --locked \
+      && rm -rf src; \
+    fi
+COPY tools/dwg-acadrust/src src
+RUN if [ "$WITH_ACADRUST" = 1 ]; then \
+      touch src/main.rs \
+      && cargo build --release --locked \
+      && install -m 755 target/release/sitekeep-dwg /opt/acadrust/bin/sitekeep-dwg \
+      && /opt/acadrust/bin/sitekeep-dwg --version \
+      && cp "$CARGO_HOME"/registry/src/*/acadrust-*/LICENSE /opt/acadrust/legal/ACADRUST-LICENSE; \
+    fi
+
 FROM node:22-bookworm-slim
 ARG EDITION=
 ARG BUILD_DATE=
@@ -144,6 +168,8 @@ COPY --from=libredwg /opt/libredwg/bin/ /usr/local/bin/
 COPY --from=libredwg /opt/libredwg/legal/ /usr/share/sitekeep/
 COPY --from=rvtrs /opt/rvt-rs/bin/ /usr/local/bin/
 COPY --from=rvtrs /opt/rvt-rs/legal/ /usr/share/sitekeep/
+COPY --from=acadrust /opt/acadrust/bin/ /usr/local/bin/
+COPY --from=acadrust /opt/acadrust/legal/ /usr/share/sitekeep/
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/sitekeep/
 ENV NODE_ENV=production \
     PORT=8080 \

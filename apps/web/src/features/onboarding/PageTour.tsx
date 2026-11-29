@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../app/context/auth";
 import { bubblePosition, PAGE_TOUR_EVENT, pageTourFor, pageTourStorageKey, type PageTourStep } from "./page-tours";
+import { focusAnchor, focusRect, type Rect } from "./tour-geometry";
 
 function visible(selector: string): HTMLElement | null {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
@@ -82,21 +83,26 @@ export function PageTour({ steps, onClose }: { steps: PageTourStep[]; onClose(fi
   const [list] = useState(() => steps.map((s) => ({ step: s, el: resolve(s) })).filter((x): x is { step: PageTourStep; el: HTMLElement } => !!x.el));
   const [index, setIndex] = useState(0);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const [box, setBox] = useState<DOMRect | null>(null);
+  const [box, setBox] = useState<Rect | null>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const current = list[index];
+  // The page may have re-rendered the element since the tour started: look it up again then.
+  const target = useCallback(() => (current ? (current.el.isConnected ? current.el : (resolve(current.step) ?? current.el)) : null), [current]);
 
   const place = useCallback(() => {
-    if (!current || !bubble.current) return;
-    const r = current.el.getBoundingClientRect();
+    const el = target();
+    if (!el || !bubble.current) return;
+    // A long list is highlighted by its first rows, inside the screen (#289 T4).
+    const r = focusRect(el);
     setBox(r);
     const b = bubble.current.getBoundingClientRect();
     setPos(bubblePosition(r, { width: b.width, height: b.height }, { width: window.innerWidth, height: window.innerHeight }));
-  }, [current]);
+  }, [target]);
 
-  useEffect(() => {
-    current?.el.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [current]);
+  useLayoutEffect(() => {
+    const el = target();
+    if (el) focusAnchor(el).scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [target]);
   useLayoutEffect(() => {
     place();
     window.addEventListener("resize", place);

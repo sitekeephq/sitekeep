@@ -71,7 +71,7 @@ export interface PrivacySummaryDto {
 }
 
 /** "auth": sign-in with Google; "module": a connection a module declared (registerPrivacyConnection). */
-export type PrivacyConnectionKind = "ai" | "smtp" | "office" | "auth" | "module" | "mcp" | "ai_queue" | "oauth" | "license" | "updates" | "odata" | "share" | "bridges";
+export type PrivacyConnectionKind = "ai" | "smtp" | "office" | "auth" | "module" | "mcp" | "ai_queue" | "oauth" | "license" | "updates" | "odata" | "share" | "bridges" | "webdav";
 
 export interface PrivacyConnectionDto {
   /** "ai:<providerId>", "ai:env", "smtp", "office:editor", "office:converter", "google", a module's ("autodesk"), "mcp", "ai_queue", "oauth", "share". */

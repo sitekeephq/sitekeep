@@ -298,6 +298,13 @@
     "missing": "missing: {{fields}}",
     "actions": {
       "start": "Start"
+    },
+    "hints": {
+      "template": "Sets the steps of the review and who takes part. Templates are defined in Project Settings → Workflows.",
+      "name": "A short name to recognise the review in lists and notifications. With one file, the file name is suggested.",
+      "subject": "The subject of the review; lists and notifications show it next to the number.",
+      "note": "A note for the reviewers: what to look at, what changed.",
+      "copy": "When the review is approved, copies of the files are put in the folder you choose."
     }
   },
   "deleted": {
@@ -563,7 +570,12 @@
     "newFolder": "new folder",
     "nameOk": "Name is valid",
     "requiredOk": "Filled",
-    "suggestionsLimited": "Title blocks of the first {{count}} PDFs were read ({{total}} PDFs in all)."
+    "suggestionsLimited": "Title blocks of the first {{count}} PDFs were read ({{total}} PDFs in all).",
+    "hints": {
+      "suitability": "ISO 19650 suitability code: what the file is shared for (e.g. S2 for information, S4 for approval). The list has the codes that fit the folder's state.",
+      "revision": "The revision code of this version (e.g. P01.01, C02). The field is filled with the next revision the project rules propose; change it only if needed.",
+      "comment": "Say briefly what changed in this version. It shows in the version history and in notifications."
+    }
   },
   "grid": {
     "sortBy": "Sort by {{column}}",

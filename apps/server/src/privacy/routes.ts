@@ -20,6 +20,7 @@ import { AUDIT_LOG_RETENTION, AUDIT_PERSONAL_RETENTION, TRASH_PURGE_DAYS, privac
 import type { ResolvedDeps } from "../app/deps.js";
 import { bridgesEnabled, setBridgesEnabled } from "../bridges/routes.js";
 import { odataEnabled, setOdataEnabled } from "../odata/routes.js";
+import { setWebdavEnabled, setWebdavWriteEnabled, webdavEnabled, webdavWriteForcedOff, webdavWriteSwitch } from "../webdav/routes.js";
 import { audit } from "../core/platform/audit.js";
 import { isExternalProvider, isExternalUrl, lanEntryProblem } from "../ai/hosts.js";
 import {
@@ -364,6 +365,33 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
       lastUsedAt: null,
       notes: [t("privacy:connections.bridgesNotes")],
     });
+    // Desktop view (WebDAV, #207): inbound, off by default; saving through it (#307) is a second switch, off by default.
+    out.push({
+      id: "webdav",
+      kind: "webdav",
+      name: t("privacy:connections.webdav"),
+      host: null,
+      location: "inbound",
+      enabled: await webdavEnabled(db),
+      toggleable: true,
+      lastUsedAt: null,
+      notes: [t("privacy:connections.webdavNotes"), ...(killSwitchOn() ? [t("privacy:connections.suspendedByKillSwitch")] : [])],
+    });
+    out.push({
+      id: "webdav_write",
+      kind: "webdav",
+      name: t("privacy:connections.webdavWrite"),
+      host: null,
+      location: "inbound",
+      enabled: (await webdavWriteSwitch(db)) && !webdavWriteForcedOff(),
+      toggleable: !webdavWriteForcedOff(),
+      lastUsedAt: null,
+      notes: [
+        t("privacy:connections.webdavWriteNotes"),
+        ...(webdavWriteForcedOff() ? [t("privacy:connections.webdavWriteForcedOff")] : []),
+        ...(killSwitchOn() ? [t("privacy:connections.suspendedByKillSwitch")] : []),
+      ],
+    });
     // Data Connector (OData feed for BI tools, #207): inbound, read-only, off by default.
     out.push({
       id: "odata",
@@ -438,6 +466,10 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
       await putSetting(db, "ai.taskQueue", { ...(await getStoredAiTaskQueueSettings(db)), enabled }, uid);
     } else if (id === "project_bridges") {
       await setBridgesEnabled(db, enabled, uid);
+    } else if (id === "webdav") {
+      await setWebdavEnabled(db, enabled, uid);
+    } else if (id === "webdav_write") {
+      await setWebdavWriteEnabled(db, enabled, uid);
     } else if (id === "odata") {
       await setOdataEnabled(db, enabled, uid);
     } else if (id === "oauth") {

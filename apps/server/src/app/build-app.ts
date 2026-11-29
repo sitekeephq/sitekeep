@@ -48,6 +48,7 @@ import { locationRoutes } from "../locations/routes.js";
 import { bridgeRoutes } from "../bridges/routes.js";
 import { assetRoutes } from "../assets/routes.js";
 import { basicAuthKey, odataRoutes } from "../odata/routes.js";
+import { webdavRoutes } from "../webdav/routes.js";
 import { roleRoutes } from "../access/routes.js";
 import { templateRoutes } from "../templates/routes.js";
 import { worksRoutes } from "../works/routes/works.js";
@@ -172,6 +173,8 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
     limits: { fileSize: deps.maxUploadBytes ?? 20 * 1024 * 1024 * 1024, files: 50 },
   });
 
+  // WebDAV methods of the read-only desktop view (webdav/routes.ts); Fastify 5 knows only the HTTP ones.
+  for (const m of ["PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"]) app.addHttpMethod(m, { hasBody: true });
   app.decorateRequest("user", null);
   app.addHook("onRequest", async (req) => {
     // In-process calls of the "Sor" assistant carry a short-lived bridge key instead of a token.
@@ -254,6 +257,7 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
       await bridgeRoutes(api, deps);
       await assetRoutes(api, deps);
       await odataRoutes(api, deps);
+      await webdavRoutes(api, deps);
       await reportRoutes(api, deps);
       await roleRoutes(api, deps);
       await templateRoutes(api, deps);

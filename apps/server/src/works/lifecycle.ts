@@ -9,6 +9,7 @@ import {
   letterSendProblems,
   validateWorkFields,
   workTokenValues,
+  localizedWorkType,
   type LetterData,
   type WorkEventKind,
   type WorkFieldValues,
@@ -17,7 +18,7 @@ import type { ProjectAccess } from "../core/security/access.js";
 import { audit } from "../core/platform/audit.js";
 import { badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
 import type { Db } from "../db/index.js";
-import { DEFAULT_LANGUAGE, dateParam, msg } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, dateParam, msg, type Msg } from "../i18n/index.js";
 import {
   fileVersions,
   files,
@@ -58,6 +59,7 @@ import {
   statusDef,
   viewerOf,
   workLink,
+  eventColumns,
   type TypeRow,
   type WorkRow,
   type WorksCtx,
@@ -93,7 +95,7 @@ export async function createWork(
   type: TypeRow,
   creator: Creator,
   input: CreateWorkInput,
-  eventMessage: string | null = null,
+  eventMessage: string | Msg | null = null,
 ): Promise<WorkRow> {
   if (type.archivedAt) throw badRequest(msg("works:errors.typeArchived"));
   const fields = input.fields ?? {};
@@ -141,7 +143,8 @@ export async function createWork(
       toCompany: receiver?.name ?? null,
       toCode: receiver?.code ?? null,
       date: now,
-      values: workTokenValues(type.fields, fields),
+      // Field tokens by the stored labels and, for a built-in type, the English ones (#289).
+      values: workTokenValues([...type.fields, ...localizedWorkType(type, "en").fields], fields),
       subject: input.title,
     });
     const closed = !!statusDef(type, status).closed;
@@ -186,8 +189,7 @@ export async function createWork(
       workId: row!.id,
       kind: "created",
       userId: creator.userId,
-      message: eventMessage,
-      details: { number, type: type.name, links: links.length },
+      ...eventColumns(eventMessage, { number, type: type.name, links: links.length }),
       at: now,
     });
     return row!;
@@ -313,7 +315,7 @@ export async function sendWork(
       .set({ status: WORK_STATUS.answered, updatedAt: now, closedAt: now })
       .where(and(eq(works.id, l.targetId), inArray(works.status, [WORK_STATUS.sent, WORK_STATUS.received])))
       .returning();
-    if (target) await addEvent(db, target.id, "answered", actorId, `${work.number} ile cevaplandı` /* i18n-ok: event message stored as data */, { replyId: work.id });
+    if (target) await addEvent(db, target.id, "answered", actorId, msg("works:events.answeredBy", { number: work.number }), { replyId: work.id });
   }
   const recipients = await companyMembers(db, project.id, [...work.toCompanyIds, ...work.ccCompanyIds]);
   await notify(
@@ -428,9 +430,9 @@ export async function replyToWork(
       links: [{ kind: "work", targetId: original.id, role: "ilgi", meta: { reply: true } }],
       letter,
     },
-    `${original.number} sayılı yazıya cevap`, // i18n-ok: event message stored as data
+    msg("works:events.replyTo", { number: original.number }),
   );
-  await addEvent(db, original.id, "replied", a.user.id, `Cevap taslağı: ${reply.number}`, { replyId: reply.id }); // i18n-ok: event message stored as data
+  await addEvent(db, original.id, "replied", a.user.id, msg("works:events.replyDraft", { number: reply.number }), { replyId: reply.id });
   return reply;
 }
 

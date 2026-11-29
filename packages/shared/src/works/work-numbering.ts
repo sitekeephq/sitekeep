@@ -28,27 +28,47 @@ export interface NumberingContext {
 const COUNTER_RE = /\{(0+)\}/;
 const TOKEN_RE = /\{([^{}]+)\}/g;
 
-/** Pattern tokens (syntax, not translated) and the message key of their description. */
-const NUMBERING_TOKENS: [string, string][] = [
-  ["{Proje}", "project"],
-  ["{Tip}", "type"],
-  ["{Gönderen}", "sender"], // i18n-ok: pattern token
-  ["{Alıcı}", "recipient"], // i18n-ok: pattern token
-  ["{YYYY}", "year"],
-  ["{YY}", "year2"],
-  ["{MM}", "month"],
-  ["{0000}", "sequence"],
-  ["{Disiplin}, {Tür}…", "fields"], // i18n-ok: pattern tokens
-  ["{Konu}", "subject"],
+/**
+ * Pattern tokens and the message key of their description. The tokens are syntax: the Turkish
+ * names are the stored ones; the English names are accepted as well (#289), so a pattern can be
+ * written in the interface's language. Each entry: [Turkish, English, description key].
+ */
+const NUMBERING_TOKENS: [string, string, string][] = [
+  ["{Proje}", "{Project}", "project"],
+  ["{Tip}", "{Type}", "type"],
+  ["{Gönderen}", "{Sender}", "sender"], // i18n-ok: pattern token (syntax)
+  ["{Alıcı}", "{Recipient}", "recipient"], // i18n-ok: pattern token (syntax)
+  ["{YYYY}", "{YYYY}", "year"],
+  ["{YY}", "{YY}", "year2"],
+  ["{MM}", "{MM}", "month"],
+  ["{0000}", "{0000}", "sequence"],
+  ["{Disiplin}, {Tür}…", "{Discipline}…", "fields"], // i18n-ok: pattern tokens (syntax)
+  ["{Konu}", "{Subject}", "subject"],
 ];
 
-/** Pattern tokens with their description in `lang`: [["{Proje}", "project code"], …]. */
+/** English token name → the stored (Turkish) one. */
+const TOKEN_ALIASES: Record<string, string> = {
+  Project: "Proje",
+  Type: "Tip",
+  Sender: "Gönderen", // i18n-ok: pattern token (syntax)
+  Recipient: "Alıcı", // i18n-ok: pattern token (syntax)
+  Subject: "Konu",
+};
+
+const isTurkish = (lang: string) => lang.toLowerCase().startsWith("tr");
+
+/** Pattern tokens in `lang` with their description: [["{Project}", "project code"], …]. */
 export function numberingTokens(lang: string = SHARED_DEFAULT_LANGUAGE): [string, string][] {
-  return NUMBERING_TOKENS.map(([token, key]) => [token, sharedText(lang, `workNumbering.tokens.${key}`)]);
+  return NUMBERING_TOKENS.map(([tr, en, key]) => [isTurkish(lang) ? tr : en, sharedText(lang, `workNumbering.tokens.${key}`)]);
+}
+
+/** A starting pattern for a new work type, in the tokens of `lang`. */
+export function defaultNumberingPattern(lang: string = SHARED_DEFAULT_LANGUAGE): string {
+  return isTurkish(lang) ? "{Proje}-{Tip}-{YYYY}-{0000}" : "{Project}-{Type}-{YYYY}-{0000}";
 }
 
 /** Tokens that never take part in the counter scope (a subject would give every work its own counter). */
-const SCOPE_FREE_TOKENS = new Set(["konu"]);
+const SCOPE_FREE_TOKENS = new Set(["konu", "subject"]);
 
 /** Code of a list value: "M - Mekanik" → "M"; other values unchanged. */
 export function listCode(value: string): string {
@@ -109,7 +129,7 @@ export function checkNumberingPattern(pattern: string, fields: readonly WorkFiel
   if (!pattern.trim()) return [sharedText(lang, "workNumbering.empty")];
   const counters = pattern.match(/\{0+\}/g) ?? [];
   if (counters.length !== 1) out.push(sharedText(lang, "workNumbering.counter"));
-  const known = new Set(["Proje", "Tip", "Gönderen", "Alıcı", "YYYY", "YY", "MM", "Konu"]); // i18n-ok: pattern tokens
+  const known = new Set(["Proje", "Tip", "Gönderen", "Alıcı", "YYYY", "YY", "MM", "Konu", ...Object.keys(TOKEN_ALIASES)]); // i18n-ok: pattern tokens (syntax)
   const fieldKeys = new Set(fields.flatMap((f) => [foldToken(f.key), foldToken(f.label)]));
   for (const m of pattern.matchAll(TOKEN_RE)) {
     const t = m[1]!;
@@ -120,7 +140,9 @@ export function checkNumberingPattern(pattern: string, fields: readonly WorkFiel
 
 function fillTokens(pattern: string, ctx: NumberingContext): string {
   const y = ctx.date.getFullYear();
-  return pattern.replace(TOKEN_RE, (all, t: string) => {
+  return pattern.replace(TOKEN_RE, (all, token: string) => {
+    // An English name is the built-in token unless the type has a field of that name (as before).
+    const t = TOKEN_ALIASES[token] && ctx.values?.[foldToken(token)] === undefined ? TOKEN_ALIASES[token] : token;
     switch (t) {
       case "Proje":
         return ctx.projectCode;

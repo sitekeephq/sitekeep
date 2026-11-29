@@ -79,7 +79,12 @@
     "share": "External Document Links",
     "shareLinks_one": "{{count}} link open",
     "shareLinks_other": "{{count}} links open",
-    "shareManaged": "Switch under Administration. Links carry random tokens (stored hashed), expire and can be revoked; downloads are in the audit log"
+    "shareManaged": "Switch under Administration. Links carry random tokens (stored hashed), expire and can be revoked; downloads are in the audit log",
+    "webdav": "Desktop View (WebDAV)",
+    "webdavNotes": "Documents open as a network folder in Windows Explorer and macOS Finder. Clients connect with a personal API key; the app's folder permissions apply. Every download is written to the audit log.",
+    "webdavWrite": "Desktop View: Saving (WebDAV write)",
+    "webdavWriteNotes": "Saving from Explorer, Finder and Office through the desktop view: a saved file becomes a new version (history is kept), new files and folders follow the folder permissions, naming standard and review rules of the app; renames, moves and deletions are the app's own. Needs an API key with write scope. Works only while the desktop view is on.",
+    "webdavWriteForcedOff": "Forced off on this server (SITEKEEP_WEBDAV_WRITE=off)."
   },
   "csv": {
     "fileName": "outbound-connection-log.csv",

@@ -18,7 +18,7 @@ import { openDb, type DbHandle } from "../../src/db/index.js";
 import { todaySummaries, users } from "../../src/db/schema.js";
 import { JobQueue } from "../../src/jobs/queue.js";
 import { LocalStorage } from "../../src/core/platform/storage.js";
-import { summaryDue, todaySummaryIdle } from "../../src/today/service.js";
+import { stampLanguage, summaryDue, todaySummaryIdle } from "../../src/today/service.js";
 import { autoSummary, compactInput, inputStamp, parseAiSummary, recordNumbers, type TodayData } from "../../src/today/text.js";
 
 // ---- Pure: deterministic summary and guard ----------------------------------------------------
@@ -185,6 +185,14 @@ describe("cache rule", () => {
     expect(summaryDue(row, "a", now, true)).toBe(false);
     // A failed last run may be retried by hand.
     expect(summaryDue({ ...row, error: "zaman aşımı", errorAt: ago(1) }, "a", now, true)).toBe(true);
+  });
+  it("a summary of another language is due at once, except after a failed run (#289)", () => {
+    const row = { ...base, stamp: "en:a", generatedAt: ago(5), attemptedAt: ago(5) };
+    expect(stampLanguage("tr:abc")).toBe("tr");
+    expect(stampLanguage("abc")).toBeNull();
+    expect(summaryDue(row, "en:b", now, false)).toBe(false);
+    expect(summaryDue(row, "tr:a", now, false)).toBe(true);
+    expect(summaryDue({ ...row, error: "x", errorAt: ago(1) }, "tr:a", now, false)).toBe(false);
   });
 });
 

@@ -36,6 +36,7 @@ import type {
   UserPrefs,
 } from "@sitekeep/shared";
 import { oauthClients } from "./schema-oauth.js";
+import type { Msg } from "../i18n/index.js";
 import { projectRoles } from "./schema-roles.js";
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
@@ -282,6 +283,11 @@ export const fileVersions = pgTable(
     uploadedBy: uuid("uploaded_by").references(() => users.id),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
     comment: text("comment"),
+    /**
+     * A comment the system wrote (cover PDF, letter PDF, approved copy): key + parameters, shown in
+     * the reader's language; `comment` holds it in the installation language (#289).
+     */
+    commentMsg: jsonb("comment_msg").$type<Msg>(),
     derivativeStatus: text("derivative_status").$type<DerivativeStatus>().notNull().default("none"),
     derivativeKey: text("derivative_key"),
     derivativeError: text("derivative_error"),

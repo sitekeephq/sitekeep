@@ -45,6 +45,12 @@ const ROOT_CHILD_FOLDERS: readonly string[] = [
   ...ISO_FOLDER_NAMES_TR,
 ];
 
+/**
+ * Built-in issue types, stored on the issue as these Turkish values (the issue dialogs offer them
+ * when the project's template names none; "Form": issues opened from a failed form item).
+ */
+export const ISSUE_TYPES_TR = ["Koordinasyon", "Tasarım", "Saha", "Kalite", "İSG", "Diğer", "Form"] as const; // i18n-ok: issue types stored as data
+
 /** Every seeded Turkish text with a translation: label table "seededText" (identity in Turkish). */
 export const SEEDED_TEXT_LABELS_TR: Record<string, string> = Object.fromEntries(
   [
@@ -59,6 +65,7 @@ export const SEEDED_TEXT_LABELS_TR: Record<string, string> = Object.fromEntries(
     ...SUBMITTAL_KINDS.map((k) => k.label),
     ...MEETING_KINDS,
     ...TRANSMITTAL_PURPOSES,
+    ...ISSUE_TYPES_TR,
   ].map((t) => [t, t]),
 );
 

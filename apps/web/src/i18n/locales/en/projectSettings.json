@@ -854,7 +854,8 @@
     },
     "csv": {
       "title": "Import Locations from CSV",
-      "description": "A header row is required. Columns: <code>Kod</code>, <code>Ad</code>, <code>Tip</code>, <code>Üst kod</code>, <code>Km başlangıç</code>, <code>Km bitiş</code>, <code>Sıra</code> (delimiter ; , or tab). Locations with the same code are updated. If any row has an error, no record changes.",
+      "description": "A header row is required. Columns: <code>Code</code>, <code>Name</code>, <code>Type</code>, <code>Parent code</code>, <code>Km start</code>, <code>Km end</code>, <code>Order</code> (delimiter ; , or tab; Turkish column names work too). Locations with the same code are updated. If any row has an error, no record changes.",
+      "template": "Code;Name;Type;Parent code;Km start;Km end",
       "fields": {
         "parent": "Rows with an empty parent code are added under"
       },
@@ -925,7 +926,9 @@
       },
       "stepsHeading": "Steps",
       "numberHeading": "Number and Copy Target",
-      "namePatternHint": "{Proje}, {Yıl}, {Ay} and file fields (attribute or naming field) can be used; {0000} is the counter. The counter is unique per project and prefix.",
+      "namePatternHint": "{Project}, {Year}, {Month}, {Day} and file fields (attribute or naming field) can be used; {0000} is the counter. The counter is unique per project and prefix.",
+      "namePatternPlaceholder": "{Project}-{Type}-{0000}",
+      "subfolderPatternPlaceholder": "{Zone}/{Discipline}/{Type}",
       "copyFolderNotSet": "Not selected (chosen when the review is started)",
       "options": {
         "copyToBase": "Copy a File with Missing Fields to the Target Folder Itself (otherwise it is not copied and is reported)"
@@ -1205,7 +1208,8 @@
       "owner": "The rule owner ({{name}})",
       "ownerYou": "The rule owner (you)"
     },
-    "titleHelp": "Placeholders: {discipline}, {file}, {folder}, {date}, {count}, {rule} and naming fields such as {Disiplin}. Empty: the template's review number, else the rule name.",
+    "titleHelp": "Placeholders: {discipline}, {file}, {folder}, {date}, {count}, {rule} and naming fields such as {Discipline}. Empty: the template's review number, else the rule name.",
+    "titlePlaceholder": "{discipline} Review - Automatic",
     "pathHelp": "Add many folders at once by their path from the project root: * matches inside a folder name, ** any number of folders. Example: **/01-Paylaşılan (Shared for Review)/**/ARC",
     "pathPlaceholder": "**/Shared for Review/**",
     "foundFolders": "{{count}} folders match.",

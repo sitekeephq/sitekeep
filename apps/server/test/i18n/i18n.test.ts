@@ -68,6 +68,22 @@ describe("server translation files", () => {
     expect(files).toBeGreaterThan(200);
     expect(problems).toEqual([]);
   });
+
+  it("want a reason on every i18n-ok marker and list what the markers let through (#289)", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "i18n-server-scan-"));
+    try {
+      fs.writeFileSync(
+        path.join(dir, "a.ts"),
+        ['export const A = "Kayıt güncellendi";', 'export const B = "İnceleme"; // i18n-ok: name stored as data', 'export const C = "Güncel"; // i18n-ok'].join("\n"),
+      );
+      fs.writeFileSync(path.join(dir, "b.ts"), ['// i18n-ok-file: prompt library', 'export const P = "Özetle";'].join("\n"));
+      const r = (findServerTexts as (d: string) => { problems: string[]; marked: string[] })(dir);
+      expect(r.problems).toEqual(['a.ts:1  "Kayıt güncellendi"', 'a.ts:3  i18n-ok without a reason ("i18n-ok: <reason>")']);
+      expect(r.marked).toEqual(['a.ts:2  "İnceleme"  (name stored as data)', "b.ts  whole file  (prompt library)"]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("language of a reader", () => {

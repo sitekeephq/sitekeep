@@ -191,5 +191,7 @@ NODE_AUTH_TOKEN=…                   # read:packages (private packages: viewer 
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
-`WITH_LIBREDWG=0` skips building the DWG preview tool (faster; no DWG preview).
+`WITH_LIBREDWG=0` skips building the DWG preview tool (faster; no DWG preview). `WITH_ACADRUST=0` skips the
+opt-in acadrust DWG reader (`sitekeep-dwg`, a Rust build of a few minutes the first time; `CDE_DWG_CONVERTER`, see
+docs/features/VIEWERS.md).
 If the edition is left empty, all modules are enabled without a licence check (our own installations only).

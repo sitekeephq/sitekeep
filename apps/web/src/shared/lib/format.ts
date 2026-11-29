@@ -56,6 +56,12 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(intlLocale(), { dateStyle: "short", timeStyle: "short" });
 }
 
+/** A moment's calendar day in the interface language, without the time ("18/11/2026", "18.11.2026"). */
+export function formatDateOnly(iso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return formatDay(iso);
+  return new Date(iso).toLocaleDateString(intlLocale(), { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
 /** "3 minutes ago" / "3 dakika önce", "in 2 hours" / "2 saat sonra". */
 export function formatRelative(iso: string, now = Date.now()): string {
   const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
@@ -72,13 +78,13 @@ export function trDate(d: string | null | undefined): string {
   return d ? formatDay(d.slice(0, 10)) : "—";
 }
 
-/** "1234567.8" → "1.234.568 ₺" (TRY) or "1.234.568 EUR". */
+/** "1234567.8" → "1,234,568 ₺" (en) / "1.234.568 ₺" (tr), or with the currency code ("… EUR"). */
 export function money(n: number | null | undefined, currency = "TRY"): string {
   if (n === null || n === undefined) return "—";
-  const v = n.toLocaleString("tr-TR", { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 });
+  const v = n.toLocaleString(intlLocale(), { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 });
   return currency === "TRY" ? `${v} ₺` : `${v} ${currency}`;
 }
 
 export function qty(n: number | null | undefined): string {
-  return n === null || n === undefined ? "—" : n.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
+  return n === null || n === undefined ? "—" : n.toLocaleString(intlLocale(), { maximumFractionDigits: 3 });
 }

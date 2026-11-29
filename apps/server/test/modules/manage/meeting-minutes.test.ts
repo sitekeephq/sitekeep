@@ -50,8 +50,8 @@ async function login(email: string): Promise<string> {
   return `cde_session=${res.cookies.find((c) => c.name === "cde_session")!.value}`;
 }
 function api(cookie: string) {
-  const call = async (method: string, url: string, payload?: unknown) => {
-    const res = await app.inject({ method: method as "GET", url: `/api/v1${url}`, headers: { cookie }, payload: payload as object });
+  const call = async (method: string, url: string, payload?: unknown, lang?: string) => {
+    const res = await app.inject({ method: method as "GET", url: `/api/v1${url}`, headers: { cookie, ...(lang && { "x-sitekeep-language": lang }) }, payload: payload as object });
     let body: any = null;
     try {
       body = res.body ? res.json() : null;
@@ -60,7 +60,7 @@ function api(cookie: string) {
     }
     return { status: res.statusCode, body };
   };
-  return { get: (u: string) => call("GET", u), post: (u: string, p?: unknown) => call("POST", u, p ?? {}), put: (u: string, p: unknown) => call("PUT", u, p) };
+  return { get: (u: string) => call("GET", u), getIn: (lang: string, u: string) => call("GET", u, undefined, lang), post: (u: string, p?: unknown) => call("POST", u, p ?? {}), put: (u: string, p: unknown) => call("PUT", u, p) };
 }
 
 describe.skipIf(!moduleAtLeast("manage", "0.7.0"))("meeting attendance and minutes to participants (#207)", () => {
@@ -106,6 +106,10 @@ describe.skipIf(!moduleAtLeast("manage", "0.7.0"))("meeting attendance and minut
     expect(sent.map((x) => x.to).sort()).toEqual(["aytug@min.test", "eda@min.test"]);
     const audits = await handle.db.select().from(auditLog).where(and(eq(auditLog.action, "work.minutes_published"), eq(auditLog.targetId, mid)));
     expect(audits).toHaveLength(1);
+    // The timeline entries the module writes follow the reader's language (#289).
+    const messages = async (lang: string) => ((await semih.getIn(lang, `/projects/${pid}/works/${mid}`)).body.events as { message: string | null }[]).map((e) => e.message);
+    expect(await messages("tr")).toEqual(expect.arrayContaining(["1 madde, 1 yeni eylem", "Tutanak 2 kişiye gönderildi"]));
+    expect(await messages("en")).toEqual(expect.arrayContaining(["Items: 1; new actions: 1", "Minutes sent to 2 people"]));
     // The PDF shows the attendance.
     expect((await semih.get(`/projects/${pid}/works/${mid}/minutes.pdf`)).status).toBe(200);
     // Others in the project cannot publish someone else's minutes without edit rights.
