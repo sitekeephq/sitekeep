@@ -1,8 +1,10 @@
+import type { ProjectMenuState } from "./menu-access.js";
 /** DTOs shared by the server, the web app and the MCP server. */
 import type { PermissionLevel, SubjectType } from "../kernel/permissions.js";
 import type { NamingStandard } from "../kernel/naming.js";
 import type { ProjectModuleState } from "./module-state.js";
 import type { CdeFileStatus } from "../documents/cde.js";
+import type { IssueFieldValue, TemplateIssueField } from "../platform/template-v2.js";
 
 export type FolderState = "wip" | "shared" | "published" | "archived";
 
@@ -32,6 +34,8 @@ export interface UserDto {
   pending?: boolean;
   /** Two-factor authentication is on (listed for system administrators only). */
   twoFactor?: boolean;
+  /** Last successful sign-in, ISO time (listed for system administrators and auditors only); null = never. */
+  lastLoginAt?: string | null;
 }
 
 /** Password we set when creating accounts for someone else; first login must replace it. */
@@ -65,10 +69,14 @@ export interface ProjectDto {
   modules?: ProjectModuleState;
   /** Issue types of the project by category (from its template); missing = the built-in types. */
   issueTypes?: { category: string; types: string[] }[];
+  /** Custom issue fields of the project (template or Proje Ayarları → Sorun Alanları), in order. */
+  issueFields?: TemplateIssueField[];
   /** Dates, location and client given in the project set-up wizard. */
   details?: { startDate?: string; endDate?: string; location?: string; client?: string; csbProjectCode?: string };
   /** Closed after its close-out archive (read-only: no uploads or edits); docs/features/CLOSEOUT_ARCHIVE.md. */
   closedAt?: string | null;
+  /** Menu entries hidden for and read-only to the caller (Proje Ayarları → Modüller, core/menu-access.ts). */
+  menu?: ProjectMenuState;
 }
 
 export interface MemberDto {
@@ -84,6 +92,15 @@ export interface MemberDto {
   pending?: boolean;
 }
 
+/**
+ * How a folder gets its naming standard (#213): "inherit" = from the nearest ancestor that sets
+ * one, else the project's container standard; "standard" = its own (namingStandardId); "none" =
+ * no standard here and in the subfolders that inherit (no container standard either), as in
+ * Forma where a standard is assigned per folder.
+ */
+export type FolderNamingMode = "inherit" | "none" | "standard";
+export const FOLDER_NAMING_MODES: readonly FolderNamingMode[] = ["inherit", "none", "standard"];
+
 export interface FolderDto {
   id: string;
   projectId: string;
@@ -95,6 +112,8 @@ export interface FolderDto {
   /** Sub-status label, e.g. "Onay için" or "İş sonu" (project templates). */
   stateLabel?: string | null;
   namingStandardId: string | null;
+  /** How the folder gets its naming standard (absent from servers before #213: "inherit"/"standard"). */
+  namingMode?: FolderNamingMode;
   /** The caller's effective level on this folder. */
   myLevel?: PermissionLevel;
   canUpload?: boolean;
@@ -346,6 +365,14 @@ export interface IssuePin {
   globalId?: string;
 }
 
+export interface IssuePhotoDto {
+  id: string;
+  mime: string;
+  size: number;
+  createdBy: string | null;
+  createdAt: string;
+}
+
 export interface IssueDto {
   id: string;
   projectId: string;
@@ -356,7 +383,17 @@ export interface IssueDto {
   priority: IssuePriority;
   type: string | null;
   assigneeUserId: string | null;
+  /** Name of the assigned person (also when they are no longer a project member). */
+  assigneeName?: string;
+  /** Assigned to a company: with no person, every member of that company has it in Bugün → "Assigned to me". */
   assigneeCompanyId: string | null;
+  /** Assigned project role: everyone with the role is responsible. */
+  assigneeRoleId?: string | null;
+  rootCause?: string | null;
+  /** Values of the project's custom issue fields, by field name. */
+  customFields?: Record<string, IssueFieldValue>;
+  /** Followers; only on a single issue (detail, create, update). */
+  watcherUserIds?: string[];
   dueDate: string | null;
   createdBy: string;
   createdByName?: string;

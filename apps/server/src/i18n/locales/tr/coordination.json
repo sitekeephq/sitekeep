@@ -2,12 +2,14 @@
   "entities": {
     "view": "Görünüm",
     "modelSet": "Model seti",
+    "folder": "Klasör",
     "file": "Dosya",
     "idsReport": "Bilgi gereksinimi raporu",
     "issue": "Sorun",
     "link": "Bağlantı",
     "markup": "İşaretleme",
-    "modelMarkup": "Model işaretlemesi"
+    "modelMarkup": "Model işaretlemesi",
+    "photo": "Fotoğraf"
   },
   "errors": {
     "versionNotFound": "Versiyon bulunamadı.",
@@ -18,18 +20,36 @@
     "hiddenFilesNotInSet": "Gizlenen dosyalar setin dosyaları olmalı.",
     "viewDeleteOwner": "Görünümü yalnızca kaydeden veya proje yöneticisi silebilir.",
     "companyNotFound": "Firma bulunamadı.",
-    "notIfcForSet": "{{name}} bir IFC dosyası değil; model setine yalnızca IFC dosyaları eklenir.",
+    "notIfcForSet": "{{name}} bir model dosyası değil; model setine yalnızca IFC ve görüntüleyicinin dönüştürdüğü biçimler eklenir.",
+    "setEmpty": "Model seti için en az bir model ya da bağlı klasör gerekir.",
     "pinnedVersionMismatch": "{{name}}: sabitlenen versiyon bu dosyaya ait değil.",
     "notIdsFile": "{{name}} bir IDS dosyası (.ids) değil.",
     "notIfcFile": "{{name}} bir IFC dosyası değil.",
     "snapshotFormat": "snapshot bir PNG/JPEG data URL olmalı",
     "issueEditRole": "Sorunu yalnızca oluşturan, atanan kişi veya proje yöneticisi değiştirebilir.",
+    "issueChanged": "Sorun bu arada başka biri tarafından değiştirildi.",
     "issueDeleteRole": "Sorunu yalnızca oluşturan veya proje yöneticisi silebilir.",
     "assigneeNotMember": "Atanan kişi proje üyesi değil.",
     "colourFormat": "Renk #RRGGBB biçiminde olmalı.",
+    "areaPoints": "Alan ölçümü için en az üç nokta gerekir.",
     "markupFolderDenied": "Bu klasörde işaretleme yetkiniz yok.",
     "markupOwnOnly": "Yalnızca kendi işaretlemelerinizi değiştirebilirsiniz.",
-    "issueLinksRole": "Sorun bağlantılarını yalnızca oluşturan, atanan kişi veya proje yöneticisi değiştirebilir."
+    "issueLinksRole": "Sorun bağlantılarını yalnızca oluşturan, atanan kişi veya proje yöneticisi değiştirebilir.",
+    "exportFormat": "Dışa aktarma biçimi xlsx veya csv olmalıdır.",
+    "roleNotInProject": "Bu rol bu projeye ait değil.",
+    "watcherNotMember": "İzleyiciler proje üyesi olmalıdır.",
+    "customFieldUnknown": "Bilinmeyen özel alan: {{name}}.",
+    "customFieldInvalid": "\"{{name}}\" alanının değeri geçerli değil.",
+    "photoFormat": "Fotoğraf en çok 6 MB'lık bir JPEG, PNG veya WebP görseli olmalıdır.",
+    "customFieldInactive": "\"{{name}}\" alanı artık kullanılmıyor; değeri değiştirilemez.",
+    "customFieldRequired": "\"{{name}}\" alanı zorunludur.",
+    "customFieldDuplicate": "\"{{name}}\" adında iki alan var.",
+    "customFieldOptions": "\"{{name}}\" liste alanı için en az bir seçenek gerekir.",
+    "customFieldInUse": "Sorunlarda \"{{name}}\" için değer var; alanı silmek yerine pasif yapın.",
+    "customFieldTypeInUse": "Sorunlarda \"{{name}}\" için değer var; türü değiştirilemez.",
+    "customFieldOptionInUse": "\"{{name}}\" alanının \"{{option}}\" seçeneği sorunlarda kullanılıyor; kaldırılamaz.",
+    "photoKey": "Bilinmeyen fotoğraf.",
+    "photoTagRole": "Etiketleri yalnızca dosyanın klasöründe düzenleme yetkisi olanlar değiştirebilir."
   },
   "modelMarkup": {
     "notIfc": "{{name}} bir IFC dosyası değil; model işaretlemeleri IFC modellerine aittir.",
@@ -117,5 +137,24 @@
     "statusPass": "Geçti",
     "statusFail": "Kaldı",
     "statusSkipped": "Atlandı"
+  },
+  "export": {
+    "number": "No",
+    "title": "Başlık",
+    "status": "Durum",
+    "priority": "Öncelik",
+    "type": "Tür",
+    "nextParty": "Sıradaki taraf",
+    "responsible": "Sorumlu",
+    "createdBy": "Oluşturan",
+    "dueDate": "Bitiş tarihi",
+    "updated": "Güncellendi",
+    "fileName": "Sorunlar",
+    "sheetName": "Sorunlar"
+  },
+  "notifications": {
+    "watching": "#{{number}} numaralı sorunu izliyorsunuz: {{title}}",
+    "status": "#{{number}} numaralı sorunun durumu değişti: {{title}}",
+    "commented": "#{{number}} numaralı soruna yeni yorum: {{title}}"
   }
 }

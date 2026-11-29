@@ -12,9 +12,10 @@ import { msg, render, requestLanguage, tFor } from "../../i18n/index.js";
 import type { StoredObject } from "../../core/platform/storage.js";
 import { standardForFolder } from "../../modules/documents/naming-routes.js";
 import { GATE_MESSAGE, assertDirectWriteAllowed, folderGate } from "../../workflow/service.js";
-import { effectiveDefinitions } from "./attributes.js";
-import { addVersion, afterVersionAdded, type FileRow } from "../../files/new-version.js";
-import { isModelFile } from "../../files/model-formats.js";
+import { effectiveDefinitions, freeAttributeErrors } from "./attributes.js";
+import { addVersion, afterVersionAdded, newVersionBlocker, type FileRow } from "../../files/new-version.js";
+import { queueAutoReviews } from "../../workflow/auto-review.js";
+import { isModelFile, noPreviewReason } from "../../files/model-formats.js";
 import { queueFailedConversions, queueVersionConversion } from "../../files/model-backfill.js";
 import { checkDocumentCode, checkMove, checkUpload } from "../../cde/guards.js";
 import { documentCodeWarning, registerNewFileCode } from "../../cde/document-code.js";
@@ -127,6 +128,18 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
     }
 
     for (const s of stored) {
+      // Free-form attributes off: keys without a definition are refused, except those the
+      // existing file of the same name already has (a new version keeps its values).
+      const [same] = await db
+        .select({ attributes: files.attributes })
+        .from(files)
+        .where(and(eq(files.folderId, folderId), eq(files.name, s.name), isNull(files.deletedAt)));
+      const freeErrors = freeAttributeErrors(a.project, defs, attributes, same?.attributes ?? null, lang);
+      if (freeErrors.length) {
+        await storage.remove(s.obj.key);
+        results.push({ name: s.name, ok: false, errors: freeErrors.map((e) => e.message) });
+        continue;
+      }
       try {
         const r = await addVersion(db, a, folderId, s.name, s.obj, comment, attributes, can(perm.level, "edit"), defs, { lang, codes });
         // Enforcement off (D-8): a code held by another document (ISO-3) and suitability / revision
@@ -173,6 +186,50 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
     return { ...toFileDto(file, current, names), latest: dto(current), versions: versions.map(dto) };
   });
 
+  /**
+   * Makes an older version current again (#207 P2): a new version Vn+1 with the old version's
+   * content (a copy through the storage interface). History is never rewritten: the old and
+   * the replaced versions stay. The same rules as an upload of a new version apply (permission,
+   * edit lock, folder gate, naming, required attributes, ISO 19650 state and code guards); the
+   * new version gets no codes of its own, like any new upload, and starts where the file is.
+   */
+  api.post<{ Params: { pid: string; id: string; vid: string } }>("/projects/:pid/files/:id/versions/:vid/promote", async (req) => {
+    const { a, file, tree } = await loadFile(db, req.params.pid, req.params.id, req.user!);
+    requireView(tree, a, file);
+    const lang = requestLanguage(req);
+    const body = z.object({ comment: z.string().trim().max(500).optional() }).parse(req.body ?? {});
+    if (!isUuid(req.params.vid)) throw notFound(msg("documents:entities.version"));
+    const [old] = await db
+      .select()
+      .from(fileVersions)
+      .where(and(eq(fileVersions.id, req.params.vid), eq(fileVersions.fileId, file.id)));
+    if (!old) throw notFound(msg("documents:entities.version"));
+    if (old.version === file.currentVersion) throw badRequest(msg("documents:errors.promoteCurrent"));
+    const blocker = await newVersionBlocker(db, tree, a, file, lang);
+    if (blocker) throw forbidden(blocker);
+    const perm = tree.permission(a.principal, file.folderId);
+    const defs = await effectiveDefinitions(db, tree, file.folderId);
+    const obj = await storage.put(storage.get(old.storageKey), `projects/${a.project.id}/files`);
+    const comment = body.comment || render(lang, msg("documents:promote.comment", { version: old.version }));
+    let r: Awaited<ReturnType<typeof addVersion>>;
+    try {
+      r = await addVersion(db, a, file.folderId, file.name, obj, comment, {}, can(perm.level, "edit"), defs, { lang, source: "upload" });
+    } catch (err) {
+      await storage.remove(obj.key).catch(() => undefined);
+      throw err;
+    }
+    await afterVersionAdded(db, jobs, a, r, { promotedFrom: old.version });
+    await audit(db, {
+      projectId: a.project.id,
+      userId: a.user.id,
+      action: "file.version_promoted",
+      targetType: "file",
+      targetId: file.id,
+      details: { name: file.name, fromVersion: old.version, fromVersionId: old.id, version: r.version.version, versionId: r.version.id },
+    });
+    return { fileId: r.file.id, version: r.version.version, versionId: r.version.id };
+  });
+
   api.patch<{ Params: { pid: string; id: string } }>("/projects/:pid/files/:id", async (req) => {
     const { a, file, tree } = await loadFile(db, req.params.pid, req.params.id, req.user!);
     const body = z
@@ -205,7 +262,10 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
     let attributes = file.attributes;
     if (body.attributes) {
       const defs = await effectiveDefinitions(db, tree, targetFolder);
-      const errors = validateAttributes(defs, body.attributes, { partial: true, lang: requestLanguage(req) });
+      const errors = [
+        ...validateAttributes(defs, body.attributes, { partial: true, lang: requestLanguage(req) }),
+        ...freeAttributeErrors(a.project, defs, body.attributes, file.attributes, requestLanguage(req)),
+      ];
       if (errors.length) throw badRequest(errors.map((e) => e.message).join(" "), errors);
       attributes = { ...file.attributes };
       for (const [k, v] of Object.entries(body.attributes)) {
@@ -215,6 +275,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
       }
     }
     let documentCode = file.documentCode;
+    let nameFields = file.nameFields;
     if (newName !== file.name || targetFolder !== file.folderId) {
       const standard = await standardForFolder(db, tree, targetFolder);
       if (standard) {
@@ -223,6 +284,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
       }
       const checked = await checkDocumentCode(db, { ...guard, folderId: targetFolder, name: newName, fileId: file.id, containerId: file.containerId });
       documentCode = checked.documentCode ?? documentCode;
+      nameFields = checked.nameFields;
     }
     const [row] = await db
       .update(files)
@@ -232,6 +294,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
         attributes,
         description,
         documentCode,
+        nameFields,
       })
       .where(eq(files.id, file.id))
       .returning();
@@ -268,6 +331,9 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
       .select()
       .from(fileVersions)
       .where(and(eq(fileVersions.fileId, file.id), eq(fileVersions.version, row!.currentVersion)));
+    // Automatic review rules of the target folder (#213).
+    if (moved)
+      await queueAutoReviews(db, jobs, { projectId: a.project.id, folderId: targetFolder, fileId: file.id, versionId: v!.id, event: "move", actorId: a.user.id }, (m, e) => req.log.error(e, m));
     return toFileDto(row!, v!, await userNames(db, [v!.uploadedBy]));
   });
 
@@ -308,7 +374,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
       .where(and(eq(fileVersions.fileId, file.id), eq(fileVersions.version, file.currentVersion)));
     if (!source) throw notFound(msg("documents:entities.fileVersion"));
     const copied = await db.transaction(async (tx) => {
-      const { documentCode } = await checkDocumentCode(tx as unknown as Db, {
+      const { documentCode, nameFields } = await checkDocumentCode(tx as unknown as Db, {
         ...guard,
         folderId: body.folderId,
         name,
@@ -323,6 +389,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
           name,
           attributes: file.attributes,
           documentCode,
+          nameFields,
           createdBy: a.user.id,
         })
         .returning();
@@ -481,6 +548,7 @@ export async function fileRoutes(api: FastifyInstance, deps: AppDeps) {
         folderId: r.files.folderId,
         folderPath: folderDisplayPath(tree, r.files.folderId),
         isLatest: r.file_versions.version === r.files.currentVersion,
+        noPreview: noPreviewReason(r.files.name, r.file_versions.derivativeStatus),
       }))
       .sort((x, y) => x.folderPath.localeCompare(y.folderPath, "tr") || x.fileName.localeCompare(y.fileName, "tr"));
   });

@@ -61,19 +61,20 @@ export function AdminSecuritySection() {
         <p className="muted small">{t("security.twoFactor.help")}</p>
 
         <h3>{t("security.limits.heading")}</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 12 }}>
           {NUMBER_FIELDS.map((k) => (
             <div key={k}>
               <label htmlFor={`security-${k}`}>{t(`security.fields.${k}`)}</label>
               <input
                 id={`security-${k}`}
                 type="number"
+                style={{ width: "100%", minWidth: 0, boxSizing: "border-box" }}
                 min={SIGN_IN_SECURITY_LIMITS[k][0]}
                 max={SIGN_IN_SECURITY_LIMITS[k][1]}
                 value={form[k]}
                 onChange={(e) => setForm({ ...form, [k]: Number(e.target.value) })}
               />
-              <div className="muted small">{t(`security.help.${k}`)}</div>
+              <div className="muted small" style={{ overflowWrap: "anywhere" }}>{t(`security.help.${k}`)}</div>
             </div>
           ))}
         </div>

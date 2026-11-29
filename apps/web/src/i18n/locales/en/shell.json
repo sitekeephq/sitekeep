@@ -47,7 +47,8 @@
       "gonderimler": "Transmittals",
       "sorunlar": "Issues",
       "incelemeler": "Reviews",
-      "formlar": "Forms"
+      "formlar": "Forms",
+      "fotograflar": "Photos"
     },
     "modelTabs": {
       "viewer": "Viewer",
@@ -64,7 +65,9 @@
       "yapayZeka": "AI",
       "isimlendirme": "Naming Standards",
       "isAkislari": "Workflows",
+      "otomatikInceleme": "Automatic Review Rules",
       "isTipleri": "Work Types",
+      "sorunAlanlari": "Issue Fields",
       "oznitelikler": "Attributes",
       "cde": "CDE",
       "aktivite": "Audit Log",
@@ -114,7 +117,9 @@
       "settings": "Project Settings",
       "sistemDurumu": "System Status",
       "formaEsitleme": "Forma Sync",
-      "delegations": "Delegations"
+      "delegations": "Delegations",
+      "bridges": "Bridges",
+      "assets": "Assets"
     }
   },
   "topbar": {
@@ -143,7 +148,7 @@
     "closeMenu": "Close project menu",
     "openMenu": "Project menu",
     "ask": "Ask the project",
-    "askTitle": "Ask the project a question (Ctrl+K)",
+    "askTitle": "Ask the project a question ({{shortcut}})",
     "askBlocked": "Ask the Project is unavailable while Ask the Model is open.",
     "dismissMenu": "Close menu",
     "projectAdmin": "Project administrator",
@@ -153,7 +158,9 @@
     "expandShort": "Expand",
     "breadcrumbs": "Location",
     "projects": "Projects",
-    "closed": "This project is closed (read-only) since {{date}}: files can be viewed and downloaded, not uploaded or changed."
+    "closed": "This project is closed (read-only) since {{date}}: files can be viewed and downloaded, not uploaded or changed.",
+    "menuHidden": "This section is turned off for your role in this project. Ask a project administrator for access.",
+    "menuReadOnly": "You can only view this section; changes are not saved."
   },
   "app": {
     "loading": "Loading SiteKeep…"
@@ -162,9 +169,34 @@
     "title": "Notifications",
     "unreadLabel": "Notifications ({{count}} unread)",
     "actions": {
-      "readAll": "Mark All as Read"
+      "readAll": "Mark All as Read",
+      "seeAll": "See all",
+      "settings": "Notification settings",
+      "readAllFiltered": "Mark These as Read",
+      "clearFilters": "Clear filters",
+      "myTasks": "Go to My tasks",
+      "more": "Show more"
     },
-    "empty": "No notifications."
+    "otherProject": "Other project",
+    "empty": "No notifications.",
+    "allTitle": "All notifications",
+    "settingsHint": "E-mail choices per notification type; notifications always appear here as well.",
+    "accountLink": "All account settings",
+    "filter": {
+      "project": "Project",
+      "allProjects": "All projects",
+      "noProject": "No project",
+      "state": "Status",
+      "allStates": "Read and unread",
+      "unread": "Unread",
+      "read": "Read",
+      "type": "Type",
+      "allTypes": "All types",
+      "otherType": "Other"
+    },
+    "emptyHint": "Steps assigned to you, due dates and review outcomes appear here.",
+    "emptyFiltered": "No notifications match these filters.",
+    "emptyFilteredHint": "Clear the filters to see all your notifications."
   },
   "privacyBanner": {
     "message": "All external connections are off: the server does not connect outside the network, AI runs fully locally.",
@@ -208,5 +240,77 @@
   },
   "recordCard": {
     "due": "Due {{date}}"
+  },
+  "offline": {
+    "queuedMessage": "No connection: saved on this device. It will be sent when the connection returns (Sync).",
+    "badge": {
+      "offline": "Offline",
+      "syncing": "Waiting to send",
+      "attention": "Check sync",
+      "title": "{{count}} change(s) on this device waiting to be sent"
+    },
+    "notice": {
+      "sent": "{{count}} offline change(s) sent.",
+      "failed": "{{count}} offline change(s) could not be sent. Open Sync.",
+      "conflicts": "{{count}} offline change(s) conflict with a newer version. Open Sync."
+    },
+    "status": {
+      "pending": "Waiting",
+      "error": "Failed",
+      "conflict": "Conflict"
+    },
+    "kinds": {
+      "issue_create": "New Issue",
+      "issue_update": "Issue Change",
+      "issue_comment": "Issue Comment",
+      "issue_photo": "Issue Photo",
+      "form_update": "Form Values",
+      "form_submit": "Form Submission",
+      "form_photo": "Form Photo"
+    },
+    "conflict": {
+      "title": "Changed on the server.",
+      "body": "Someone changed this record after you edited it offline. Keep the server's version, or send yours over it.",
+      "server": "Server version: {{title}} · {{time}}",
+      "theirs": "Keep Server Version",
+      "mine": "Send Mine"
+    },
+    "page": {
+      "title": "Sync",
+      "online": "Online. Changes made without a connection are sent automatically.",
+      "offline": "Offline. New issues, issue changes and form entries are kept on this device and sent when the connection returns.",
+      "disabled": "Offline mode is turned off by the administrator.",
+      "sendNow": "Send Now",
+      "stillOffline": "Still no connection; the changes stay on this device.",
+      "retry": "Retry",
+      "discard": "Discard",
+      "discardTitle": "Discard Change",
+      "discardMessage": "\"{{what}}\" will be removed from this device and not sent.",
+      "discardAll": "Discard All",
+      "discardAllTitle": "Discard All Changes",
+      "discardAllMessage": "{{count}} change(s) waiting on this device will be removed and not sent.",
+      "empty": "Nothing is waiting to be sent.",
+      "emptyHint": "Issues and forms you save without a connection appear here until they are sent.",
+      "withPhoto": "Includes a photo or file.",
+      "open": "Open"
+    }
+  },
+  "search": {
+    "title": "Search the project",
+    "open": "Search",
+    "placeholder": "File code, issue or work number, title, model element…",
+    "results": "Search results",
+    "searching": "Searching…",
+    "none": "Nothing found.",
+    "hint": "Arrow keys to move, Enter to open, Esc to close. Only what you may read is shown.",
+    "groups": {
+      "files": "Files",
+      "issues": "Issues",
+      "works": "Works",
+      "elements": "Model elements"
+    }
+  },
+  "columnChooser": {
+    "button": "Columns"
   }
 }

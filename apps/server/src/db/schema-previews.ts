@@ -1,7 +1,7 @@
 /** In-browser viewers: preview derivatives per version (office PDF, sheet JSON, DXF) and extracted text. */
 import { sql } from "drizzle-orm";
-import { boolean, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { PreviewKind, PreviewMeta, PreviewStatus } from "@sitekeep/shared";
+import { boolean, customType, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { PdfOcrStatus, PreviewMeta, PreviewStatus, StoredPreviewKind } from "@sitekeep/shared";
 import { fileVersions, projects } from "./schema.js";
 
 /**
@@ -14,7 +14,7 @@ export const versionPreviews = pgTable(
     versionId: uuid("version_id")
       .notNull()
       .references(() => fileVersions.id, { onDelete: "cascade" }),
-    kind: text("kind").$type<PreviewKind>().notNull(),
+    kind: text("kind").$type<StoredPreviewKind>().notNull(),
     status: text("status").$type<PreviewStatus>().notNull().default("pending"),
     /** Stored derivative (null for text-only previews and DXF originals). */
     storageKey: text("storage_key"),
@@ -54,4 +54,33 @@ export const versionTexts = pgTable(
     ),
   },
   (t) => [index("version_texts_project_idx").on(t.projectId), index("version_texts_tsv_idx").using("gin", t.tsv)],
+);
+
+/**
+ * OCR of a scanned PDF version for search (#191 B8, docs/features/DOCUMENT_SEARCH.md#ocr): the
+ * text Tesseract read from the pages without a text layer, kept per page so that reading the PDF's
+ * text again (version_texts) puts it back without running OCR again. One row per version.
+ */
+export const versionOcr = pgTable(
+  "version_ocr",
+  {
+    versionId: uuid("version_id")
+      .primaryKey()
+      .references(() => fileVersions.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** queued | done | partial (page or time limit) | skipped (too large, OCR off, unreadable) | failed. */
+    status: text("status").$type<PdfOcrStatus>().notNull().default("queued"),
+    /** Why partial / skipped / failed: "too_large", "page_limit", "time_limit", "disabled", "unreadable", or the error. */
+    reason: text("reason"),
+    /** Page number (1-based) → text read by OCR. */
+    pageTexts: jsonb("page_texts").$type<Record<string, string>>().notNull().default({}),
+    /** Pages without a text layer found in the PDF (read or not). */
+    scannedPages: integer("scanned_pages").notNull().default(0),
+    /** Mean word confidence of the pages read, 0..1. */
+    confidence: real("confidence"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("version_ocr_project_idx").on(t.projectId, t.status)],
 );

@@ -6,6 +6,8 @@
 
 // Module contract and capabilities
 export { defineWebModule, type WebModule } from "./module";
+// Set-up wizard steps of a module (SDK 0.23.0): WebModule.projectSetupSteps
+export type { ProjectSetupStep, ProjectSetupStepContext, ProjectSetupStepProps } from "./module";
 export { provideWebCapability, webCapability, type NewFormDialogProps, type ViewerClash, type WebCapabilities } from "./capabilities";
 
 // App context

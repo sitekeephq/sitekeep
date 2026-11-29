@@ -141,10 +141,13 @@
       "wizard": "Setup Wizard",
       "wizardHint": "11 steps: language, template, parties and task teams, people, folders, document codes, workflows and the ISO 19650 rules.",
       "quick": "Quick Create",
-      "quickHint": "A template, a name and a code; everything else as the template sets it."
+      "quickHint": "A template, a name and a code; everything else as the template sets it.",
+      "copy": "Copy a Project",
+      "copyHint": "Take the structure of an existing project: folders, naming, roles, templates and settings, optionally the members."
     },
     "quick": {
-      "template": "Template"
+      "template": "Template",
+      "companyTemplate": "{{name}} (company template)"
     },
     "stepsLabel": "Setup steps",
     "steps": {
@@ -411,7 +414,8 @@
         "invite": "Will Be Invited",
         "invited": "Invited"
       },
-      "open": "Open Project"
+      "open": "Open Project",
+      "moduleSteps": "Module Steps"
     },
     "problems": {
       "language": "Choose the project language.",
@@ -425,6 +429,13 @@
       "slotCode": "Party code {{code}} may contain capital letters and digits only.",
       "emailRequired": "Fill in or remove the empty e-mail rows.",
       "standard": "Naming standard {{name}} is not in the template."
+    },
+    "copy": {
+      "lead": "Creates a new project with the structure of a project you administer. Files and records are not copied.",
+      "source": "Source project",
+      "chooseSource": "Choose a project",
+      "members": "Also copy the members, with their companies and roles",
+      "notCopied": "Not copied: files, records (issues, RFIs, forms...), history and the source project's own people unless you tick the box above."
     }
   },
   "restore": {
@@ -449,5 +460,93 @@
     "warnings": "Notes:",
     "open": "Open Project",
     "close": "Close"
+  },
+  "bridges": {
+    "title": "Bridges Between Projects",
+    "help": "Folders and issues shared read-only into this project by other projects. Someone who administers both projects can share a folder or an issue from this project into another one; either side can revoke it.",
+    "off": "Bridges between projects are turned off on this server. A system administrator can turn them on in Privacy Centre → External Connections.",
+    "incoming": "Shared Into This Project",
+    "outgoing": "Shared From This Project",
+    "noIncoming": "Nothing is shared into this project.",
+    "noFiles": "The shared folder has no files.",
+    "from": "from {{project}}",
+    "readOnly": "Read-Only",
+    "revoked": "Revoked ({{at}})",
+    "choose": "Choose…",
+    "noTargets": "No other project you administer",
+    "share": "Share",
+    "downloadOf": "Download {{name}}",
+    "kinds": {
+      "folder": "Folder",
+      "issue": "Issue"
+    },
+    "fields": {
+      "kind": "What to share",
+      "source": "From this project",
+      "target": "Target project"
+    },
+    "columns": {
+      "name": "File",
+      "path": "Subfolder",
+      "version": "Version",
+      "size": "Size",
+      "download": "Download"
+    },
+    "revoke": {
+      "title": "Revoke Sharing",
+      "message": "Stop showing {{label}} in {{project}}?",
+      "action": "Revoke",
+      "label": "Revoke sharing of {{label}}"
+    }
+  },
+  "assets": {
+    "title": "Assets",
+    "help": "The project's equipment and installation records: code, location, status, the model element and related documents.",
+    "new": "+ New Asset",
+    "export": "Download CSV",
+    "search": "Search code, name, location or serial no",
+    "allStatuses": "All Statuses",
+    "empty": "No assets yet. Add the first one, or link a model element by its GlobalId.",
+    "noMatch": "No asset matches the search.",
+    "actions": "Actions",
+    "showInModel": "Show in the model",
+    "documentsCount_one": "{{count}} document",
+    "documentsCount_other": "{{count}} documents",
+    "editOf": "Open asset {{code}}",
+    "deleteOf": "Delete asset {{code}}",
+    "removeDoc": "Unlink {{name}}",
+    "noDocs": "No linked documents.",
+    "docSearch": "Search and link a document",
+    "fields": {
+      "code": "Code",
+      "name": "Name",
+      "category": "Category",
+      "status": "Status",
+      "location": "Location",
+      "modelGuid": "Model element (GlobalId)",
+      "manufacturer": "Manufacturer",
+      "modelNo": "Model",
+      "serialNo": "Serial no",
+      "installedOn": "Installed on",
+      "warrantyUntil": "Warranty until",
+      "notes": "Notes",
+      "documents": "Documents"
+    },
+    "status": {
+      "planned": "Planned",
+      "installed": "Installed",
+      "in_service": "In Service",
+      "out_of_service": "Out of Service",
+      "removed": "Removed"
+    },
+    "dialog": {
+      "new": "New Asset",
+      "edit": "Asset: {{code}}"
+    },
+    "delete": {
+      "title": "Delete Asset",
+      "message": "Delete {{code}} · {{name}}? This cannot be undone.",
+      "action": "Delete"
+    }
   }
 }

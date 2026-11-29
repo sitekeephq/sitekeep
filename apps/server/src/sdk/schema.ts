@@ -8,6 +8,8 @@ export {
   files,
   folders,
   issues,
+  /** SDK 0.23.0: read by Connect to send issue comments to Autodesk. */
+  issueComments,
   jobs,
   locationLinks,
   locations,
@@ -20,6 +22,8 @@ export {
   projectAiSettings,
   projects,
   reviews,
+  /** SDK 0.23.0: Connect links the files of an imported ACC review (#208). */
+  reviewFiles,
   systemSettings,
   tokens,
   users,

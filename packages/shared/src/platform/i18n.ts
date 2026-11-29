@@ -14,6 +14,7 @@ import enLabels from "../locales/en/labels.json" with { type: "json" };
 import enMessages from "../locales/en/messages.json" with { type: "json" };
 import trMessages from "../locales/tr/messages.json" with { type: "json" };
 import * as shared from "../index.js";
+import { APPROVAL_TERMS_TR } from "../workflow/approval-vocabulary.js";
 
 type Tree = { [key: string]: string | Tree };
 
@@ -23,14 +24,33 @@ const FALLBACK = "en";
 
 const catalogs: Record<string, { labels?: Tree; messages?: Tree }> = {
   en: { labels: enLabels as Tree, messages: enMessages as Tree },
-  tr: { messages: trMessages as Tree },
+  tr: { messages: withApprovalTerms(trMessages as Tree) },
 };
+
+/**
+ * Turkish approval words in messages come from the approval vocabulary (approval-vocabulary.ts),
+ * not from the JSON copy, so a rename there reaches every text (form-flow summaries of the Field module).
+ */
+function withApprovalTerms(messages: Tree): Tree {
+  const forms = messages.forms as Tree | undefined;
+  const flow = forms?.flow as Tree | undefined;
+  if (!forms || !flow) return messages;
+  const t = APPROVAL_TERMS_TR;
+  const outcome: Tree = {
+    approved: t.approved.noun,
+    approved_with_comments: t.approved_with_comments.noun,
+    info: t.reviewed.noun,
+    revise: t.revise_resubmit.noun,
+    rejected: t.rejected.noun,
+  };
+  return { ...messages, forms: { ...forms, flow: { ...flow, outcome } } };
+}
 
 /** Adds a language's shared texts (tables merge, so modules' label tables stay); empty values are ignored so English shows. */
 export function registerSharedLocale(lang: string, part: { labels?: unknown; messages?: unknown }) {
   const current = (catalogs[lang] ??= {});
   if (part.labels) current.labels = { ...current.labels, ...(part.labels as Tree) };
-  if (part.messages) current.messages = part.messages as Tree;
+  if (part.messages) current.messages = base(lang) === "tr" ? withApprovalTerms(part.messages as Tree) : (part.messages as Tree);
 }
 
 /** Label tables of the installed modules in Turkish, from their own `*_LABELS_TR` constants. */

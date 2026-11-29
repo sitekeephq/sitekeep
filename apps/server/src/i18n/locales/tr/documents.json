@@ -47,7 +47,11 @@
     "modelNotReady": "Model henüz görüntülemeye hazır değil ({{status}}).",
     "ifcNotKept": "Bu sürüm için saklanan dönüştürülmüş IFC henüz yok. Proje yöneticisi sürümü yeniden dönüştürebilir.",
     "notConvertible": "Bu dosya bir modül tarafından modele dönüştürülmüyor.",
-    "conversionBusy": "Bu sürümün modeli zaten dönüştürülüyor."
+    "conversionBusy": "Bu sürümün modeli zaten dönüştürülüyor.",
+    "promoteCurrent": "Bu versiyon zaten güncel.",
+    "elementSearchQuery": "Özellik araması anlaşılamadı. Örnek: Pset_DoorCommon.FireRating = EI60 ya da FireRating ~ EI.",
+    "namingStandardRequired": "Bu klasör için bir adlandırma standardı seçin.",
+    "namingStandardWithMode": "\"{{mode}}\" adlandırma kipiyle birlikte standart seçilemez."
   },
   "messages": {
     "copiedFrom": "\"{{name}}\" dosyasından kopyalandı."
@@ -57,5 +61,26 @@
     "noDownload": "İndirme yetkiniz olmayan dosyalar:",
     "notFound": "Bulunamayan veya erişiminiz olmayan kayıtlar (id):",
     "missingContent": "Depolamada içeriği bulunamayan dosyalar:"
+  },
+  "promote": {
+    "comment": "V{{version}} yeniden güncel yapıldı"
+  },
+  "share": {
+    "entity": "Paylaşım bağlantısı",
+    "disabled": "Dış bağlantılar yönetici tarafından kapatıldı.",
+    "unavailable": "Bu bağlantı geçerli değil ya da süresi doldu.",
+    "tooMany": "Çok fazla deneme yapıldı. {{seconds}} saniye sonra yeniden deneyin.",
+    "wrongPassword": "Parola yanlış.",
+    "mail": {
+      "subject": "{{sender}} sizinle belge paylaştı: {{title}}",
+      "body": "Merhaba {{name}},\n\n{{sender}}, {{project}} projesinden belgeleri sizinle paylaştı: {{title}}\n\n{{message}}\n\nBelgelere buradan ulaşın ({{expires}} tarihine kadar geçerli):\n{{url}}\n{{password}}\n",
+      "passwordNote": "Bağlantı bir parolayla korunuyor. Parolayı gönderen size ayrıca iletecek."
+    },
+    "workNeedsRecipients": "Gönderim kaydı yalnız dış alıcılara gönderimde bağlanır.",
+    "workNotTransmittal": "Seçilen kayıt bir gönderim kaydı değil."
+  },
+  "upload": {
+    "folderNotAllowed": "\"{{name}}\" klasörüne yükleme yetkiniz yok.",
+    "tooManyFolders": "Bir klasör yüklemesi aynı anda en çok {{max}} yeni klasör oluşturabilir."
   }
 }

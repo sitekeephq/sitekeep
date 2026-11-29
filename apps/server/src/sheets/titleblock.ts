@@ -98,6 +98,7 @@ export function cleanFieldValue(key: TitleBlockFieldKey, raw: string | null | un
   }
   if (key === "date") return parseDate(v);
   if (key === "number") return v.length <= 120 ? v : null;
+  if (key === "shortNumber") return v.length <= 40 ? v : null;
   return v.slice(0, 300);
 }
 

@@ -23,6 +23,27 @@ export interface WorkVisibilityInfo {
    * on the work like the assignee.
    */
   assigneeDelegates?: readonly { forUserId: string; userId: string }[] | null;
+  /** Type-specific data: RFI / submittal co-reviewers and watchers (see `workPeople`). */
+  data?: Record<string, unknown> | null;
+}
+
+/** Co-reviewers and watchers of an RFI or submittal (user ids, kept in works.data). */
+export interface WorkPeople {
+  /** Advise the answering side with comments; they do not give the official answer. */
+  coReviewerIds: string[];
+  /** Follow the work and are notified of its steps and its answer. */
+  watcherIds: string[];
+}
+
+export function workPeople(data: Record<string, unknown> | null | undefined): WorkPeople {
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  return { coReviewerIds: list(data?.coReviewerIds), watcherIds: list(data?.watcherIds) };
+}
+
+/** The viewer was named as a co-reviewer or watcher of the work. */
+export function isWorkObserver(w: Pick<WorkVisibilityInfo, "data">, userId: string): boolean {
+  const p = workPeople(w.data);
+  return p.coReviewerIds.includes(userId) || p.watcherIds.includes(userId);
 }
 
 /** The viewer is the assignee's delegate on this work (assigned during a delegation). */
@@ -51,6 +72,7 @@ export function canSeeWork(w: WorkVisibilityInfo, v: WorkViewer): boolean {
   if (v.isProjectAdmin) return true;
   if (w.createdBy === v.userId || w.assigneeUserId === v.userId || isAssigneeDelegate(w, v.userId)) return true;
   if (isWorkOwnerSide(w, v)) return true;
+  if (w.status !== WORK_STATUS.draft && isWorkObserver(w, v.userId)) return true;
   return w.status !== WORK_STATUS.draft && isWorkAddressee(w, v);
 }
 

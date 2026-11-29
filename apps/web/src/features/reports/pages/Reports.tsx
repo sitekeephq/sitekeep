@@ -13,7 +13,7 @@ import { NavLink, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { REPORT_MAX_ROWS, isReportModule, type ReportDatasetDto, type ReportFieldDto, type ReportScalar } from "@sitekeep/shared";
 import { api } from "../../../shared/api/api";
-import { formatDate, formatNumber } from "../../../shared/lib/format";
+import { formatDate, formatDay, formatNumber } from "../../../shared/lib/format";
 import { useLoad, useProject } from "../../../app/context/project";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
 import { webCapability } from "../../../sdk/capabilities";
@@ -126,6 +126,8 @@ function DatasetList({ dataset }: { dataset: ReportDatasetDto }) {
   );
   const [busy, setBusy] = useState(false);
   const rows = data?.results.rows ?? [];
+  // The id (a UUID) is for the builder and the CSV; a reader of the list does not need it.
+  const columns = dataset.fields.filter((f) => f.name !== "id");
   const failure = error ?? data?.errors.rows;
   return (
     <section>
@@ -162,7 +164,7 @@ function DatasetList({ dataset }: { dataset: ReportDatasetDto }) {
             <table className="report-list" data-dataset={dataset.name}>
               <thead>
                 <tr>
-                  {dataset.fields.map((f) => (
+                  {columns.map((f) => (
                     <th key={f.name} title={f.description}>
                       {f.label}
                     </th>
@@ -172,9 +174,17 @@ function DatasetList({ dataset }: { dataset: ReportDatasetDto }) {
               <tbody>
                 {rows.slice(0, SHOWN_ROWS).map((r, i) => (
                   <tr key={i}>
-                    {dataset.fields.map((f) => (
-                      <td key={f.name}>{cellText(r[f.name], f, t)}</td>
-                    ))}
+                    {columns.map((f) => {
+                      const text = cellText(r[f.name], f, t);
+                      // Folder paths stay on one line (full path in the tooltip) instead of wrapping.
+                      return /path$/i.test(f.name) ? (
+                        <td key={f.name} title={text} style={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {text}
+                        </td>
+                      ) : (
+                        <td key={f.name}>{text}</td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
@@ -190,6 +200,6 @@ function cellText(v: ReportScalar | undefined, f: ReportFieldDto, t: (key: "list
   if (v === null || v === undefined || v === "") return "";
   if (typeof v === "boolean") return v ? t("lists.yes") : t("lists.no");
   if (typeof v === "number") return formatNumber(v);
-  if (f.type === "date" && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.length > 10 ? formatDate(v) : v;
+  if (f.type === "date" && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.length > 10 ? formatDate(v) : formatDay(v);
   return f.values?.[v] ?? v;
 }

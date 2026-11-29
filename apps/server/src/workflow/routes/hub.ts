@@ -347,8 +347,8 @@ export async function projectToday(db: Db, a: ProjectAccess, now = new Date(), l
     if (sent && actionRecipient && w.replyRequired && (w.status === WORK_STATUS.sent || w.status === WORK_STATUS.received))
       mine.replies.push({ ...row, note: tr("workflow:today.replyAwaited") });
     if (w.status === WORK_STATUS.sent && isWorkAddressee(w, viewer) && !received) mine.receipts.push({ ...row, note: tr("workflow:today.receiptAwaited") });
-    if (w.dueDate && w.dueDate < today) overdue.push(row);
-    else if (w.dueDate && w.dueDate <= until) upcoming.push(row);
+    if (w.dueDate && w.dueDate < today && w.status !== "cevaplandi") overdue.push(row);
+    else if (w.dueDate && w.dueDate <= until && w.status !== "cevaplandi") upcoming.push(row);
     const meetingDay = t.category === "meeting" ? w.fields.tarih : null;
     if (typeof meetingDay === "string" && meetingDay >= today && meetingDay <= until)
       upcoming.push({ ...row, dueDate: meetingDay, overdue: false, note: tr("workflow:today.meetingDay") });
@@ -365,8 +365,9 @@ export async function projectToday(db: Db, a: ProjectAccess, now = new Date(), l
 
   // Forms I still have to fill (drafts, also those returned to me); Field's.
   const fieldForms = capability("field.forms");
-  for (const f of fieldForms ? await fieldForms.drafts(db, pid, a.user.id, ROW_CAP) : [])
-    mine.forms.push({
+  for (const f of fieldForms ? await fieldForms.drafts(db, pid, a.user.id, ROW_CAP) : []) {
+    const due = f.dueDate ?? null;
+    const row: TodayRowDto = {
       kind: "form",
       id: f.id,
       number: f.number,
@@ -374,11 +375,16 @@ export async function projectToday(db: Db, a: ProjectAccess, now = new Date(), l
       typeLabel: tr("workflow:today.form"),
       statusLabel: labelFor(lang, "formStatus", "draft"),
       statusTone: "",
-      dueDate: null,
-      overdue: false,
+      dueDate: due,
+      overdue: !!due && due < today,
       link: fieldForms!.link(pid, f.id),
       note: f.round > 1 ? tr("workflow:today.returnedToYou") : undefined,
-    });
+    };
+    mine.forms.push(row);
+    // A form with a due date also counts with the overdue and the upcoming deadlines.
+    if (due && due < today) overdue.push(row);
+    else if (due && due <= until) upcoming.push(row);
+  }
 
   // Issues: every member sees them; mine = assigned to me, or to my company without a person.
   const openIssues = await db

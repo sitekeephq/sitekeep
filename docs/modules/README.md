@@ -12,18 +12,18 @@ published as a versioned package and pulled into the application at a pinned ver
 
 | Module | Repository | Package | Version in this repository | Status |
 |---|---|---|---|---|
-| **Cost**: contracts, progress payments (hakediş), quantity take-off (metraj), 2D take-off, 5D, Suggest Items | [sitekeep-cost](https://github.com/sitekeephq/sitekeep-cost) (private) | `@sitekeephq/sitekeep-ee-cost` | `0.8.0` | Separate repository, GitHub Packages. [Details](cost.md) |
-| **Field**: form templates, forms, approval workflow, form PDFs | [sitekeep-field](https://github.com/sitekeephq/sitekeep-field) (private) | `@sitekeephq/sitekeep-ee-field` | `0.7.0` | Separate repository, GitHub Packages. [Details](field.md) |
-| **Coordinate**: clash tests, parameter change | [sitekeep-coordinate](https://github.com/sitekeephq/sitekeep-coordinate) (private) | `@sitekeephq/sitekeep-ee-coordinate` | `0.6.0` | Separate repository, GitHub Packages. [Details](coordinate.md) |
-| **Planning**: Schedule (P6, MS Project, Excel), CPM and authoring, time–distance view, resources, payments schedule, KPIs, versions, 4D | [sitekeep-planning](https://github.com/sitekeephq/sitekeep-planning) (private) | `@sitekeephq/sitekeep-ee-planning` | `0.6.0` | Separate repository, GitHub Packages. [Details](planning.md) |
+| **Cost**: contracts, progress payments (hakediş), quantity take-off (metraj), 2D take-off, 5D, Suggest Items | [sitekeep-cost](https://github.com/sitekeephq/sitekeep-cost) (private) | `@sitekeephq/sitekeep-ee-cost` | `0.10.0` | Separate repository, GitHub Packages. [Details](cost.md) |
+| **Field**: form templates, forms, approval workflow, form PDFs | [sitekeep-field](https://github.com/sitekeephq/sitekeep-field) (private) | `@sitekeephq/sitekeep-ee-field` | `0.9.1` | Separate repository, GitHub Packages. [Details](field.md) |
+| **Coordinate**: clash tests, parameter change | [sitekeep-coordinate](https://github.com/sitekeephq/sitekeep-coordinate) (private) | `@sitekeephq/sitekeep-ee-coordinate` | `0.7.1` | Separate repository, GitHub Packages. [Details](coordinate.md) |
+| **Planning**: Schedule (P6, MS Project, Excel), CPM and authoring, time–distance view, resources, payments schedule, KPIs, versions, 4D | [sitekeep-planning](https://github.com/sitekeephq/sitekeep-planning) (private) | `@sitekeephq/sitekeep-ee-planning` | `0.6.2` | Separate repository, GitHub Packages. [Details](planning.md) |
 | **AI**: providers, Ask the project, task queue, MCP | [sitekeep-ai](https://github.com/sitekeephq/sitekeep-ai) (private) | `@sitekeephq/sitekeep-ee-ai` | `0.6.2` | Separate repository, GitHub Packages. [Details](ai.md) |
-| **Manage**: RFI, submittals, meetings, correspondence tools, Drop and save | [sitekeep-manage](https://github.com/sitekeephq/sitekeep-manage) (private) | `@sitekeephq/sitekeep-ee-manage` | `0.6.0` | Separate repository; the Works engine is in the core. [Details](manage.md) |
-| **Connect**: Autodesk Forma / ACC sync and file import, Office editing in the browser (WOPI) | [sitekeep-connect](https://github.com/sitekeephq/sitekeep-connect) (private) | `@sitekeephq/sitekeep-ee-connect` | `0.6.0` | Separate repository; Office conversion is in the core. [Details](connect.md) |
-| **Platform**: report dashboards (builder with AI, templates, HTML editor; dashboard frame and charts; sharing, versions, PDF snapshots); approval delegation (vekâlet) | [sitekeep-platform](https://github.com/sitekeephq/sitekeep-platform) (private) | `@sitekeephq/sitekeep-ee-platform` | `0.4.0` | Separate repository; the report datasets, queries, fixed lists and CSV are in the core. [Details](platform.md) |
+| **Manage**: RFI, submittals, meetings, correspondence tools, Drop and save | [sitekeep-manage](https://github.com/sitekeephq/sitekeep-manage) (private) | `@sitekeephq/sitekeep-ee-manage` | `0.8.0` | Separate repository; the Works engine is in the core. [Details](manage.md) |
+| **Connect**: Autodesk Forma / ACC sync and file import, Office editing in the browser (WOPI) | [sitekeep-connect](https://github.com/sitekeephq/sitekeep-connect) (private) | `@sitekeephq/sitekeep-ee-connect` | `0.8.0` | Separate repository; Office conversion is in the core. [Details](connect.md) |
+| **Platform**: report dashboards (builder with AI, templates, HTML editor; dashboard frame and charts; sharing, versions, PDF snapshots); approval delegation (vekâlet) | [sitekeep-platform](https://github.com/sitekeephq/sitekeep-platform) (private) | `@sitekeephq/sitekeep-ee-platform` | `0.6.0` | Separate repository; the report datasets, queries, fixed lists and CSV are in the core. [Details](platform.md) |
 
 | Package | Source | Version |
 |---|---|---|
-| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.22.0` |
+| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.24.0` |
 
 The version rows are kept in line with `apps/server/package.json` and `apps/web/package.json` (`module-boundary.test.ts` requires pinned versions).
 
@@ -148,6 +148,62 @@ the person's choice, project default applied; the actor, disabled and pending us
 `text(language)` for the title and body. A throw is logged and never breaks the workflow. A channel registered by a
 module that is off is not called. The channel makes its own outbound calls through `moduleOutboundFetch` with a
 connection declared by `registerPrivacyConnection`.
+
+### Assigned forms on Bugün (SDK 0.24.0)
+
+`FormSummary` (the `field.forms` capability) gains the optional `dueDate` (YYYY-MM-DD) and `assigneeUserId`. Bugün
+shows the user's draft forms (made by them and not assigned to somebody else, or assigned to them) with the due
+date, and counts a form with a due date among the overdue and upcoming rows. Field 0.8.0 fills the fields; an older
+Field leaves them out and the rows show no date. No minimum SDK version is needed.
+
+### Set-up wizard steps (SDK 0.23.0)
+
+A module may add a step to the project set-up wizard ([wizard](../features/PROJECT_SETUP_WIZARD.md#module-steps)), shown
+after the ISO 19650 rules step and before the summary. The core never names the module: the web step and the server
+side meet by the step `id`.
+
+```ts
+// web: defineWebModule({ projectSetupSteps: [...] })
+{
+  id: "connect.autodesk",
+  titleKey: "integrations:setupStep.title", leadKey: "integrations:setupStep.lead",
+  available: async () => …,             // offered on this server? (a throw = not offered)
+  Component: AccSetupStep,               // props: value, onChange(value), context { language, projectCode, projectName, folders[{ path, state }], returnPath }
+  problems: (value, t) => [],            // texts that block "Next"
+  summary: (value, t) => [["ACC", "…"]], // lines of the summary step
+}
+// server: defineServerModule({ projectSetup: [...] })
+{
+  id: "connect.autodesk",
+  async check({ db, user, value, lang, language, folders }) { return { errors: [], warnings: [] }; }, // the dry run
+  async apply({ deps, projectId, projectCode, folders /* with ids */, value, user, lang }) { return { status: "applied", notes: [] }; },
+}
+```
+
+- The value lives in the wizard's browser draft (`extensions[id]`, JSON) and goes to the server in the request's
+  `extensions` object (`POST /projects/setup/preview`, `POST /projects/from-template`). The core does not validate it.
+- `folders`: the project's real folders by template path with their ISO 19650 state, own or inherited
+  (`setupFolderStates` in `@sitekeep/shared`); after create each has its id.
+- `apply` runs after the project, its parts and its people exist, outside the creating transaction; a throw is
+  reported as `failed` and the project stays. The create answer lists `extensions: [{ id, module, status, notes }]`,
+  the wizard's report shows them and the audit entry `project.created_from_template` records them.
+- A value for a step no module that is on has is reported as `skipped`; a request without `extensions` (Community)
+  is exactly the request it was before.
+- `returnPath` (`/home?newProject=1`): a step that leaves the page (an external sign-in) comes back there; the
+  projects list opens the wizard again and the draft brings back the step and its value.
+
+SDK 0.23.0 also adds: `register(kind, handler, { retryable: true })` (an idempotent module job kind whose transient
+failures, network or HTTP 429/502/503/504, the queue runs again after the backoff, like the core's own retryable kinds;
+the failed-jobs view offers Retry for it), the `issueComments` table and `cdeStateOf(tree, folderId)` (a folder's own or
+inherited ISO 19650 state). Connect 0.7.0 uses all of them.
+
+**Imported reviews** (also 0.23.0, migration `0064_review_external`): `reviews.external` (`ReviewExternalInfo` in
+`@sitekeep/shared`) holds a review brought from another system (Connect: ACC Reviews, issue #208): the source's number,
+status, workflow name, people (a member matched by e-mail, else only the name), step history, files with their approval
+and link to a SiteKeep version (or awaited), next actor and due date. Such a review is **read-only** (submit, cancel and
+reassign answer `409`), is never anyone's task, gets no due-date reminders, notifications or delegation hooks, shows the
+source's due date without driving reminders, and is visible to project administrators and the members it names. The
+module writes the review, its instance (step names, no assignees) and `review_files` for the versions it finds.
 
 ### Job lanes (SDK 0.22.0)
 

@@ -4,11 +4,13 @@
  * themselves are read from locales/<lang>/ at start-up (index.ts), so a new language is a folder.
  */
 import type access from "./locales/en/access.json";
+import type assets from "./locales/en/assets.json";
 import type admin from "./locales/en/admin.json";
 import type ai from "./locales/en/ai.json";
 import type audit from "./locales/en/audit.json";
 import type auth from "./locales/en/auth.json";
 import type bcf from "./locales/en/bcf.json";
+import type bridges from "./locales/en/bridges.json";
 import type cde from "./locales/en/cde.json";
 import type closeout from "./locales/en/closeout.json";
 import type coordination from "./locales/en/coordination.json";
@@ -23,6 +25,7 @@ import type jobs from "./locales/en/jobs.json";
 import type locations from "./locales/en/locations.json";
 import type model from "./locales/en/model.json";
 import type oauth from "./locales/en/oauth.json";
+import type odata from "./locales/en/odata.json";
 import type office from "./locales/en/office.json";
 import type opencde from "./locales/en/opencde.json";
 import type paramChange from "./locales/en/paramChange.json";
@@ -54,11 +57,13 @@ declare global {
 /** The core's namespaces. */
 export interface CoreServerResources {
   access: typeof access;
+  assets: typeof assets;
   admin: typeof admin;
   ai: typeof ai;
   audit: typeof audit;
   auth: typeof auth;
   bcf: typeof bcf;
+  bridges: typeof bridges;
   cde: typeof cde;
   closeout: typeof closeout;
   coordination: typeof coordination;
@@ -73,6 +78,7 @@ export interface CoreServerResources {
   locations: typeof locations;
   model: typeof model;
   oauth: typeof oauth;
+  odata: typeof odata;
   office: typeof office;
   opencde: typeof opencde;
   paramChange: typeof paramChange;

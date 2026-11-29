@@ -5,7 +5,7 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import type { ProjectTemplate, TemplateSummaryDto } from "@sitekeep/shared";
+import type { ProjectDto, ProjectTemplate, TemplateSummaryDto } from "@sitekeep/shared";
 import { api } from "../../../shared/api/api";
 import { useAuth } from "../../../app/context/auth";
 import { Dialog } from "../../../shared/ui/Dialog";
@@ -14,7 +14,7 @@ import { loadDraft, suggestCode } from "../setup/draft";
 import { ProjectSetupWizard } from "../setup/ProjectSetupWizard";
 import { forLanguage } from "../setup/StartSteps";
 
-type Mode = "choose" | "quick" | "wizard";
+type Mode = "choose" | "quick" | "wizard" | "copy";
 type Choice = { kind: "blank" } | { kind: "builtin"; id: string } | { kind: "file"; fileName: string; template: ProjectTemplate };
 
 export function NewProjectWizard({ onClose, onCreated }: { onClose(): void; onCreated(): void }) {
@@ -52,6 +52,15 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose(): void; onCr
                 <span className="muted">{t("setup.entry.quickHint")}</span>
               </span>
             </button>
+            <button type="button" className="tpl-alt" onClick={() => setMode("copy")} data-testid="new-project-copy">
+              <span className="tpl-alt-icon">
+                <Icon name="copy" size={18} />
+              </span>
+              <span className="tpl-alt-text">
+                <strong>{t("setup.entry.copy")}</strong>
+                <span className="muted">{t("setup.entry.copyHint")}</span>
+              </span>
+            </button>
           </div>
           <div className="dialog-actions">
             <button type="button" onClick={onClose}>
@@ -61,6 +70,7 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose(): void; onCr
         </div>
       )}
       {mode === "quick" && <QuickCreate onBack={() => setMode("choose")} onCreated={(id) => open(id)} />}
+      {mode === "copy" && <CopyFromProject onBack={() => setMode("choose")} onCreated={(id) => open(id)} />}
       {mode === "wizard" && <ProjectSetupWizard onCancel={() => setMode("choose")} onCreated={(p) => open(p.id)} />}
     </Dialog>
   );
@@ -129,7 +139,7 @@ function QuickCreate({ onBack, onCreated }: { onBack(): void; onCreated(id: stri
         >
           {templates?.map((tpl) => (
             <option key={tpl.id} value={tpl.id}>
-              {tpl.name}
+              {tpl.builtIn ? tpl.name : t("setup.quick.companyTemplate", { name: tpl.name })}
             </option>
           ))}
           {choice.kind === "file" && <option value="file">{choice.fileName}</option>}
@@ -176,6 +186,101 @@ function QuickCreate({ onBack, onCreated }: { onBack(): void; onCreated(id: stri
           {t("common:actions.back")}
         </button>
         <button type="button" className="primary" disabled={busy || !code.trim() || !name.trim()} onClick={() => void create()}>
+          {busy ? t("wizard.creating") : t("wizard.actions.create")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * New project from an existing one: the structure (folders, naming, roles, templates, settings) and
+ * optionally the members; never files or records. Only projects the user administers can be a source.
+ */
+function CopyFromProject({ onBack, onCreated }: { onBack(): void; onCreated(id: string): void }) {
+  const { t, i18n } = useTranslation(["projects", "common"]);
+  const language = i18n.language.slice(0, 2) === "tr" ? "tr" : "en";
+  const [sources, setSources] = useState<ProjectDto[] | null>(null);
+  const [source, setSource] = useState("");
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [codeTouched, setCodeTouched] = useState(false);
+  const [members, setMembers] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.projects().then((list) => setSources(list.filter((p) => p.isProjectAdmin)), (e: Error) => setError(e.message));
+  }, []);
+
+  async function create() {
+    setBusy(true);
+    setError(null);
+    try {
+      const p = await api.createProjectFromProject({ sourceProjectId: source, code: code.trim(), name: name.trim(), includeMembers: members, language });
+      onCreated(p.id);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack" data-testid="copy-project">
+      <p className="wizard-lead">{t("setup.copy.lead")}</p>
+      <div className="wizard-form">
+        <label htmlFor="cp-source">{t("setup.copy.source")}</label>
+        <select id="cp-source" value={source} onChange={(e) => setSource(e.target.value)}>
+          <option value="">{t("setup.copy.chooseSource")}</option>
+          {sources?.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.code} - {p.name}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="cp-name">{t("wizard.details.fields.name")}</label>
+        <input
+          id="cp-name"
+          value={name}
+          maxLength={200}
+          placeholder={t("wizard.details.namePlaceholder")}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (!codeTouched) setCode(suggestCode(e.target.value));
+          }}
+        />
+        <label htmlFor="cp-code">{t("wizard.details.fields.code")}</label>
+        <div>
+          <input
+            id="cp-code"
+            value={code}
+            maxLength={40}
+            onChange={(e) => {
+              setCodeTouched(true);
+              setCode(e.target.value.toUpperCase());
+            }}
+          />
+          <p className="field-hint">{t("wizard.details.codeHint")}</p>
+        </div>
+        <span />
+        <label className="row" style={{ gap: 8 }}>
+          <input type="checkbox" checked={members} onChange={(e) => setMembers(e.target.checked)} />
+          <span>{t("setup.copy.members")}</span>
+        </label>
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>
+        {t("setup.copy.notCopied")}
+      </p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="dialog-actions">
+        <button type="button" onClick={onBack}>
+          {t("common:actions.back")}
+        </button>
+        <button type="button" className="primary" disabled={busy || !source || !code.trim() || !name.trim()} onClick={() => void create()}>
           {busy ? t("wizard.creating") : t("wizard.actions.create")}
         </button>
       </div>

@@ -34,7 +34,7 @@ import { getSetting, putSetting } from "../ai/settings.js";
 import { mailBlocked } from "../auth/invitations.js";
 import { outboundCall } from "../privacy/outbound.js";
 import { DEFAULT_LANGUAGE, tFor } from "../i18n/index.js";
-import type { LetterMailer } from "../works/letter.js";
+import { resolveMailer, type MailerSource } from "../works/letter.js";
 import { verifyAuditChain } from "./query.js";
 
 export const SECURITY_ALERT_SETTINGS_KEY = "security.alerts";
@@ -56,7 +56,8 @@ const WATCHED = [
 
 export interface AlertDeps {
   db: Db;
-  mailer?: LetterMailer | null;
+  /** The mailer, or a function returning the one in force (read when an alert is sent, so a changed SMTP setting applies at once). */
+  mailer?: MailerSource;
   log?: (message: string, error?: unknown) => void;
 }
 
@@ -66,7 +67,7 @@ export async function securityAlertSettings(db: Db): Promise<SecurityAlertSettin
 
 export async function securityAlertSettingsDto(deps: AlertDeps): Promise<SecurityAlertSettingsDto> {
   const settings = await securityAlertSettings(deps.db);
-  const blocked = await mailBlocked(deps.db, deps.mailer);
+  const blocked = await mailBlocked(deps.db, resolveMailer(deps.mailer));
   return { ...settings, mail: blocked === "smtp_not_configured" || blocked === "smtp_disabled" ? blocked : null };
 }
 
@@ -154,7 +155,8 @@ export function alertText(lang: string, rule: SecurityAlertRule, details: Record
 
 /** E-mails a new alert to the configured addresses when SMTP is configured and allowed. */
 async function mailAlert(deps: AlertDeps, settings: SecurityAlertSettings, id: string, r: Raise): Promise<void> {
-  const { db, mailer } = deps;
+  const { db } = deps;
+  const mailer = resolveMailer(deps.mailer);
   if (!settings.emailTo.length || !mailer || (await mailBlocked(db, mailer))) return;
   const t = tFor(DEFAULT_LANGUAGE);
   const { title, body } = alertText(DEFAULT_LANGUAGE, r.rule, r.details);
@@ -167,6 +169,7 @@ async function mailAlert(deps: AlertDeps, settings: SecurityAlertSettings, id: s
     () =>
       mailer.transport.sendMail({
         from: mailer.from,
+        ...(mailer.replyTo ? { replyTo: mailer.replyTo } : {}),
         to: settings.emailTo,
         subject,
         text,

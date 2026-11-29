@@ -2,6 +2,7 @@
  * Viewer registry: which in-browser viewer opens a file, and which server-side preview
  * derivatives it needs. One place for the web app ("Aç"), the upload hook and the API.
  */
+import type { CadNormalizeInfo } from "./dxf-normalize.js";
 import { splitExtension } from "../kernel/naming.js";
 import { projectPath } from "../core/paths.js";
 import { SHARED_DEFAULT_LANGUAGE, sharedText } from "../platform/i18n.js";
@@ -183,7 +184,6 @@ export function officePdfAction(info: Pick<VersionPreviewDto, "previews" | "pdfC
  */
 export function viewerPath(projectId: string, fileName: string, versionId: string): string {
   const { kind } = viewerFor(fileName);
-  if (kind === "pdf") return projectPath(projectId, `view/${versionId}`);
   if (kind === "ifc") return projectPath(projectId, `viewer?v=${versionId}`);
   return projectPath(projectId, `open/${versionId}`);
 }
@@ -226,7 +226,22 @@ export interface PreviewMeta {
   phase?: "parse" | "build" | "compress";
   /** Scene: storage key of the model-space-only scene (server side; not sent to the browser). */
   sceneModelKey?: string;
+  /** Sheet thumbnails (kind "thumbs", server side): each page's JPEG inside the stored object. */
+  thumbs?: SheetThumbEntry[];
 }
+
+/** One page's thumbnail in the stored thumbnails of a version: its byte range. */
+export interface SheetThumbEntry {
+  page: number;
+  offset: number;
+  length: number;
+}
+
+/**
+ * Kinds stored in version_previews: the viewer previews and "thumbs", the sheet thumbnails the
+ * server makes (served by the sheets API, not by the preview routes).
+ */
+export type StoredPreviewKind = PreviewKind | "thumbs";
 
 /**
  * Result of the drawing check after conversion:
@@ -240,6 +255,8 @@ export interface CadCheck {
   status: "ok" | "partial" | "civil3d" | "empty";
   /** Error lines dwg2dxf wrote (0 for a DXF upload). */
   converterErrors: number;
+  /** Of those, the lines about drawing entities (the warning counts these; older previews lack it). */
+  converterEntityErrors?: number;
   /** Civil 3D object classes (AECC_*) in the CLASSES section. */
   aeccClasses: number;
   /** Entities in the ENTITIES section (model and paper space), in paper space, in block definitions. */
@@ -253,6 +270,8 @@ export interface CadCheck {
   /** $EXTMIN / $EXTMAX (x, y) when the drawing has valid extents. */
   extMin: [number, number] | null;
   extMax: [number, number] | null;
+  /** The viewer rewrite of the DXF (leaders, wipeouts, pictures, layouts; dxf-normalize.ts). Missing on older previews. */
+  normalize?: CadNormalizeInfo;
 }
 
 /** The prebuilt 2D scene of a drawing (preview kind "scene"). */

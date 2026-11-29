@@ -182,6 +182,16 @@
       "model": "Model",
       "ifc": "IFC",
       "compareHint": "Bir önceki versiyonla karşılaştır"
+    },
+    "favourite": {
+      "add": "Favorilere ekle",
+      "remove": "Favorilerden çıkar"
+    },
+    "promote": {
+      "action": "Güncel yap",
+      "title": "Eski versiyonu güncel yap",
+      "hint": "Bu versiyonun içeriğiyle yeni bir versiyon oluşturur; geçmiş korunur.",
+      "confirm": "V{{version}} içeriğiyle yeni bir versiyon (V{{next}}) oluşturulacak. Eski versiyonlar silinmez; yeni versiyon klasörün kurallarına (isimlendirme, durum, kodlar) göre eklenir."
     }
   },
   "approval": {
@@ -364,7 +374,13 @@
     "rect": "Dikdörtgen",
     "cloud": "Revizyon Bulutu",
     "arrow": "Ok",
-    "text": "Metin"
+    "text": "Metin",
+    "pin": "Sorun iğnesi",
+    "highlight": "Vurgulayıcı",
+    "polyline": "Çoklu Çizgi",
+    "stamp": "Kaşe",
+    "measure": "Ölçü",
+    "scale": "Ölçek"
   },
   "docCompare": {
     "messages": {
@@ -395,11 +411,18 @@
     "analysis": "Analiz {{done}}/{{total}}",
     "visualRunning": "Görsel karşılaştırma tarayıcıda yapılıyor…",
     "noVisualDiff": "Görsel fark bulunamadı.",
-    "analysedFirst": "Görsel analiz ilk {{count}} sayfada yapıldı."
+    "analysedFirst": "Görsel analiz ilk {{count}} sayfada yapıldı.",
+    "elapsed": "{{seconds}} sn",
+    "steps": {
+      "reading": "Versiyonlar okunuyor",
+      "comparing": "Sayfalar ve metin karşılaştırılıyor",
+      "summary": "Özet hazırlanıyor"
+    }
   },
   "viewer": {
     "tools": {
-      "select": "Seç"
+      "select": "Seç",
+      "area": "Alan"
     },
     "widths": {
       "thin": "İnce",
@@ -417,7 +440,9 @@
       "issueOnVersion": "+ Versiyona Sorun",
       "details": "☰ Ayrıntılar",
       "fitWidth": "⤢ Genişliğe Sığdır",
-      "takeoff": "2B Metraj"
+      "takeoff": "2B Metraj",
+      "askRfi": "Bilgi talebi aç",
+      "finish": "✓ Bitir"
     },
     "compareHint": "Bir önceki versiyonla karşılaştırır: görsel fark, metin farkı, yapay zekâ özeti",
     "oldVersion": "Bu eski bir versiyon (V{{version}}). Güncel versiyon V{{current}}.",
@@ -445,7 +470,28 @@
     "colour": "Renk {{colour}}",
     "width": "Kalınlık",
     "textPlaceholder": "Metin yazın, Enter: kaydet, Esc: vazgeç",
-    "takeoffHint": "Bu çizimde kalibre edilmiş uzunluk, alan ve adet metrajı alın"
+    "takeoffHint": "Bu çizimde kalibre edilmiş uzunluk, alan ve adet metrajı alın",
+    "stampKind": "Kaşe türü",
+    "publishTitle": "Taslakları Yayınla",
+    "publishConfirm_one": "{{count}} taslak işaretleme yayınlansın mı? Yayınlanınca projede bu dosyayı görebilen herkes görür.",
+    "publishConfirm_other": "{{count}} taslak işaretleme yayınlansın mı? Yayınlanınca projede bu dosyayı görebilen herkes görür.",
+    "filter": {
+      "label": "İşaretlemeleri süz",
+      "all": "Tümü",
+      "published": "Yayında",
+      "drafts": "Taslaklarım",
+      "none": "Bu süzgece uyan işaretleme yok."
+    },
+    "scale": {
+      "label": "Sayfa ölçeği",
+      "hint": "Ölçümler bu ölçeğe göre hesaplanır. İki noktayla kalibre edin ya da çizim ölçeğini seçin.",
+      "none": "Ölçek yok (kâğıt mm)",
+      "current": "Ölçek {{scale}}",
+      "calibrate": "İki noktayla kalibre et…",
+      "calibrateTitle": "Kalibrasyon",
+      "calibrateMessage": "Çizdiğiniz çizginin gerçek uzunluğu (metre):",
+      "invalid": "Uzunluk sıfırdan büyük bir sayı olmalı."
+    }
   },
   "upload": {
     "suggestion": {
@@ -470,7 +516,8 @@
     },
     "errors": {
       "failed": "Yüklenemedi.",
-      "titleBlock": "Antet okunamadı: {{error}}"
+      "titleBlock": "Antet okunamadı: {{error}}",
+      "invalidName": "Bu dosya adı kullanılamaz."
     },
     "title": "Yükle → {{folder}}",
     "standardRequired": "Bu klasörde <b>{{standard}}</b> isimlendirme standardı zorunlu. Uymayan dosyalar yüklenmez.",
@@ -489,7 +536,9 @@
       "upload_other": "{{count}} Dosyayı Yükle"
     },
     "columns": {
-      "check": "Kontrol"
+      "check": "Kontrol",
+      "version": "Sürüm",
+      "required": "Zorunlu öznitelikler"
     },
     "uploadedVersion": "Yüklendi · V{{version}}",
     "checking": "kontrol ediliyor…",
@@ -505,7 +554,16 @@
     "fields": {
       "comment": "Versiyon Açıklaması (isteğe bağlı)"
     },
-    "commentPlaceholder": "ör. P02 – yorumlar işlendi"
+    "commentPlaceholder": "ör. P02 – yorumlar işlendi",
+    "fix": {
+      "rename": "Yüklemeden önce yeniden adlandır",
+      "renameFor": "{{name}} dosyasını yüklemeden önce yeniden adlandır",
+      "nameOf": "{{name}} için yeni ad"
+    },
+    "newFolder": "yeni klasör",
+    "nameOk": "Ad geçerli",
+    "requiredOk": "Dolu",
+    "suggestionsLimited": "İlk {{count}} PDF'in anteti okundu ({{total}} PDF var)."
   },
   "grid": {
     "sortBy": "{{column}} sırala",
@@ -514,6 +572,61 @@
     },
     "columnWidth": "Sütun genişliği",
     "resizeHint": "Sürükleyerek genişlet; çift tıkla sıfırla"
+  },
+  "tree": {
+    "search": "Klasör ara",
+    "searchPlaceholder": "Klasör ara…",
+    "showInTree": "Ağaçta göster",
+    "showInTreeFor": "{{name}} klasörünü ağaçta göster",
+    "noMatch": "Eşleşen klasör yok.",
+    "more_one": "{{count}} klasör daha var: aramayı daraltın.",
+    "more_other": "{{count}} klasör daha var: aramayı daraltın."
+  },
+  "picker": {
+    "search": "Hedef klasör ara",
+    "searchPlaceholder": "Hedef klasör ara…",
+    "list": "Klasörler",
+    "noMatch": "Yükleme yetkiniz olan eşleşen klasör yok.",
+    "more_one": "{{count}} klasör daha var: aramayı daraltın.",
+    "more_other": "{{count}} klasör daha var: aramayı daraltın."
+  },
+  "columnsChooser": {
+    "button": "Sütunlar",
+    "hint": "Listenin sütunlarını seçin",
+    "reset": "Hepsini göster, genişlikleri sıfırla"
+  },
+  "bulk": {
+    "move_one": "Taşı ({{count}})",
+    "move_other": "Taşı ({{count}})",
+    "copy_one": "Kopyala ({{count}})",
+    "copy_other": "Kopyala ({{count}})",
+    "attributes_one": "Öznitelikleri düzenle ({{count}})",
+    "attributes_other": "Öznitelikleri düzenle ({{count}})",
+    "moveTitle_one": "{{count}} dosyayı taşı",
+    "moveTitle_other": "{{count}} dosyayı taşı",
+    "copyTitle_one": "{{count}} dosyayı kopyala",
+    "copyTitle_other": "{{count}} dosyayı kopyala",
+    "transferHint_one": "{{count}} dosya için klasörü seçin. Her dosya ayrı denetlenir (yetki, isimlendirme, ISO 19650 kuralları); reddedilenler listelenir.",
+    "transferHint_other": "{{count}} dosya için klasörü seçin. Her dosya ayrı denetlenir (yetki, isimlendirme, ISO 19650 kuralları); reddedilenler listelenir.",
+    "targetChosen": "Hedef: {{path}}",
+    "alreadyThere_one": "{{count}} dosya zaten bu klasörde, atlanır.",
+    "alreadyThere_other": "{{count}} dosya zaten bu klasörde, atlanır.",
+    "moveGo_one": "{{count}} dosyayı taşı",
+    "moveGo_other": "{{count}} dosyayı taşı",
+    "copyGo_one": "{{count}} dosyayı kopyala",
+    "copyGo_other": "{{count}} dosyayı kopyala",
+    "movedSummary": "{{total}} dosyadan {{done}} tanesi taşındı.",
+    "copiedSummary": "{{total}} dosyadan {{done}} tanesi kopyalandı.",
+    "attributesTitle_one": "{{count}} dosyanın özniteliklerini düzenle",
+    "attributesTitle_other": "{{count}} dosyanın özniteliklerini düzenle",
+    "noAttributes": "Bu klasörde düzenlenecek öznitelik yok.",
+    "attributesHint": "Gerekli hücreleri değiştirin; yalnız değişenler kaydedilir. Boşaltılan hücre değeri siler.",
+    "fillDown": "Aşağı doldur",
+    "fillDownHint": "İlk satırın değerini tüm satırlara kopyala",
+    "savedPartial": "{{saved}} dosya kaydedildi, {{failed}} dosya kaydedilemedi.",
+    "saveFiles_one": "{{count}} dosyayı kaydet",
+    "saveFiles_other": "{{count}} dosyayı kaydet",
+    "notInFolder": "Bu dosyanın klasöründe bu öznitelik yok"
   },
   "selectItem": "{{name}} seç",
   "columns": {
@@ -580,7 +693,9 @@
       "range": "{{from}}–{{to}} / {{total}}"
     },
     "deletedAt": "Silinme",
-    "snippet": "<m>İçerikte: </m>{{snippet}}"
+    "snippet": "<m>İçerikte: </m>{{snippet}}",
+    "ocr": "OCR",
+    "ocrHint": "Bu metin taranmış sayfadan OCR ile okundu; harf hataları olabilir."
   },
   "description": {
     "placeholder": "Açıklama girin",
@@ -602,7 +717,8 @@
     },
     "status": {
       "failed": "Dönüşüm Hatası",
-      "processing": "İşleniyor…"
+      "processing": "İşleniyor…",
+      "ready": "Model hazır"
     }
   },
   "page": {
@@ -677,7 +793,24 @@
     "fileActions": "Dosya işlemleri",
     "fileActionsFor": "{{name}} dosya işlemleri",
     "openVersionHistory": "{{name}} sürüm geçmişini aç",
-    "noTransmittalType": "Projede gönderim formu türü yok. Proje yöneticisi Proje Ayarları → İş Türleri'nden ekler."
+    "noTransmittalType": "Projede gönderim formu türü yok. Proje yöneticisi Proje Ayarları → İş Türleri'nden ekler.",
+    "rowMenu": {
+      "details": "Ayrıntılar",
+      "versions": "Sürüm geçmişi",
+      "rename": "Yeniden adlandır",
+      "share": "Paylaş…",
+      "copyLink": "Bağlantıyı kopyala",
+      "move": "Taşı…",
+      "copy": "Kopyala…",
+      "attributes": "Öznitelikleri düzenle"
+    },
+    "upload": {
+      "files": "Dosyalar",
+      "folder": "Klasör",
+      "truncated": "Bir klasörde {{max}} dosyadan fazlası var: yalnız ilk {{max}} dosya alındı. Kalanını ikinci turda yükleyin.",
+      "emptyFolder": "Klasörde yüklenecek dosya yok."
+    },
+    "linkCopied": "Bağlantı kopyalandı."
   },
   "transfer": {
     "moveTitle": "Dosyayı taşı",
@@ -740,8 +873,9 @@
       "attributes": "Öznitelikler (bu klasör ve alt klasörlerinde sütun olarak görünür, yüklemede istenir)"
     },
     "options": {
-      "inheritStandard": "Yok / Üst Klasörden Devral",
-      "gate": "Bu Klasöre Yalnızca Onaylı İnceleme ile Dosya Girer"
+      "inheritStandard": "Üst Klasörden Devral",
+      "gate": "Bu Klasöre Yalnızca Onaylı İnceleme ile Dosya Girer",
+      "noStandard": "İsimlendirme Standardı Yok (devralınmaz, kapsayıcı standardı da uygulanmaz)"
     },
     "noStandards": "Projede tanımlı standart yok. Proje Ayarları → İsimlendirme Standartları bölümünden ekleyin.",
     "gateHelp": "Açıkken doğrudan yükleme ve taşıma reddedilir; dosyalar yalnızca inceleme onayıyla kopyalanır (ISO 19650 Paylaşılan / Yayınlanan). Alt klasörlere de uygulanır.",
@@ -749,7 +883,9 @@
     "noAttributes": "Projede tanımlı öznitelik yok. Proje Ayarları → Öznitelikler bölümünden ekleyin.",
     "badges": {
       "inherited": "Üst Klasörden"
-    }
+    },
+    "namingHelpNone": "Bu klasörde ve devralan alt klasörlerinde adlar denetlenmez; bir alt klasör yeniden kendi standardını seçebilir (Forma'daki gibi standart klasör bazında atanır).",
+    "namingHelpInherit": "En yakın üst klasörün standardı geçerli; yoksa projenin doküman kodu standardı (CDE ayarları)."
   },
   "antet": {
     "confidence": {
@@ -1023,7 +1159,11 @@
       "review_none": "İncelenmemiş",
       "attributes": "Öznitelikler",
       "addAttribute": "Öznitelik ekle",
-      "noAttributes": "Projede öznitelik tanımlı değil."
+      "noAttributes": "Projede öznitelik tanımlı değil.",
+      "nameFields": "İsimlendirme alanları",
+      "nameFieldsHint": "Dosya adından okunan kodlar (projenin isimlendirme standardı). Aynı alanda birden çok kod: biri yeterli; farklı alanlar: hepsi.",
+      "nameFieldAdd": "+ Kod seç",
+      "nameFieldsPending": "{{count}} dosyanın adı henüz okunuyor; sonuçlar birkaç dakika içinde tamamlanır."
     },
     "save": "Aramayı Kaydet",
     "saveName": "Aramanın adı",
@@ -1035,7 +1175,11 @@
       "share": "Paylaş",
       "delete": "\"{{name}}\" aramasını sil",
       "confirmDelete": "\"{{name}}\" kayıtlı araması silinsin mi?",
-      "shareHint": "Kayıtlı aramaları kişilerle, firmalarla ya da tüm projeyle proje yöneticisi paylaşabilir."
+      "shareHint": "Kayıtlı aramaları kişilerle, firmalarla ya da tüm projeyle proje yöneticisi paylaşabilir.",
+      "shareHintOwner": "Kendi aramanızı kişilerle paylaşabilirsiniz; firmalarla ya da tüm projeyle proje yöneticisi paylaşır.",
+      "copyLink": "Bağlantıyı Kopyala",
+      "copyLinkHint": "Bu aramayı açan bağlantı: paylaşılan kişiler kendi yetkileriyle sonuçları görür.",
+      "copied": "Kopyalandı"
     },
     "share": {
       "title": "\"{{name}}\" aramasını paylaş",
@@ -1052,5 +1196,99 @@
       "expand": "Aç",
       "collapse": "Kapat"
     }
+  },
+  "quick": {
+    "favourites": "Favoriler",
+    "recent": "Son açılanlar",
+    "shared": "Benimle paylaşılanlar",
+    "loading": "Yükleniyor…",
+    "empty": {
+      "favourites": "Henüz favori yok. Dosya panelindeki ☆ ile ekleyin.",
+      "recent": "Son açtığınız dosyalar burada görünür.",
+      "shared": "Firmanıza gönderilen ya da size atanan kayıtlardaki dosyalar burada görünür."
+    }
+  },
+  "stamps": {
+    "approved": "Onaylandı",
+    "approved_with_comments": "Şartlı Onaylandı",
+    "rejected": "Reddedildi",
+    "reviewed": "İncelendi",
+    "for_information": "Bilgi İçin",
+    "void": "Geçersiz"
+  },
+  "share": {
+    "bulk_one": "Paylaş ({{count}})",
+    "bulk_other": "Paylaş ({{count}})",
+    "title_one": "{{count}} dosyayı paylaş",
+    "title_other": "{{count}} dosyayı paylaş",
+    "defaultTitle_one": "{{count}} doküman",
+    "defaultTitle_other": "{{count}} doküman",
+    "tabs": {
+      "members": "Proje üyeleri",
+      "external": "Dış bağlantı",
+      "recipients": "Alıcılara"
+    },
+    "disabledNotice": "Dış bağlantılar yönetici tarafından kapatıldı. Proje üyeleri için bağlantı kopyalamaya devam edebilirsiniz.",
+    "membersHint": "Proje üyeleri bu bağlantıyı SiteKeep'te açar. Dosyayı yalnız klasör yetkileri izin veriyorsa görürler.",
+    "copied": "Kopyalandı",
+    "copyAll": "Tüm bağlantıları kopyala",
+    "externalHint": "Bağlantıya sahip herkes süresi dolana kadar bu dosyaları indirebilir. Parola ekleyin ve ayrı gönderin.",
+    "recipientsHint": "Her alıcı kendi bağlantısını alır; kimin açtığını ve kimin indirdiğini görebilirsiniz.",
+    "fields": {
+      "title": "Başlık",
+      "message": "Mesaj (isteğe bağlı)",
+      "expires": "Geçerlilik",
+      "password": "Parola (isteğe bağlı)",
+      "recipients": "Alıcılar",
+      "recipientName": "Ad",
+      "recipientEmail": "E-posta (isteğe bağlı)",
+      "record": "Gönderim kaydı"
+    },
+    "days_one": "{{count}} gün",
+    "days_other": "{{count}} gün",
+    "passwordPlaceholder": "En az 8 karakter",
+    "passwordShort": "Parola en az 8 karakter olmalı.",
+    "addRecipient": "Alıcı ekle",
+    "sendMail": "Bağlantıyı E-postayla Gönder (posta sunucusu ve adres gerekir)",
+    "createLink": "Bağlantı oluştur",
+    "createTransmittal_one": "{{count}} bağlantı oluştur",
+    "createTransmittal_other": "{{count}} bağlantı oluştur",
+    "createdUntil": "Oluşturuldu. Bağlantı {{date}} tarihine kadar çalışır.",
+    "passwordSeparately": "Parolayı bağlantıyla aynı mesajda değil, ayrıca gönderin.",
+    "anyoneWithLink": "Bağlantıya sahip herkes",
+    "mailed": "E-postayla gönderildi",
+    "onceNote": "Bağlantı yalnız şimdi gösterilir: SiteKeep yalnız parmak izini saklar. Pencereyi kapatmadan önce kopyalayın.",
+    "another": "Bir tane daha oluştur",
+    "existing": "Bu dosyaların bağlantıları",
+    "columns": {
+      "recipient": "Alıcı",
+      "status": "Durum",
+      "expires": "Geçerlilik sonu",
+      "seen": "Açıldı",
+      "downloaded": "İndirildi"
+    },
+    "status": {
+      "active": "Etkin",
+      "expired": "Süresi doldu",
+      "revoked": "Geri alındı"
+    },
+    "passwordProtected": "Parola korumalı",
+    "passwordBadge": "Parola",
+    "seenAt": "{{date}} ({{count}} kez)",
+    "notSeen": "Henüz açılmadı",
+    "downloadedAt": "{{date}} ({{count}} kez)",
+    "notDownloaded": "İndirilmedi",
+    "revoke": "Geri al",
+    "page": {
+      "noToken": "Bu adreste bağlantı anahtarı yok. Bağlantıyı size geldiği gibi açın.",
+      "protectedTitle": "Parola gerekli",
+      "protectedHint": "Gönderen bu dosyaları bir parolayla korudu.",
+      "open": "Aç",
+      "from": "{{sender}}, {{project}} projesinden belgeleri sizinle paylaştı.",
+      "expires": "Bu bağlantı {{date}} tarihine kadar çalışır.",
+      "password": "Parola"
+    },
+    "noRecord": "— Kayda bağlama —",
+    "recordHint": "Dış gönderim bu kaydın altında görünür; alıcı bazında görüldü / indirildi bilgisi kayıtta da izlenir."
   }
 }

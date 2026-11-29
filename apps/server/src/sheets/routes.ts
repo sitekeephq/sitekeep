@@ -47,6 +47,8 @@ import {
   type SheetSetPublicationItem,
   type SheetSetSummaryDto,
   type SheetSettingsDto,
+  type SheetSetCompareDto,
+  type SheetSetCompareRow,
 } from "@sitekeep/shared";
 import type { ResolvedDeps } from "../app/deps.js";
 import { FolderTree, isUuid, projectAccess, requireProjectAdmin, userNames, type ProjectAccess } from "../core/security/access.js";
@@ -71,6 +73,8 @@ import {
   toSheetDto,
   type SheetJoined,
 } from "./service.js";
+import { sheetCheckMergeRoutes } from "./check-merge.js";
+import { SHEET_THUMBS_JOB, buildSheetThumbnails, queueSheetThumbnails, thumbnailOf } from "./thumbnails.js";
 import { OCR_DPI, OCR_LANGUAGES, ocrDisabledByEnv, ocrEnabledForInstance, ocrInstanceSwitch, setOcrInstanceSwitch } from "./ocr.js";
 
 type SetRow = typeof sheetSets.$inferSelect;
@@ -129,6 +133,7 @@ const settingsSchema = z
       })
       .nullable(),
     ocr: z.boolean(),
+    confirmAfterReading: z.boolean(),
   })
   .partial()
   .strict();
@@ -138,15 +143,24 @@ const fold = (s: string) => foldTr(s);
 export async function sheetRoutes(api: FastifyInstance, deps: ResolvedDeps) {
   const { db, storage, jobs } = deps;
   jobs.register(SHEETS_JOB, async (job) => {
-    await processSheets(db, storage, String(job.payload.versionId), {
+    const versionId = String(job.payload.versionId);
+    const count = await processSheets(db, storage, versionId, {
       force: job.payload.force === true,
-      log: (m) => api.log.warn({ versionId: job.payload.versionId }, m),
+      log: (m) => api.log.warn({ versionId }, m),
     });
+    // Thumbnails of the pages read, made in the bulk lane (a new reading may change the pages).
+    if (count > 0) {
+      const [f] = await db.select({ name: files.name }).from(fileVersions).innerJoin(files, eq(files.id, fileVersions.fileId)).where(eq(fileVersions.id, versionId));
+      if (f && /\.pdf$/i.test(f.name)) await queueSheetThumbnails(db, jobs, versionId, { force: true });
+    }
   });
+  jobs.register(SHEET_THUMBS_JOB, async (job) => {
+    await buildSheetThumbnails(db, storage, String(job.payload.versionId));
+  }, { lane: "bulk" });
 
   /** Visible sheets of the project (current versions unless `all`). */
   async function visibleSheets(tree: FolderTree, a: ProjectAccess, opts: { all?: boolean; keys?: string[] } = {}): Promise<DrawingSheetDto[]> {
-    const rows = await loadSheets(db, a.project.id, { currentOnly: !opts.all, keys: opts.keys });
+    const rows = await loadSheets(db, a.project.id, { currentOnly: !opts.all, keys: opts.keys, pending: false });
     return rows.filter((r) => canSeeFile(tree, a, r.f)).map((r) => toSheetDto(tree, r));
   }
 
@@ -240,6 +254,24 @@ export async function sheetRoutes(api: FastifyInstance, deps: ResolvedDeps) {
       .where(and(eq(sheetSets.projectId, a.project.id), eq(sheetSetItems.numberKey, row.s.numberKey)))
       .orderBy(asc(sheetSets.name));
     return { sheet: toSheetDto(tree, row), history, sets, canEdit: canEditSheet(tree, a, row.f), canManage: a.isProjectAdmin };
+  });
+
+  /** The page's thumbnail made by the server (JPEG); 404 while there is none (the browser renders it). */
+  api.get<{ Params: { pid: string; sid: string } }>("/projects/:pid/sheets/:sid/thumbnail", async (req, reply) => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    const tree = await FolderTree.load(db, a.project.id);
+    const row = await loadSheet(tree, a, req.params.sid);
+    const thumb = await thumbnailOf(db, row.v.id, row.s.page);
+    if (!thumb) throw notFound(msg("sheets:entities.thumbnail"));
+    // A version's content never changes; a new rendering gets a new storage key.
+    const etag = `"${thumb.key.replace(/[^A-Za-z0-9._-]/g, "_")}-${row.s.page}"`;
+    reply.header("Cache-Control", "private, max-age=86400");
+    reply.header("ETag", etag);
+    if (req.headers["if-none-match"] === etag) return reply.status(304).send();
+    reply.header("Content-Type", "image/jpeg");
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("Content-Length", String(thumb.entry.length));
+    return reply.send(storage.get(thumb.key, { start: thumb.entry.offset, end: thumb.entry.offset + thumb.entry.length - 1 }));
   });
 
   api.patch<{ Params: { pid: string; sid: string } }>("/projects/:pid/sheets/:sid", async (req) => {
@@ -345,6 +377,7 @@ export async function sheetRoutes(api: FastifyInstance, deps: ResolvedDeps) {
       folderIds: [...new Set(body.folderIds ?? before.folderIds)],
       titleBlock,
       ocr: body.ocr ?? before.ocr,
+      confirmAfterReading: body.confirmAfterReading ?? before.confirmAfterReading,
     };
     await db
       .insert(drawingSheetSettings)
@@ -419,7 +452,7 @@ export async function sheetRoutes(api: FastifyInstance, deps: ResolvedDeps) {
   async function resolveItems(tree: FolderTree, a: ProjectAccess, setId: string): Promise<{ items: SheetSetItemDto[]; hidden: number }> {
     const items = await db.select().from(sheetSetItems).where(eq(sheetSetItems.setId, setId)).orderBy(asc(sheetSetItems.position), asc(sheetSetItems.number));
     const keys = items.map((i) => i.numberKey);
-    const rows = await loadSheets(db, a.project.id, { currentOnly: true, keys });
+    const rows = await loadSheets(db, a.project.id, { currentOnly: true, keys, pending: false });
     const anyByKey = new Set(rows.map((r) => r.s.numberKey));
     const visible = new Map<string, DrawingSheetDto[]>();
     for (const r of rows) {
@@ -498,7 +531,7 @@ export async function sheetRoutes(api: FastifyInstance, deps: ResolvedDeps) {
 
   /** Number keys of sheets the caller can see, by sheet id. */
   async function keysOf(tree: FolderTree, a: ProjectAccess, sheetIds: string[]): Promise<{ key: string; number: string }[]> {
-    const rows = await loadSheets(db, a.project.id, { ids: [...new Set(sheetIds)] });
+    const rows = await loadSheets(db, a.project.id, { ids: [...new Set(sheetIds)], pending: false });
     const seen = rows.filter((r) => canSeeFile(tree, a, r.f));
     if (seen.length !== new Set(sheetIds).size) throw notFound(msg("sheets:entities.sheet"));
     const out = new Map<string, string>();
@@ -734,6 +767,40 @@ export async function sheetRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     return { sheets: items.map((i) => i.sheet).filter((x): x is DrawingSheetDto => !!x), snapshot: null, issue: null };
   }
 
+  /**
+   * Compares two sets, or two issues of sets (#207 P2): `a` and `b` are "setId" (the set as it is
+   * now) or "setId:issue". Rows by sheet number: added in b, removed from a, changed (another
+   * version or revision) or the same. Only sheets the caller can see are compared.
+   */
+  api.get<{ Params: { pid: string }; Querystring: { a?: string; b?: string } }>("/projects/:pid/sheet-sets/compare", async (req): Promise<SheetSetCompareDto> => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    const tree = await FolderTree.load(db, a.project.id);
+    const side = async (raw: string | undefined) => {
+      const [setId, issue] = String(raw ?? "").split(":");
+      const s = await loadSet(a, setId ?? "");
+      const r = await setRows(tree, a, s, issue || undefined);
+      const items = r.snapshot
+        ? r.snapshot.map((i) => ({ number: i.number, title: i.title, revision: i.revision, version: i.version, versionId: i.versionId, page: i.page }))
+        : r.sheets!.map((x) => ({ number: x.number, title: x.title, revision: x.revision, version: x.version, versionId: x.versionId, page: x.page }));
+      return { head: { setId: s.id, name: s.name, issue: r.issue }, byKey: new Map(items.map((i) => [sheetKey(i.number), i])) };
+    };
+    const left = await side(req.query.a);
+    const right = await side(req.query.b);
+    const keys = new Set([...left.byKey.keys(), ...right.byKey.keys()]);
+    const rows: SheetSetCompareRow[] = [];
+    for (const key of keys) {
+      const x = left.byKey.get(key) ?? null;
+      const y = right.byKey.get(key) ?? null;
+      const change: SheetSetCompareRow["change"] = !x ? "added" : !y ? "removed" : x.versionId !== y.versionId || x.page !== y.page || (x.revision ?? "") !== (y.revision ?? "") ? "changed" : "same";
+      const pick = (i: typeof x) => (i ? { title: i.title, revision: i.revision, version: i.version, versionId: i.versionId, page: i.page } : null);
+      rows.push({ key, number: (y ?? x)!.number, change, a: pick(x), b: pick(y) });
+    }
+    rows.sort((p, q) => compareSheetNumbers(p.number, q.number));
+    const counts = { added: 0, removed: 0, changed: 0, same: 0 };
+    for (const r of rows) counts[r.change]++;
+    return { a: left.head, b: right.head, rows, counts };
+  });
+
   api.get<{ Params: { pid: string; setId: string }; Querystring: { format?: string; issue?: string } }>(
     "/projects/:pid/sheet-sets/:setId/export",
     async (req, reply) => {
@@ -767,4 +834,6 @@ export async function sheetRoutes(api: FastifyInstance, deps: ResolvedDeps) {
       return sendZip(deps, req.params.pid, req.user!, { versionIds, name: sheetExportName(a.project.code, s.name, r.issue) }, reply);
     },
   );
+
+  await sheetCheckMergeRoutes(api, deps);
 }

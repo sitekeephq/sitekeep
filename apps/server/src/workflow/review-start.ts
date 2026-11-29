@@ -28,6 +28,7 @@ import { enterStepDelegates } from "./delegation.js";
 import { planReviewTransition } from "../cde/review-transition.js";
 import type { ReviewCdePlanDto } from "@sitekeep/shared";
 import { SUBJECT_REVIEW, type ReviewCtx } from "./review-types.js";
+import type { Db } from "../db/index.js";
 
 export interface StartReviewInput {
   /** Optional when the template has a number pattern (the number becomes the name). */
@@ -43,6 +44,14 @@ export interface StartReviewInput {
   targetFallback?: boolean;
   /** ISO-1: suitability code the approved copies get in the target state (enforced projects). */
   targetSuitability?: string | null;
+}
+
+/** Extra steps of a start by a caller that is not a person (automatic review rules, #213). */
+export interface StartReviewOptions {
+  /** Runs inside the start's transaction once the review exists; throwing rolls the start back. */
+  inTx?: (tx: Db, review: typeof reviews.$inferSelect) => Promise<void>;
+  /** Added to the review.started audit entry. */
+  auditDetails?: Record<string, unknown>;
 }
 
 /** Everything a start resolves before writing (shared with the preview endpoint). */
@@ -176,7 +185,7 @@ export async function previewReview(ctx: ReviewCtx, a: ProjectAccess, input: Sta
   };
 }
 
-export async function startReview(ctx: ReviewCtx, a: ProjectAccess, input: StartReviewInput) {
+export async function startReview(ctx: ReviewCtx, a: ProjectAccess, input: StartReviewInput, opts: StartReviewOptions = {}) {
   const { db } = ctx;
   const p = await prepareReview(ctx, a, input);
   if (p.problems.length) throw badRequest(p.problems.join(" "), p.problems);
@@ -242,6 +251,7 @@ export async function startReview(ctx: ReviewCtx, a: ProjectAccess, input: Start
       },
     });
     await enterStepDelegates(tx, instance!);
+    if (opts.inTx) await opts.inTx(tx as unknown as Db, review!);
     return { review: review!, instance: instance! };
   });
 
@@ -259,6 +269,7 @@ export async function startReview(ctx: ReviewCtx, a: ProjectAccess, input: Start
       template: template.name,
       targetFolderId,
       targetPattern: p.targetPattern,
+      ...opts.auditDetails,
     },
   });
   await notifyStepAssignees(db, review, instance, a.user.id);

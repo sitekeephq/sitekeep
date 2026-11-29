@@ -19,6 +19,8 @@
     "connectionDisabled": "Bu bağlantı Gizlilik Merkezi'nden kapatıldı ({{purpose}}, {{host}}). Yönetim → Gizlilik Merkezi → Dış Bağlantılar'dan açılabilir."
   },
   "data": {
+    "localDiskKind": "Yerel disk",
+    "objectStorageKind": "Nesne depolama",
     "localDisk": "Yerel disk: {{root}}",
     "configuredStorage": "Yapılandırılmış depolama",
     "objectStorage": "Nesne depolama (operatörün kovası): {{location}}",
@@ -69,7 +71,15 @@
     "oidcProviderOff": "Sağlayıcı Giriş Güvenliği altında kapalı",
     "updates": "Güncelleme Denetimi",
     "updatesSends": "Günde bir kez GitHub'a son sürüm numarasını sorar; bu kurulum hakkında hiçbir şey gönderilmez (kurulum kimliği ve sayılar yok)",
-    "updatesNotUsed": "Kullanılmıyor: otomatik güncelleme denetimi kapalı (yönetici yine de \"Güncellemeleri denetle\" düğmesine basabilir)"
+    "updatesNotUsed": "Kullanılmıyor: otomatik güncelleme denetimi kapalı (yönetici yine de \"Güncellemeleri denetle\" düğmesine basabilir)",
+    "bridges": "Projeler Arası Köprü",
+    "bridgesNotes": "Bir projenin klasörü ya da sorunu başka bir projede salt okunur gösterilir. İki projenin de yöneticisi olan kişi kurar, iki taraf da kaldırabilir; her adım ve indirme denetim kaydına yazılır.",
+    "odata": "Veri Bağlayıcı (OData, Power BI ve Excel)",
+    "odataNotes": "Salt okunur. Kişisel API anahtarıyla bağlanılır; yalnız anahtar sahibinin görebildiği projeler, dokümanlar ve sorunlar okunur. Her okuma denetim kaydına yazılır.",
+    "share": "Dış Doküman Bağlantıları",
+    "shareLinks_one": "{{count}} bağlantı açık",
+    "shareLinks_other": "{{count}} bağlantı açık",
+    "shareManaged": "Yönetim ekranından açılıp kapatılır. Bağlantılar rastgele anahtar taşır (özeti saklanır), süresi dolar, geri alınabilir; indirmeler denetim günlüğündedir"
   },
   "csv": {
     "fileName": "giden-baglanti-kaydi.csv",

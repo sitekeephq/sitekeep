@@ -5,6 +5,15 @@
 import { foldPlain, ifcClassLabel, type ModelVocabDto, type OpeningSolid } from "@sitekeep/shared";
 import { GEOMETRY_FORMAT, MESH_QUANTITIES_FORMAT, MODEL_INDEX_FORMAT, OPENINGS_FORMAT, type IndexFile } from "../jobs/version-index.js";
 
+/** Geometry measures of an element (ModelIndex.measure). */
+export interface ElementMeasure {
+  volume: number | null;
+  area: number | null;
+  obb: [number, number, number];
+  length: number | null;
+  lengthFrom: "sweep" | "axis" | null;
+}
+
 export interface OpeningView {
   guid: string;
   /** Door / window filling the opening. */
@@ -104,6 +113,22 @@ export class ModelIndex {
   meshQuantities(guid: string): { volume: number | null; area: number | null } | null {
     const q = this.file.meshQ?.[guid];
     return q ? { volume: q[0], area: q[1] } : null;
+  }
+
+  /**
+   * Geometry measures of an element with a body (newer indexes): volume and one-side area from its
+   * mesh (volume null when open or larger than its box), its oriented bounding box (metres, longest
+   * first) and its axis length from the IFC geometry with the source ("sweep": extrusion depth or
+   * sweep directrix, "axis": Axis representation). Null without a body or in older indexes.
+   */
+  measure(guid: string): ElementMeasure | null {
+    const q = this.hasMeshQuantities ? this.file.measure?.[guid] : undefined;
+    return q ? { volume: q[0], area: q[1], obb: [q[2], q[3], q[4]], length: q[5], lengthFrom: q[6] } : null;
+  }
+
+  /** The index has `measure` (format 2 of the mesh quantities). */
+  get hasMeasures(): boolean {
+    return this.hasMeshQuantities && !!this.file.measure;
   }
 
   /** Fingerprint of an element's shape; null without a shape or in older indexes. */

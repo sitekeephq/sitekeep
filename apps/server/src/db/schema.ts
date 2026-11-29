@@ -15,8 +15,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type {
+  IssueFieldValue,
   DerivativeStatus,
   CdeFileStatus,
+  FolderNamingMode,
   FolderState,
   IfcSummary,
   IssueImportInfo,
@@ -183,6 +185,12 @@ export const folders = pgTable(
     /** Free sub-status shown next to the state ("Onay için", "As-Built"); set by project templates. */
     stateLabel: text("state_label"),
     namingStandardId: uuid("naming_standard_id").references(() => namingStandards.id),
+    /**
+     * inherit | none | standard (#213). "none" cuts the inherited standard and the container
+     * standard for this folder and the subfolders that inherit; a set namingStandardId wins over
+     * "inherit" (older writers set only the id).
+     */
+    namingMode: text("naming_mode").$type<FolderNamingMode>().notNull().default("inherit"),
     /** Task team (project role of kind 'task_team') that owns this WIP folder (D-4). */
     ownerTeamId: uuid("owner_team_id").references((): AnyPgColumn => projectRoles.id, { onDelete: "set null" }),
     createdBy: uuid("created_by").references(() => users.id),
@@ -232,6 +240,12 @@ export const files = pgTable(
       .$defaultFn(() => sql`DEFAULT`),
     /** Unique document code (normalised name without extension), registered in document_codes. */
     documentCode: text("document_code"),
+    /**
+     * Naming standard fields read from the name (#191 B7): field name → code, {} when the name
+     * follows no standard. NULL = not read yet: a rename or move clears it (trigger
+     * files_name_fields_reset, migration 0072) and the "name_fields_index" job fills it.
+     */
+    nameFields: jsonb("name_fields").$type<Record<string, string>>(),
     /** Status flag beside the folder state: returned, superseded, withdrawn (docs/features/CDE_STATES.md). */
     cdeStatus: text("cde_status").$type<CdeFileStatus>(),
     createdBy: uuid("created_by").references(() => users.id),
@@ -241,6 +255,8 @@ export const files = pgTable(
   (t) => [
     index("files_folder_idx").on(t.folderId),
     index("files_container_idx").on(t.containerId),
+    index("files_name_fields_idx").using("gin", t.nameFields.op("jsonb_path_ops")),
+    index("files_name_fields_pending_idx").on(t.projectId).where(sql`name_fields IS NULL`),
     uniqueIndex("files_unique_name").on(t.folderId, t.name).where(sql`deleted_at IS NULL`),
   ],
 );
@@ -363,6 +379,12 @@ export const issues = pgTable(
     type: text("type"),
     assigneeUserId: uuid("assignee_user_id").references(() => users.id),
     assigneeCompanyId: uuid("assignee_company_id").references(() => companies.id),
+    /** Assigned project role (e.g. "Site engineer"): everyone with the role is responsible (#207). */
+    assigneeRoleId: uuid("assignee_role_id"),
+    /** Root cause (free text). */
+    rootCause: text("root_cause"),
+    /** Values of the project's custom issue fields (settings.issueFields), by field name. */
+    customFields: jsonb("custom_fields").$type<Record<string, IssueFieldValue>>().notNull().default({}),
     dueDate: text("due_date"),
     /** Primary viewpoint (BCF: the first one); more viewpoints live in issue_viewpoints. */
     viewpoint: jsonb("viewpoint").$type<IssueViewpoint>(),
@@ -560,9 +582,12 @@ export * from "./schema-cde.js";
 
 export * from "./schema-sheets.js";
 export * from "./schema-model-markup.js";
+export * from "./schema-bridges.js";
+export * from "./schema-assets.js";
 export * from "./schema-invitations.js";
 export * from "./schema-two-factor.js";
 export * from "./schema-privacy-notice.js";
 export * from "./schema-retention.js";
 export * from "./schema-closeout.js";
 export * from "./schema-portability.js";
+export * from "./schema-offline.js";

@@ -390,7 +390,10 @@ describe("SiteKeep API", () => {
     expect((await murat.del(`/projects/${projectId}`)).status).toBe(403);
     expect((await admin.del(`/projects/${projectId}`)).body).toEqual({ ok: true });
     expect((await admin.get("/projects")).body.map((p: { id: string }) => p.id)).not.toContain(projectId);
-    expect((await admin.del(`/projects/${projectId}`)).status).toBe(404);
+    // Removed = archived, and an archived project is read-only (#249): a second removal is refused as such.
+    const again = await admin.del(`/projects/${projectId}`);
+    expect(again.status).toBe(403);
+    expect(again.body.error).toBe("project_archived");
   });
 
   it("frees a deleted project's code for a new project", async () => {

@@ -18,6 +18,7 @@ import {
   type CdeState,
   type DrawingSheetDto,
   type TitleBlockTemplate,
+  shortSheetNumber,
 } from "@sitekeep/shared";
 import type { Db } from "../db/index.js";
 import { drawingSheetSettings, drawingSheets, fileVersions, files } from "../db/schema.js";
@@ -30,6 +31,7 @@ import { standardForFolder } from "../modules/documents/naming-routes.js";
 import { folderDisplayPath } from "../modules/documents/path.js";
 import { sheetFromCad, sheetsFromPdf, type ExtractedSheet, type SheetFileContext } from "./extract.js";
 import { ocrEnabledForInstance, ocrPdfPages } from "./ocr.js";
+import { thumbnailIndex } from "./thumbnails.js";
 
 export const SHEETS_JOB = "sheets_extract";
 
@@ -42,6 +44,7 @@ export interface SheetSettings {
   folderIds: string[];
   titleBlock: TitleBlockTemplate | null;
   ocr: boolean;
+  confirmAfterReading: boolean;
 }
 
 export async function loadSheetSettings(db: Db, projectId: string): Promise<SheetSettings> {
@@ -52,8 +55,9 @@ export async function loadSheetSettings(db: Db, projectId: string): Promise<Shee
         folderIds: row.folderIds,
         titleBlock: normalizeTitleBlockTemplate(row.titleBlock),
         ocr: row.ocr,
+        confirmAfterReading: row.confirmAfterReading,
       }
-    : { states: [...DEFAULT_SHEET_STATES], folderIds: [], titleBlock: null, ocr: true };
+    : { states: [...DEFAULT_SHEET_STATES], folderIds: [], titleBlock: null, ocr: true, confirmAfterReading: false };
 }
 
 /** True when files in the folder become sheets: its state is chosen, or it is (below) a chosen folder. */
@@ -96,7 +100,7 @@ export async function processSheets(
     ext === "pdf"
       ? await storage.withLocalCopy(v.storageKey, (pdf) => readPdfSheets(db, pdf, ctx, settings, { log: opts.log }))
       : [sheetFromCad(ctx)];
-  await saveSheets(db, f, v, extracted);
+  await saveSheets(db, f, v, extracted, { pending: settings.confirmAfterReading });
   return extracted.length;
 }
 
@@ -143,7 +147,7 @@ export async function sheetFileContext(db: Db, tree: FolderTree, f: FileRow): Pr
 }
 
 /** Writes the sheets of a version; edited rows keep their metadata. */
-export async function saveSheets(db: Db, f: FileRow, v: VersionRow, extracted: ExtractedSheet[]): Promise<void> {
+export async function saveSheets(db: Db, f: FileRow, v: VersionRow, extracted: ExtractedSheet[], opts: { pending?: boolean } = {}): Promise<void> {
   const existing = await db.select().from(drawingSheets).where(eq(drawingSheets.versionId, v.id));
   const byPage = new Map(existing.map((r) => [r.page, r]));
   for (const s of extracted) {
@@ -156,6 +160,10 @@ export async function saveSheets(db: Db, f: FileRow, v: VersionRow, extracted: E
       page: s.page,
       pageCount: s.pageCount,
       number: keep ? old!.number : s.number,
+      shortNumber: keep ? old!.shortNumber : s.shortNumber,
+      // New pages wait for the check after reading when the project asks for it; read again, a
+      // page keeps the state it had (a checked page is not asked again).
+      pending: old ? old.pending : !!opts.pending,
       numberKey: keep ? old!.numberKey : sheetKey(s.number),
       numberSource: keep ? old!.numberSource : s.numberSource,
       title: keep ? old!.title : s.title,
@@ -193,13 +201,15 @@ export interface SheetJoined {
   s: SheetRow;
   f: FileRow;
   v: VersionRow;
+  /** The server made this page's thumbnail (thumbnails.ts). */
+  thumb?: boolean;
 }
 
 /** Sheets of live files in a project, joined with file and version (optionally by number keys or ids). */
 export async function loadSheets(
   db: Db,
   projectId: string,
-  where: { keys?: string[]; ids?: string[]; currentOnly?: boolean; fileId?: string; versionId?: string } = {},
+  where: { keys?: string[]; ids?: string[]; currentOnly?: boolean; fileId?: string; versionId?: string; pending?: boolean } = {},
 ): Promise<SheetJoined[]> {
   if (where.keys && !where.keys.length) return [];
   if (where.ids && !where.ids.length) return [];
@@ -216,9 +226,14 @@ export async function loadSheets(
         where.ids ? inArray(drawingSheets.id, where.ids) : undefined,
         where.fileId ? eq(drawingSheets.fileId, where.fileId) : undefined,
         where.versionId ? eq(drawingSheets.versionId, where.versionId) : undefined,
+        // pending: false = checked sheets only (lists, sets); true = those waiting for the check.
+        where.pending !== undefined ? eq(drawingSheets.pending, where.pending) : undefined,
       ),
     );
-  return where.currentOnly ? rows.filter((r) => r.v.version === r.f.currentVersion) : rows;
+  const out: SheetJoined[] = where.currentOnly ? rows.filter((r) => r.v.version === r.f.currentVersion) : rows;
+  const thumbs = await thumbnailIndex(db, out.filter((r) => r.s.pageCount > 0 && /\.pdf$/i.test(r.f.name)).map((r) => r.v.id));
+  for (const r of out) r.thumb = thumbs.get(r.v.id)?.has(r.s.page) ?? false;
+  return out;
 }
 
 /** Issue date: title block date, else the upload day. */
@@ -237,6 +252,7 @@ export function toSheetDto(tree: FolderTree, r: SheetJoined): DrawingSheetDto {
     page: r.s.page,
     pageCount: r.s.pageCount,
     number: r.s.number,
+    shortNumber: shortSheetNumber(r.s.number, r.s.shortNumber),
     numberSource: r.s.numberSource,
     title: r.s.title,
     discipline: r.s.discipline,
@@ -248,6 +264,7 @@ export function toSheetDto(tree: FolderTree, r: SheetJoined): DrawingSheetDto {
     readBy: r.s.readBy ?? null,
     ocrConfidence: r.s.ocrConfidence ?? null,
     fromTemplate: r.s.fromTemplate,
+    pending: r.s.pending,
     fileName: r.f.name,
     folderId: r.f.folderId,
     folderPath: known ? folderDisplayPath(tree, r.f.folderId) : "",
@@ -255,6 +272,7 @@ export function toSheetDto(tree: FolderTree, r: SheetJoined): DrawingSheetDto {
     cdeStatus: r.f.cdeStatus,
     format: splitExtension(r.f.name).extension.toLowerCase(),
     uploadedAt: r.v.uploadedAt.toISOString(),
+    thumbnail: r.thumb ?? false,
   };
 }
 

@@ -17,6 +17,7 @@ export function SheetSettingsSection() {
   const [states, setStates] = useState<CdeState[]>([]);
   const [folderIds, setFolderIds] = useState<string[]>([]);
   const [ocr, setOcr] = useState(true);
+  const [confirmAfterReading, setConfirmAfterReading] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -25,6 +26,7 @@ export function SheetSettingsSection() {
     setStates(data.states);
     setFolderIds(data.folderIds);
     setOcr(data.ocr);
+    setConfirmAfterReading(data.confirmAfterReading);
   }, [data]);
 
   if (!data) return null;
@@ -34,7 +36,7 @@ export function SheetSettingsSection() {
     ...(root?.folders ?? []).map((f) => ({ id: f.id, name: `${root?.folder.name ?? ""} / ${f.name}` })),
   ];
   const nameOf = (id: string) => folders.find((f) => f.id === id)?.name ?? id.slice(0, 8);
-  const changed = states.join() !== data.states.join() || folderIds.join() !== data.folderIds.join() || ocr !== data.ocr;
+  const changed = states.join() !== data.states.join() || folderIds.join() !== data.folderIds.join() || ocr !== data.ocr || confirmAfterReading !== data.confirmAfterReading;
   const orientations = (["landscape", "portrait"] as const).filter((o) => data.titleBlock?.[o]);
 
   async function removeTemplate() {
@@ -54,7 +56,7 @@ export function SheetSettingsSection() {
     setBusy(true);
     setMessage(null);
     try {
-      const saved = await sheetsApi.saveSettings(project.id, { states, folderIds, ocr });
+      const saved = await sheetsApi.saveSettings(project.id, { states, folderIds, ocr, confirmAfterReading });
       setData(saved);
       setMessage({ ok: true, text: t("settings.saved") });
     } catch (e) {
@@ -135,6 +137,21 @@ export function SheetSettingsSection() {
         </label>
         <p className="muted small" style={{ margin: 0 }}>
           {data.ocrInstance ? t("settings.ocrHint") : t("settings.ocrInstanceOff")}
+        </p>
+      </div>
+      <div className="stack" style={{ gap: 4 }}>
+        <label className="check">
+          <input
+            type="checkbox"
+            disabled={!canEdit}
+            checked={confirmAfterReading}
+            onChange={(e) => setConfirmAfterReading(e.target.checked)}
+            data-testid="sheet-settings-confirm"
+          />{" "}
+          {t("settings.confirmAfterReading")}
+        </label>
+        <p className="muted small" style={{ margin: 0 }}>
+          {t("settings.confirmAfterReadingHint")}
         </p>
       </div>
       {message &&<div className={message.ok ? "success" : "error"}>{message.text}</div>}

@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   OUTCOME_TONE,
+  REVIEW_DUE_FILTERS,
+  filterReviews,
+  reviewFilterOptions,
+  type ReviewDueFilter,
   chainCellSymbol,
   chainText,
   docCompareKind,
@@ -10,7 +14,9 @@ import {
   type ChainCellDto,
   type OnBehalfOfDto,
   type OutcomeCode,
+  type ExternalPersonDto,
   type ReviewDetailDto,
+  type ReviewExternalInfo,
   type WorkflowActionDto,
   type WorkflowAssignee,
   type WorkflowStatus,
@@ -26,9 +32,21 @@ import { reportBuilderUrl, ReportShortcut } from "../../documents/components/Rep
 import { useEmbedded } from "../../../app/context/embedded";
 import { RecordCards, usePhoneWidth } from "../../../shared/ui/RecordCards";
 import { MoreMenu } from "../../../shared/ui/MoreMenu";
+import { FilterBar, type FilterChip } from "../../../shared/ui/FilterBar";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
 
 const STATUS_CLASS: Record<WorkflowStatus, string> = { running: "warn", completed: "ok", cancelled: "" };
+
+/** The number shown for a review: an imported one keeps SiteKeep's number (its key code is internal). */
+function reviewNumber(r: { code?: string | null; number: number; external?: ReviewExternalInfo | null }): string {
+  return r.external ? `#${r.number}` : (r.code ?? `#${r.number}`);
+}
+
+const people = (list: (ExternalPersonDto | null | undefined)[]) =>
+  list
+    .filter((p): p is ExternalPersonDto => !!p)
+    .map((p) => p.name)
+    .join(", ");
 
 export function OutcomeBadge({ code, label }: { code: OutcomeCode | null | undefined; label?: string | null }) {
   const outcomeLabel = useLabel();
@@ -72,6 +90,10 @@ export function ReviewsPage() {
   return rid ? <ReviewDetail key={rid} reviewId={rid} /> : <ReviewList />;
 }
 
+/** URL parameters of the list filters (the İşler hub saves them as a view). */
+const FILTER_PARAMS = ["q", "durum", "sablon", "adim", "baslatan", "termin", "klasor", "bana"] as const;
+type FilterParam = (typeof FILTER_PARAMS)[number];
+
 function ReviewList() {
   const { t } = useTranslation(["reviews", "common"]);
   const { t: ts } = useTranslation("shell");
@@ -79,35 +101,78 @@ function ReviewList() {
   const project = useProject();
   const navigate = useNavigate();
   const embedded = useEmbedded();
-  // The status filter lives in the URL (?durum=…), so the İşler hub can save it as a view.
+  // Filters live in the URL (?durum=…&bana=1), so the İşler hub can save them as a view.
   const [search, setSearch] = useSearchParams();
-  const status = search.get("durum") ?? "";
-  const setStatus = (v: string) =>
+  const param = (k: FilterParam) => search.get(k) ?? "";
+  const setFilters = (patch: Partial<Record<FilterParam, string>>) =>
     setSearch(
       (p) => {
-        if (v) p.set("durum", v);
-        else p.delete("durum");
+        for (const [k, v] of Object.entries(patch)) {
+          if (v) p.set(k, v);
+          else p.delete(k);
+        }
         p.delete("gorunum");
         return p;
       },
       { replace: true },
     );
-  const { data: reviews, error } = useLoad(() => api.reviews(project.id, status || undefined), [project.id, status, embedded?.refreshKey]);
+  const status = param("durum");
+  const mine = param("bana") === "1";
+  const { data: all, error } = useLoad(() => api.reviews(project.id), [project.id, embedded?.refreshKey]);
+  const options = useMemo(() => reviewFilterOptions(all ?? []), [all]);
+  const reviews = useMemo(
+    () =>
+      all
+        ? filterReviews(all, {
+            q: param("q"),
+            mine,
+            status: (status || null) as WorkflowStatus | null,
+            template: param("sablon") || null,
+            step: param("adim") || null,
+            initiator: param("baslatan") || null,
+            due: (param("termin") || null) as ReviewDueFilter | null,
+            folder: param("klasor") || null,
+          })
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [all, search],
+  );
+  const mineCount = useMemo(() => all?.filter((r) => r.myTurn).length ?? 0, [all]);
   const phone = usePhoneWidth();
+
+  const chip = (key: FilterParam, field: string, value: string | undefined) =>
+    param(key) ? [{ key, label: t("list.chips.field", { field, value: value ?? param(key) }), clear: () => setFilters({ [key]: "" }) }] : [];
+  const chips: FilterChip[] = [
+    ...(param("q") ? [{ key: "q", label: t("list.chips.search", { query: param("q") }), clear: () => setFilters({ q: "" }) }] : []),
+    ...chip("durum", t("common:fields.status"), status ? statusLabel("workflowStatus", status) : undefined),
+    ...chip("sablon", t("list.fields.template"), undefined),
+    ...chip("adim", t("list.fields.step"), undefined),
+    ...chip("baslatan", t("list.fields.initiator"), options.initiators.find((x) => x.id === param("baslatan"))?.name),
+    ...chip("termin", t("list.fields.due"), param("termin") ? t(`list.due.${param("termin") as ReviewDueFilter}`) : undefined),
+    ...chip("klasor", t("list.fields.folder"), options.folders.find((x) => x.id === param("klasor"))?.path),
+  ];
+  const emptyText = chips.length ? t("list.emptyFiltered") : mine ? t("list.emptyMine") : t("list.empty");
+  const select = (key: FilterParam, labelText: string, allText: string, items: [string, string][]) => (
+    <>
+      <label>{labelText}</label>
+      <select aria-label={labelText} value={param(key)} onChange={(e) => setFilters({ [key]: e.target.value })}>
+        <option value="">{allText}</option>
+        {/* A value from a saved view that no review has any more stays selectable. */}
+        {param(key) && !items.some(([k]) => k === param(key)) && <option value={param(key)}>{param(key)}</option>}
+        {items.map(([k, text]) => (
+          <option key={k} value={k}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </>
+  );
 
   return (
     <div className="page" style={{ maxWidth: "none" }}>
-      <div className="row wrap" style={{ marginBottom: 12 }}>
+      <div className="row wrap" style={{ marginBottom: 8 }}>
         {!embedded && <h1 style={{ margin: 0 }}>{ts("nav.hubViews.incelemeler")}</h1>}
         <div className="spacer" />
-        <select style={{ width: "min(180px, 100%)", flex: "1 1 140px" }} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">{t("list.options.allStatuses")}</option>
-          {labelEntries("workflowStatus").map(([s, text]) => (
-            <option key={s} value={s}>
-              {text}
-            </option>
-          ))}
-        </select>
         {phone ? (
           <>
             <Link className="btn" to={`/projects/${project.id}/files`}>
@@ -129,19 +194,57 @@ function ReviewList() {
           </>
         )}
       </div>
+      <FilterBar
+        search={param("q")}
+        onSearch={(v) => setFilters({ q: v })}
+        placeholder={t("list.placeholder")}
+        chips={chips}
+        onClearAll={() => setFilters({ q: "", durum: "", sablon: "", adim: "", baslatan: "", termin: "", klasor: "" })}
+        popover={
+          <>
+            {select("durum", t("common:fields.status"), t("list.options.allStatuses"), labelEntries("workflowStatus"))}
+            {select("sablon", t("list.fields.template"), t("list.options.allTemplates"), options.templates.map((x) => [x, x]))}
+            {select("adim", t("list.fields.step"), t("list.options.allSteps"), options.steps.map((x) => [x, x]))}
+            {select("baslatan", t("list.fields.initiator"), t("list.options.allInitiators"), options.initiators.map((x) => [x.id, x.name]))}
+            {select(
+              "termin",
+              t("list.fields.due"),
+              t("list.options.allDueDates"),
+              REVIEW_DUE_FILTERS.map((d) => [d, t(`list.due.${d}`)]),
+            )}
+            {options.folders.length > 0 &&
+              select("klasor", t("list.fields.folder"), t("list.options.allFolders"), options.folders.map((x) => [x.id, x.path]))}
+          </>
+        }
+        extra={
+          <div className="seg" role="group" aria-label={t("list.views.label")}>
+            <button className={!mine ? "active" : ""} aria-pressed={!mine} onClick={() => setFilters({ bana: "" })}>
+              {t("list.views.all")}
+            </button>
+            <button className={mine ? "active" : ""} aria-pressed={mine} onClick={() => setFilters({ bana: "1" })} data-testid="reviews-mine">
+              {t("list.views.mine")}
+              {mineCount > 0 && (
+                <span className="badge info" style={{ marginLeft: 4 }}>
+                  {mineCount}
+                </span>
+              )}
+            </button>
+          </div>
+        }
+      />
       {error && <p className="error">{error}</p>}
       {phone ? (
         <RecordCards
           label={ts("nav.hubViews.incelemeler")}
           onOpen={(id) => navigate(`/projects/${project.id}/reviews/${id}`)}
-          emptyText={reviews ? t("list.empty") : null}
+          emptyText={reviews ? emptyText : null}
           groups={[
             {
               key: "",
               label: "",
               rows: (reviews ?? []).map((r) => ({
                 id: r.id,
-                number: r.code ?? `#${r.number}`,
+                number: reviewNumber(r),
                 title: r.name,
                 meta: [r.templateName, r.status === "running" ? `${r.stepIndex + 1}/${r.stepCount} · ${r.stepName}` : null],
                 status: { label: statusLabel("workflowStatus", r.status), tone: STATUS_CLASS[r.status] },
@@ -171,7 +274,10 @@ function ReviewList() {
                 const due = r.status === "running" ? dueText(r.stepDueAt) : null;
                 return (
                   <tr key={r.id} className="clickable" onClick={() => navigate(`/projects/${project.id}/reviews/${r.id}`)}>
-                    <td className="muted">{r.code ?? `#${r.number}`}</td>
+                    <td className="muted">
+                      {reviewNumber(r)}
+                      {r.external && <div className="small">{t("external.number", { number: r.external.number ?? "?" })}</div>}
+                    </td>
                     <td>
                       {r.name}
                       {r.myTurn && (
@@ -204,7 +310,7 @@ function ReviewList() {
               {reviews?.length === 0 && (
                 <tr>
                   <td colSpan={8} className="muted" style={{ textAlign: "center", padding: 32 }}>
-                    {t("list.empty")}
+                    {emptyText}
                   </td>
                 </tr>
               )}
@@ -253,8 +359,9 @@ function ReviewDetail({ reviewId }: { reviewId: string }) {
       </div>
       <div className="row wrap" style={{ margin: "6px 0 12px" }}>
         <h1 style={{ margin: 0 }}>
-          {r.code ? (r.code === r.name ? r.code : `${r.code} · ${r.name}`) : `#${r.number} ${r.name}`}
+          {r.external ? `#${r.number} ${r.name}` : r.code ? (r.code === r.name ? r.code : `${r.code} · ${r.name}`) : `#${r.number} ${r.name}`}
         </h1>
+        {r.external && <span className="badge info">{t("external.number", { number: r.external.number ?? "?" })}</span>}
         <span className={`badge ${STATUS_CLASS[r.status]}`}>{statusLabel("workflowStatus", r.status)}</span>
         {due && <span className={`badge ${due.overdue ? "danger" : ""}`}>{t("chain.due", { date: due.text })}</span>}
         <div className="spacer" />
@@ -275,8 +382,10 @@ function ReviewDetail({ reviewId }: { reviewId: string }) {
           </>
         )}
       </div>
-      {r.note && <p style={{ whiteSpace: "pre-wrap" }}>{r.note}</p>}
+      {r.note && !r.external && <p style={{ whiteSpace: "pre-wrap" }}>{r.note}</p>}
       {msg && <p className="error">{msg}</p>}
+
+      {r.external && <ExternalReview external={r.external} />}
 
       <StepBar review={r} />
 
@@ -765,5 +874,88 @@ function ReassignDialog({
         </button>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * A review brought from Autodesk ACC (issue #208): read-only. Its step history, people and files as ACC
+ * keeps them; people are project members matched by e-mail, or only their names.
+ */
+function ExternalReview({ external: x }: { external: ReviewExternalInfo }) {
+  const { t } = useTranslation(["reviews", "common"]);
+  return (
+    <div className="stack" data-testid="review-external">
+      <p className="notice small" role="note">
+        {t("external.readOnly", { status: x.status })}
+        {x.workflowName ? ` · ${t("external.workflow", { name: x.workflowName })}` : ""}
+      </p>
+      <dl className="setup-summary-list">
+        {x.approvedBy && (
+          <div>
+            <dt>{t("external.approvedBy")}</dt>
+            <dd>
+              {x.approvedBy.name}
+              {x.approvedAt ? ` · ${formatDate(x.approvedAt)}` : ""}
+            </dd>
+          </div>
+        )}
+        {x.finishedAt && (
+          <div>
+            <dt>{t("external.finishedAt")}</dt>
+            <dd>{formatDate(x.finishedAt)}</dd>
+          </div>
+        )}
+        {x.nextActionBy.length > 0 && (
+          <div>
+            <dt>{t("external.next")}</dt>
+            <dd>
+              {people(x.nextActionBy)}
+              {x.currentStepName ? ` · ${x.currentStepName}` : ""}
+              {x.currentStepDueAt ? ` · ${t("chain.due", { date: formatDate(x.currentStepDueAt) })}` : ""}
+            </dd>
+          </div>
+        )}
+      </dl>
+      <div className="card">
+        <h3>{t("external.steps")}</h3>
+        <table className="phone-cards" data-testid="review-external-steps">
+          <tbody>
+            {x.steps.map((st, i) => (
+              <tr key={i}>
+                <td className="pc-title">
+                  {i + 1}. {st.name}
+                </td>
+                <td data-label={t("common:fields.status")}>{st.status ?? "—"}</td>
+                <td data-label={t("external.by")}>{people(st.actionBy) || people(st.claimedBy) || people(st.candidates) || "—"}</td>
+                <td className="muted small" data-label={t("common:fields.date")}>
+                  {st.endTime ? formatDate(st.endTime) : st.dueDate ? t("chain.due", { date: formatDate(st.dueDate) }) : "—"}
+                </td>
+                <td className="small" data-label={t("common:fields.comment")} style={{ whiteSpace: "pre-wrap" }}>
+                  {st.notes}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="card">
+        <h3>{t("external.files", { count: x.files.length })}</h3>
+        {x.waitingFiles > 0 && <p className="warning small">{t("external.waiting", { count: x.waitingFiles })}</p>}
+        <table className="phone-cards" data-testid="review-external-files">
+          <tbody>
+            {x.files.map((f, i) => (
+              <tr key={`${f.versionId ?? f.name}-${i}`}>
+                <td className="pc-title">
+                  {f.name}
+                  {f.versionNumber ? <span className="muted small"> v{f.versionNumber}</span> : null}
+                </td>
+                <td data-label={t("common:fields.status")}>{f.approveStatus ?? "—"}</td>
+                <td className="small">{f.fileVersionId ? t("external.linked") : <span className="badge warn">{t("external.fileWaiting")}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

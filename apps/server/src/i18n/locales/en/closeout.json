@@ -13,7 +13,8 @@
     "archiveFirst": "Build a complete close-out archive (no missing or changed files) before closing the project.",
     "alreadyClosed": "The project is already closed.",
     "notClosed": "The project is not closed.",
-    "reopenAdminOnly": "Only a system administrator can reopen a closed project."
+    "reopenAdminOnly": "Only a system administrator can reopen a closed project.",
+    "projectArchived": "This project is archived (read-only). A system administrator can restore it in Administration → Projects."
   },
   "manifestCsv": {
     "yes": "yes",

@@ -174,6 +174,8 @@ export interface ExportFolderEntry {
   cdeState: string | null;
   stateLabel: string | null;
   namingStandardId: string | null;
+  /** Absent in exports before #213 (then "standard" when namingStandardId is set, else "inherit"). */
+  namingMode?: "inherit" | "none" | "standard";
   ownerTeamId: string | null;
   requireApprovedReview: boolean;
   createdAt: string;

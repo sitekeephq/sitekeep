@@ -39,6 +39,8 @@ export function placeOf(rest: string, search = ""): NavPlace | null {
       return { nav: "isler", hubView: "incelemeler", record: !!second };
     case "forms":
       return { nav: "isler", hubView: "formlar", record: !!second };
+    case "photos":
+      return { nav: "isler", hubView: "fotograflar" };
     case "files":
     case "view":
     case "open":
@@ -95,7 +97,7 @@ export function hubViewPath(key: HubViewKey, params: Record<string, string> = {}
 /** The list behind a hub address, without the record: "works/12?bolum=x" → "works?bolum=x". */
 export function hubListPath(rest: string, search = ""): string | null {
   const head = rest.replace(/^\/+/, "").split("/")[0] ?? "";
-  if (!["works", "issues", "reviews", "forms"].includes(head)) return null;
+  if (!["works", "issues", "reviews", "forms", "photos"].includes(head)) return null;
   const q = search.replace(/^\?/, "");
   return q ? `${head}?${q}` : head;
 }

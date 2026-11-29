@@ -22,7 +22,9 @@ import { composeSnapshot } from "./snapshot";
 import type { ModelMarkups } from "./useModelMarkups";
 import "./model-markup.css";
 
-const TOOLS: { id: MarkupShapeType; icon: string }[] = [
+/** The drawing tools of the model view (no pins, measurements or stamps there). */
+type ModelTool = Extract<MarkupShapeType, "pen" | "arrow" | "cloud" | "rect" | "text">;
+const TOOLS: { id: ModelTool; icon: string }[] = [
   { id: "pen", icon: "✎" },
   { id: "arrow", icon: "↗" },
   { id: "cloud", icon: "☁" },
@@ -39,7 +41,7 @@ export function MarkupLayer({ mm, visible }: { mm: ModelMarkups; visible: boolea
   const layer = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [tool, setTool] = useState<MarkupShapeType>("pen");
+  const [tool, setTool] = useState<ModelTool>("pen");
   const [shapes, setShapes] = useState<MarkupShape[]>([]);
   const [drawing, setDrawing] = useState<MarkupShape | null>(null);
   const [textAt, setTextAt] = useState<PdfPoint | null>(null);
@@ -198,7 +200,7 @@ export function MarkupLayer({ mm, visible }: { mm: ModelMarkups; visible: boolea
       const last = pr.toPx(drawing.points[drawing.points.length - 1]!);
       if (Math.hypot(px[0] - last[0], px[1] - last[1]) < 2) return;
       setDrawing({ ...drawing, points: [...drawing.points, p] });
-    } else if (drawing.type !== "text") setDrawing({ ...drawing, to: p });
+    } else if ("to" in drawing) setDrawing({ ...drawing, to: p });
   }
 
   function onPointerUp(e: ReactPointerEvent<SVGSVGElement>) {

@@ -1,15 +1,16 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { MyTaskDto, NotificationDto } from "@sitekeep/shared";
+import { EMAIL_NOTIFY_TYPES, type MyTaskDto, type NotificationDto, type NotificationProjectCount } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import { isUuid, type AuthUser } from "../../core/security/access.js";
 import type { Db } from "../../db/index.js";
 import { notifications, projectMembers, projects, reviews, workRevisions, workflowActions, workflowInstances, works } from "../../db/schema.js";
 import { SUBJECT_WORK_REVISION } from "../../works/participants.js";
 import { workLink } from "../../works/service.js";
-import { notFound } from "../../core/platform/http.js";
-import { msg, render, requestLanguage } from "../../i18n/index.js";
+import { badRequest, notFound } from "../../core/platform/http.js";
+import { msg, renderStored, requestLanguage } from "../../i18n/index.js";
+import { MAIL_KINDS } from "../notification-mail.js";
 import { isAssignee } from "../../workflow/engine.js";
 import { SUBJECT_REVIEW, reviewLink } from "../../workflow/reviews.js";
 import { actorFor, withRoleIds } from "../../workflow/service.js";
@@ -17,28 +18,75 @@ import { submittedNow } from "../review-access.js";
 import { openDelegateSteps, userNameMap } from "../delegation.js";
 import { activeModules } from "../../app/modules.js";
 
+/** Filters of the notification list (GET /notifications, POST /notifications/read-all). */
+const listFilter = z.object({
+  /** A project id, or "none" for notifications that belong to no project. */
+  project: z.union([z.literal("none"), z.string().uuid()]).optional(),
+  /** "unread" / "read"; `unread=1` is the older spelling of state=unread. */
+  state: z.enum(["unread", "read"]).optional(),
+  unread: z.literal("1").optional(),
+  /** Preference group of the kind (the e-mail types), or "other" for every kind outside them. */
+  type: z.enum([...EMAIL_NOTIFY_TYPES, "other"]).optional(),
+});
+type ListFilter = z.infer<typeof listFilter>;
+
+function filterWhere(userId: string, f: ListFilter): SQL | undefined {
+  const kindsOf = (type: string) => Object.keys(MAIL_KINDS).filter((k) => MAIL_KINDS[k] === type);
+  return and(
+    eq(notifications.userId, userId),
+    f.project === "none" ? isNull(notifications.projectId) : f.project ? eq(notifications.projectId, f.project) : undefined,
+    f.state === "unread" || f.unread === "1" ? isNull(notifications.readAt) : f.state === "read" ? isNotNull(notifications.readAt) : undefined,
+    f.type === "other"
+      ? notInArray(notifications.kind, Object.keys(MAIL_KINDS))
+      : f.type
+        ? kindsOf(f.type).length
+          ? inArray(notifications.kind, kindsOf(f.type))
+          : sql`false`
+        : undefined,
+  );
+}
+
+function parseFilter(q: unknown): ListFilter {
+  const r = listFilter.safeParse(q);
+  if (!r.success) throw badRequest(msg("workflow:errors.notificationFilter"));
+  return r.data;
+}
+
 export async function notificationRoutes(api: FastifyInstance, { db }: AppDeps) {
-  /** The caller's notifications, unread first, newest first. */
-  api.get<{ Querystring: { limit?: string; unread?: string } }>("/notifications", async (req) => {
+  /**
+   * The caller's notifications, unread first, newest first; filters (project, state, type) and
+   * paging (limit, offset). Each row carries its project's code and name.
+   */
+  api.get<{ Querystring: Record<string, string | undefined> }>("/notifications", async (req) => {
     const limit = z.coerce.number().int().min(1).max(200).default(50).parse(req.query.limit ?? undefined);
+    const offset = z.coerce.number().int().min(0).max(100_000).default(0).parse(req.query.offset ?? undefined);
+    const f = parseFilter({ project: req.query.project, state: req.query.state, unread: req.query.unread, type: req.query.type });
     const rows = await db
-      .select()
+      .select({ n: notifications, code: projects.code, name: projects.name })
       .from(notifications)
-      .where(
-        and(eq(notifications.userId, req.user!.id), req.query.unread === "1" ? isNull(notifications.readAt) : undefined),
-      )
-      .orderBy(sql`${notifications.readAt} IS NOT NULL`, desc(notifications.createdAt))
-      .limit(limit);
+      .leftJoin(projects, eq(projects.id, notifications.projectId))
+      .where(filterWhere(req.user!.id, f))
+      .orderBy(sql`${notifications.readAt} IS NOT NULL`, desc(notifications.createdAt), desc(notifications.id))
+      .limit(limit)
+      .offset(offset);
     const lang = requestLanguage(req);
-    return rows.map((r) => toNotificationDto(r, lang));
+    return rows.map((r) => toNotificationDto(r.n, lang, r.code, r.name));
   });
 
-  api.get("/notifications/count", async (req) => {
-    const [row] = await db
-      .select({ n: sql<number>`count(*)::int` })
+  /** Unread count; with `byProject=1` also per project (projects with unread notifications only). */
+  api.get<{ Querystring: { byProject?: string } }>("/notifications/count", async (req) => {
+    const rows = await db
+      .select({ projectId: notifications.projectId, code: projects.code, name: projects.name, n: sql<number>`count(*)::int` })
       .from(notifications)
-      .where(and(eq(notifications.userId, req.user!.id), isNull(notifications.readAt)));
-    return { unread: row?.n ?? 0 };
+      .leftJoin(projects, eq(projects.id, notifications.projectId))
+      .where(and(eq(notifications.userId, req.user!.id), isNull(notifications.readAt)))
+      .groupBy(notifications.projectId, projects.code, projects.name);
+    const unread = rows.reduce((sum, r) => sum + r.n, 0);
+    if (req.query.byProject !== "1") return { unread };
+    const byProject: NotificationProjectCount[] = rows
+      .map((r) => ({ projectId: r.projectId, projectCode: r.code ?? null, projectName: r.name ?? null, unread: r.n }))
+      .sort((a, b) => b.unread - a.unread || (a.projectCode ?? "").localeCompare(b.projectCode ?? ""));
+    return { unread, byProject };
   });
 
   api.post<{ Params: { id: string } }>("/notifications/:id/read", async (req) => {
@@ -49,14 +97,17 @@ export async function notificationRoutes(api: FastifyInstance, { db }: AppDeps) 
       .where(and(eq(notifications.id, req.params.id), eq(notifications.userId, req.user!.id)))
       .returning();
     if (!row) throw notFound(msg("workflow:entities.notification"));
-    return toNotificationDto(row, requestLanguage(req));
+    const [p] = row.projectId ? await db.select({ code: projects.code, name: projects.name }).from(projects).where(eq(projects.id, row.projectId)) : [];
+    return toNotificationDto(row, requestLanguage(req), p?.code, p?.name);
   });
 
-  api.post("/notifications/read-all", async (req) => {
+  /** Marks the caller's unread notifications read; the list filters (query string) narrow it. */
+  api.post<{ Querystring: Record<string, string | undefined> }>("/notifications/read-all", async (req) => {
+    const f = parseFilter({ project: req.query.project, type: req.query.type });
     const rows = await db
       .update(notifications)
       .set({ readAt: new Date() })
-      .where(and(eq(notifications.userId, req.user!.id), isNull(notifications.readAt)))
+      .where(and(filterWhere(req.user!.id, f), isNull(notifications.readAt)))
       .returning({ id: notifications.id });
     return { ok: true, marked: rows.length };
   });
@@ -106,6 +157,8 @@ export async function myTasksFor(db: Db, user: AuthUser, onlyProjectId?: string)
           projectRows.map((p) => p.id),
         ),
         eq(workflowInstances.status, "running"),
+        // Imported reviews (#208) are not tasks here: their steps are taken in the source system.
+        isNull(reviews.external),
       ),
     )
     .orderBy(asc(workflowInstances.stepDueAt));
@@ -199,14 +252,24 @@ async function workStepRows(db: Db, projectIds: string[]) {
     .orderBy(asc(workflowInstances.stepDueAt));
 }
 
-/** Rows with `message` are rendered in the reader's language; older rows keep their stored text. */
-function toNotificationDto(r: typeof notifications.$inferSelect, lang: string): NotificationDto {
+/**
+ * Rows with `message` (key + parameters) are rendered in the reader's language; older rows, and keys
+ * no longer known (a removed module), keep their stored text.
+ */
+export function toNotificationDto(
+  r: typeof notifications.$inferSelect,
+  lang: string,
+  projectCode?: string | null,
+  projectName?: string | null,
+): NotificationDto {
   return {
     id: r.id,
     projectId: r.projectId,
+    projectCode: projectCode ?? null,
+    projectName: projectName ?? null,
     kind: r.kind,
-    title: r.message?.title ? render(lang, r.message.title) : r.title,
-    body: r.message?.body ? render(lang, r.message.body) : r.body,
+    title: renderStored(lang, r.message?.title, r.title),
+    body: r.message?.body ? renderStored(lang, r.message.body, r.body ?? "") : r.body,
     link: r.link,
     readAt: r.readAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),

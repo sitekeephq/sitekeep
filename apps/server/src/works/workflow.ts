@@ -22,6 +22,7 @@ import {
   listCode,
   resolveAttributeAssignees,
   rollupPackageStatus,
+  workPeople,
   stepOutcomeOptions,
   type OutcomeCode,
   type OutcomeKind,
@@ -35,6 +36,7 @@ import {
   type WorkflowKind,
   type WorkflowStep,
   resolveModules,
+  approvalWorkStatusTr,
 } from "@sitekeep/shared";
 import type { ProjectAccess } from "../core/security/access.js";
 import { audit } from "../core/platform/audit.js";
@@ -59,7 +61,7 @@ import {
   type TemplateSnapshot,
 } from "../db/schema.js";
 import { badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
-import { DEFAULT_LANGUAGE, intlLocale, labelFor, msg, profileLanguage, tFor } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, dateParam, intlLocale, labelFor, labelParam, msg, profileLanguage, tFor } from "../i18n/index.js";
 import { advance, isStepComplete, onBehalfOf } from "../workflow/engine.js";
 import { combineChainOutcomes, enterStep, finalLabelOf, type ChainSubmission } from "../workflow/chain.js";
 import { currentStepDelegates, enterStepDelegates, notifyDelegates, stepActing, userNameMap } from "../workflow/delegation.js";
@@ -354,7 +356,33 @@ export async function submitWork(db: Db, a: ProjectAccess, work: WorkRow, type: 
     details: { number: work.number, rev, template: snapshot.name },
   });
   await notifyStep(db, work, instance, a.user.id);
+  await notifyObservers(db, work, "infoSubmitted", a.user.id);
   if (work.parentWorkId) await rollupParent(db, work.parentWorkId, a.user.id);
+}
+
+/**
+ * People who follow a work without answering it: members of the "Bilgi" (copied) firms, watchers
+ * and co-reviewers. `except` leaves out the actor and those already notified for the same event.
+ */
+export async function workObservers(db: Db, work: WorkRow, except: readonly (string | null | undefined)[] = []): Promise<string[]> {
+  const members = await projectMemberRows(db, work.projectId);
+  const people = workPeople(work.data);
+  const ids = new Set<string>([...people.coReviewerIds, ...people.watcherIds]);
+  for (const m of members) if (m.companyId && work.ccCompanyIds.includes(m.companyId)) ids.add(m.userId);
+  for (const x of except) if (x) ids.delete(x);
+  return [...ids].filter((id) => members.some((m) => m.userId === id));
+}
+
+async function notifyObservers(db: Db, work: WorkRow, kind: "infoSubmitted" | "infoDecided", actorId: string | null, except: readonly string[] = []) {
+  const to = await workObservers(db, work, [actorId, ...except]);
+  if (!to.length) return;
+  await notify(db, to, {
+    projectId: work.projectId,
+    kind: "work.info",
+    title: msg(`works:notifications.${kind}`, { number: work.number, title: work.title }),
+    link: workLink(work.projectId, work.id),
+    actorId,
+  });
 }
 
 async function notifyStep(db: Db, work: WorkRow, instance: InstanceRow, actorId: string | null = null) {
@@ -365,7 +393,7 @@ async function notifyStep(db: Db, work: WorkRow, instance: InstanceRow, actorId:
     kind: "work.assigned",
     title: msg("works:notifications.stepAssigned", { number: work.number, title: work.title, step: step.name }),
     body: instance.stepDueAt
-      ? msg("works:notifications.due", { date: instance.stepDueAt.toLocaleDateString(intlLocale(DEFAULT_LANGUAGE)) })
+      ? msg("works:notifications.due", { date: dateParam(instance.stepDueAt) })
       : null,
     link: workLink(work.projectId, work.id),
     due: instance.stepDueAt,
@@ -503,7 +531,7 @@ export async function respondWork(db: Db, a: ProjectAccess, work: WorkRow, type:
     const label =
       finalLabelOf(tpl, instance.stepIndex, combined.code, combined.base, final) ??
       (final === combined.base ? stepOutcomeOptions(stepDef, DEFAULT_LANGUAGE).find((o) => o.code === combined.code)?.label : null) ??
-      (final === "reviewed" && type.category === "submittal" ? "Görüldü" : labelFor(DEFAULT_LANGUAGE, "outcome", final)); // i18n-ok: outcome label stored as data
+      (final === "reviewed" && type.category === "submittal" ? approvalWorkStatusTr("reviewed") : labelFor(DEFAULT_LANGUAGE, "outcome", final)); // i18n-ok: outcome label stored as data
     const answers = await tx
       .select()
       .from(workflowActions)
@@ -561,7 +589,18 @@ export async function respondWork(db: Db, a: ProjectAccess, work: WorkRow, type:
       [work.createdBy, ...(work.assigneeUserId ? [work.assigneeUserId] : []), ...actors.map((x) => x.userId!).filter(Boolean)].filter(
         (u) => u !== a.user.id,
       ),
-      { projectId: work.projectId, kind: "work.decided", title: `${work.number} "${work.title}": ${result.label}`, link, actorId: a.user.id },
+      {
+        projectId: work.projectId,
+        kind: "work.decided",
+        // A built-in outcome label is shown in each reader's language; a template's own label as written.
+        title: msg("works:notifications.decided", {
+          number: work.number,
+          title: work.title,
+          outcome: result.final && result.label === labelFor(DEFAULT_LANGUAGE, "outcome", result.final) ? labelParam("outcome", result.final) : result.label,
+        }),
+        link,
+        actorId: a.user.id,
+      },
     );
     await emitWorkflowEvent(db, {
       type: "completed",
@@ -573,6 +612,7 @@ export async function respondWork(db: Db, a: ProjectAccess, work: WorkRow, type:
       templateId: result.instance.templateId,
       actorId: a.user.id,
     });
+    await notifyObservers(db, work, "infoDecided", a.user.id);
     if (work.parentWorkId) await rollupParent(db, work.parentWorkId, a.user.id);
   } else if (result.moved) {
     await notifyStep(db, work, result.instance, a.user.id);
@@ -582,7 +622,7 @@ export async function respondWork(db: Db, a: ProjectAccess, work: WorkRow, type:
 // ---- Revise / cancel ----------------------------------------------------------------------------
 
 /** "Revize et": opens the next revision of the same work (status back to taslak, history kept). */
-export async function reviseWork(db: Db, a: ProjectAccess, work: WorkRow, type: TypeRow): Promise<void> {
+export async function reviseWork(db: Db, a: ProjectAccess, work: WorkRow, type: TypeRow): Promise<WorkRow> {
   requireEdit(work, a);
   const revs = await revisionsOf(db, work.id);
   const last = revs.at(-1);
@@ -598,6 +638,7 @@ export async function reviseWork(db: Db, a: ProjectAccess, work: WorkRow, type: 
   if (!updated) throw conflict(msg("works:errors.changedMeanwhile"));
   await addEvent(db, work.id, "revised", a.user.id, `Rev ${rev} hazırlanıyor` /* i18n-ok: event message stored as data */, { rev, from: work.status });
   if (work.parentWorkId) await rollupParent(db, work.parentWorkId, a.user.id);
+  return updated;
 }
 
 /** Cancels the running workflow (if any) and sets the work to "iptal". */
@@ -849,6 +890,23 @@ export function ballInCourt(work: WorkRow, type: TypeRow, instance: InstanceRow 
   return addressees();
 }
 
+/** Ball-in-court companies of many works at once (list columns, filters, export): one query for the instances and one for the members. */
+export async function ballCompaniesOf(
+  db: Db,
+  projectId: string,
+  rows: readonly { w: WorkRow; t: TypeRow }[],
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const open = rows.filter((x) => (x.t.category === "rfi" || x.t.category === "submittal" || x.t.category === "action" || runsWorkflow(x.t)) && !isClosed(x.t, x.w.status));
+  if (!open.length) return out;
+  const ids = [...new Set(open.map((x) => x.w.workflowInstanceId).filter((x): x is string => !!x))];
+  const instances = ids.length ? await db.select().from(workflowInstances).where(inArray(workflowInstances.id, ids)) : [];
+  const byId = new Map(instances.map((i) => [i.id, i]));
+  const members = await projectMemberRows(db, projectId);
+  for (const { w, t } of open) out.set(w.id, ballInCourt(w, t, w.workflowInstanceId ? byId.get(w.workflowInstanceId) : undefined, members));
+  return out;
+}
+
 /** The addressee companies of a work, else the company of its assignee. */
 function addresseeCompanies(work: WorkRow, members: readonly Member[]): string[] {
   if (work.toCompanyIds.length) return [...work.toCompanyIds];
@@ -896,7 +954,7 @@ export async function runWorkDueReminders(db: Db, now: Date): Promise<{ dueSoon:
       projectId: w.projectId,
       kind: kind === "overdue" ? "work.overdue" : "work.due_soon",
       title: msg(kind === "overdue" ? "works:notifications.stepOverdue" : "works:notifications.stepDueSoon", { number: w.number, step: step.name }),
-      body: msg("works:notifications.due", { date: due.toLocaleDateString(intlLocale(DEFAULT_LANGUAGE)) }),
+      body: msg("works:notifications.due", { date: dateParam(due) }),
       link: workLink(w.projectId, w.id),
       due,
     };

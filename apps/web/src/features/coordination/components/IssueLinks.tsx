@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../../shared/api/api";
 import { useLoad } from "../../../app/context/project";
 import { FilePickerDialog } from "../../works/components/WorkDialogs";
+import { SheetPreview } from "./SheetPreview";
 
 /**
  * Documents an issue is linked to (PDF markups, file versions). Editors of the issue link further
@@ -53,7 +54,7 @@ export function IssueLinks({ projectId, issueId, canEdit = false }: { projectId:
             <span>{l.kind === "markup" ? "✏️" : "📄"}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <Link
-                to={`/projects/${projectId}/view/${l.target.versionId}${l.kind === "markup" ? `?page=${l.target.page ?? 1}&markup=${l.targetId}` : ""}`}
+                to={`/projects/${projectId}/open/${l.target.versionId}${l.kind === "markup" ? `?page=${l.target.page ?? 1}&markup=${l.targetId}` : ""}`}
               >
                 {l.target.fileName}
               </Link>
@@ -62,6 +63,9 @@ export function IssueLinks({ projectId, issueId, canEdit = false }: { projectId:
                   ? t("issueLinks.markupMeta", { version: l.target.version, page: l.target.page })
                   : t("issueLinks.versionMeta", { version: l.target.version })}
               </div>
+              {l.kind === "markup" && /\.pdf$/i.test(l.target.fileName) && (
+                <SheetPreview projectId={projectId} versionId={l.target.versionId} page={l.target.page ?? 1} markupId={l.targetId} fileName={l.target.fileName} />
+              )}
             </div>
             {canEdit && l.kind === "version" && (
               <button

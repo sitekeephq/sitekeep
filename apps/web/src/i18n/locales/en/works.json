@@ -71,7 +71,18 @@
   "list": {
     "columns": {
       "type": "Type",
-      "party": "From → To"
+      "party": "From → To",
+      "ball": "Next Party",
+      "assignee": "Responsible",
+      "choose": "Columns",
+      "names": {
+        "type": "Type",
+        "party": "From → To",
+        "ball": "Next Party",
+        "assignee": "Responsible",
+        "due": "Due Date",
+        "date": "Date"
+      }
     },
     "badges": {
       "replyAwaited": "Awaiting Reply"
@@ -92,7 +103,8 @@
       "allStatuses": "All Statuses",
       "allDueDates": "All Due Dates",
       "list": "List",
-      "showCancelled": "Show Cancelled"
+      "showCancelled": "Show Cancelled",
+      "me": "Me"
     },
     "fields": {
       "quickFilter": "Quick Filter",
@@ -109,7 +121,9 @@
     "chips": {
       "search": "Search: \"{{query}}\"",
       "type": "Type: {{type}}",
-      "status": "Status: {{status}}"
+      "status": "Status: {{status}}",
+      "party": "Next party: {{name}}",
+      "assignee": "Responsible: {{name}}"
     },
     "empty": {
       "filtered": "No records match the filters.",
@@ -125,7 +139,17 @@
     "placeholder": "Search: number, subject, field…",
     "specRegisterHint": "Extract a draft submittal register from the specification PDF",
     "actions": {
-      "specRegister": "Submittal Register from Specification"
+      "specRegister": "Submittal Register from Specification",
+      "export": "Excel"
+    },
+    "bulk": {
+      "title": "Bulk edit",
+      "selectAll": "Select all",
+      "select": "Select {{number}}",
+      "selected": "{{count}} selected",
+      "apply": "Apply",
+      "clear": "Clear",
+      "done": "{{updated}} updated, {{skipped}} skipped (no permission or closed)."
     }
   },
   "hub": {
@@ -207,14 +231,18 @@
       "fromCompany": "Sender Company",
       "toIncoming": "Addressed Companies (for action)",
       "to": "For Action (recipient companies)",
-      "cc": "For Information (distribution)"
+      "cc": "For Information (distribution)",
+      "coReviewers": "Co-reviewers",
+      "watchers": "Watchers"
     },
     "options": {
       "replyRequired": "Reply Required"
     },
     "numberHint": "The number is given on saving: <mono>{{pattern}}</mono>",
-    "attachmentsHint": "Attachments are added on the detail screen after saving.",
-    "noCompanies": "No companies defined."
+    "noCompanies": "No companies defined.",
+    "coReviewersHint": "Co-reviewers advise the answering side with comments; only the firm whose turn it is gives the official answer. Watchers follow the work.",
+    "sheetPinned": "A sheet pin is attached to this record.",
+    "addAttachment": "Add an attachment"
   },
   "send": {
     "title": "Send {{number}}",
@@ -335,6 +363,12 @@
       "letter": "updated the letter text",
       "letterPdf": "official letter PDF generated: {{file}}",
       "mail": "sent an e-mail"
+    },
+    "people": {
+      "title": "Co-reviewers and watchers"
+    },
+    "externalSends": {
+      "title": "External Recipients"
     }
   },
   "letter": {
@@ -427,7 +461,8 @@
       "revise": "New Revision (Rev {{rev}})",
       "cancel": "Cancel",
       "cancelRfi": "Cancel RFI",
-      "cancelSubmittal": "Cancel Submittal"
+      "cancelSubmittal": "Cancel Submittal",
+      "reviseResubmit": "New revision and resubmit (Rev {{rev}})"
     },
     "cancel": {
       "title": "Cancel Work Item",
@@ -459,7 +494,9 @@
         "respond": "Respond"
       },
       "delegated": "on behalf of {{name}} (as delegate)"
-    }
+    },
+    "resubmitAtOnce": "Resubmit for Approval at Once",
+    "resubmitFailed": "The revision was opened but could not be submitted: {{error}}"
   },
   "meeting": {
     "title": "Meeting",

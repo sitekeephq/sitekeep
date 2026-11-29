@@ -4,7 +4,12 @@
   },
   "list": {
     "options": {
-      "allStatuses": "Tüm Durumlar"
+      "allStatuses": "Tüm Durumlar",
+      "allTemplates": "Tüm Şablonlar",
+      "allSteps": "Tüm Adımlar",
+      "allInitiators": "Herkes",
+      "allFolders": "Tüm Klasörler",
+      "allDueDates": "Tüm Terminler"
     },
     "actions": {
       "newFromDocuments": "Dokümanlardan Yeni İnceleme",
@@ -19,6 +24,30 @@
       "number": "No",
       "step": "Adım",
       "startedBy": "Başlatan"
+    },
+    "placeholder": "No, ad, şablon, adım ara…",
+    "emptyFiltered": "Filtrelere uyan inceleme yok.",
+    "emptyMine": "Sizi veya firmanızı bekleyen inceleme yok.",
+    "views": {
+      "label": "Göster",
+      "all": "Tümü",
+      "mine": "Bana Atanan"
+    },
+    "fields": {
+      "template": "Şablon",
+      "step": "Güncel Adım",
+      "initiator": "Başlatan",
+      "folder": "Klasör",
+      "due": "Termin"
+    },
+    "due": {
+      "overdue": "Termini Geçenler",
+      "week": "7 Gün İçinde",
+      "none": "Termini Yok"
+    },
+    "chips": {
+      "search": "Ara: \"{{query}}\"",
+      "field": "{{field}}: {{value}}"
     }
   },
   "detail": {
@@ -112,5 +141,19 @@
   "reassign": {
     "title": "Atananları Değiştir — {{step}}",
     "description": "Yalnızca bu incelemenin mevcut adımı değişir; şablon aynı kalır. Verilmiş yanıtlar korunur."
+  },
+  "external": {
+    "number": "ACC No. {{number}}",
+    "readOnly": "Autodesk ACC'den getirildi ({{status}}); burada salt okunur, adımları ACC'de yürütülür. SiteKeep'te kimseye bildirim ya da hatırlatma gitmez.",
+    "workflow": "iş akışı {{name}}",
+    "approvedBy": "Onaylayan",
+    "finishedAt": "Bitiş",
+    "next": "ACC'de sıradaki",
+    "steps": "ACC'deki adımlar",
+    "by": "Kim",
+    "files": "ACC'deki dosyalar ({{count}})",
+    "waiting": "Henüz SiteKeep'te olmayan dosya: {{count}}. Her biri geldiğinde bağlanır (Autodesk'ten Getir ya da klasör eşlemesi).",
+    "linked": "SiteKeep'te",
+    "fileWaiting": "Dosya Bekleniyor"
   }
 }

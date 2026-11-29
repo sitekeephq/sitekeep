@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   viewerFor,
+  viewerLabel,
   viewerPath,
   type FileDto,
   type SearchHitDto,
@@ -20,15 +21,28 @@ export type ResultScope = "folder" | "all" | "folders" | "trash";
 /** Badges for where a hit matched: Name / Attribute / Content. */
 function MatchBadges({ places }: { places?: SearchMatchPlace[] }) {
   const { t } = useTranslation("documents");
-  if (!places?.length) return null;
+  // The name match is already shown by the highlight; only the other places need a badge.
+  const shown = places?.filter((p) => p !== "name");
+  if (!shown?.length) return null;
   return (
     <>
-      {places.map((p) => (
+      {shown.map((p) => (
         <span key={p} className={`badge search-match search-match-${p}`} data-testid={`match-${p}`}>
           {t(`search.match.${p}`)}
         </span>
       ))}
     </>
+  );
+}
+
+/** The excerpt was read by OCR from a scanned page (#191 B8). */
+function OcrBadge({ hit }: { hit?: SearchHitDto }) {
+  const { t } = useTranslation("documents");
+  if (!hit?.ocr) return null;
+  return (
+    <span className="badge warn" title={t("search.ocrHint")} data-testid="snippet-ocr">
+      {t("search.ocr")}
+    </span>
   );
 }
 
@@ -42,6 +56,7 @@ function Snippet({ hit, terms }: { hit: SearchHitDto; terms: string[] }) {
           {t("search.page", { page: hit.page })}
         </span>
       ) : null}{" "}
+      <OcrBadge hit={hit} />{hit.ocr ? " " : null}
       <Highlight text={hit.snippet} terms={terms} />
     </div>
   );
@@ -93,7 +108,7 @@ export function DocsSearchResults({
   phone?: boolean;
   selecting?: boolean;
 }) {
-  const { t } = useTranslation(["documents", "common"]);
+  const { t, i18n } = useTranslation(["documents", "common"]);
   const terms = result?.terms ?? [];
   const total = result?.total ?? result?.results.length ?? 0;
   const offset = result?.offset ?? 0;
@@ -173,6 +188,7 @@ export function DocsSearchResults({
                     </Link>
                   )}
                   {hit?.page ? <span className="badge">{t("search.page", { page: hit.page })}</span> : null}
+                  <OcrBadge hit={hit} />
                 </>
               );
             }}
@@ -205,12 +221,13 @@ export function DocsSearchResults({
                 <th style={{ width: 110 }}>{t("columns.version")}</th>
                 <th style={{ width: 90 }}>{t("common:fields.size")}</th>
                 <th style={{ width: 150 }}>{scope === "trash" ? t("search.deletedAt") : t("common:fields.date")}</th>
+                <th style={{ width: 56 }} aria-label={t("common:actions.open")} />
               </tr>
             </thead>
             <tbody>
               {!result && !error && (
                 <tr>
-                  <td colSpan={6} className="muted">
+                  <td colSpan={7} className="muted">
                     {t("search.searching")}
                   </td>
                 </tr>
@@ -227,17 +244,12 @@ export function DocsSearchResults({
                     />
                   </td>
                   <td>
-                    <div className="row wrap" style={{ gap: 6 }}>
+                    <div className="search-hit-line">
                       <span>{iconFor(f.extension)}</span>
-                      <span className="search-hit-name">
+                      <span className="search-hit-name" title={f.name}>
                         <Highlight text={f.name} terms={terms} />
                       </span>
                       <MatchBadges places={f.matchedIn} />
-                      {viewerFor(f.name).kind !== "none" && scope !== "trash" && (
-                        <Link to={viewerPath(projectId, f.name, f.latest.id)} onClick={(e) => e.stopPropagation()} className="badge info">
-                          {t("common:actions.open")}
-                        </Link>
-                      )}
                     </div>
                     <Snippet hit={f} terms={terms} />
                     {Object.keys(f.attributes).length > 0 && (
@@ -251,7 +263,9 @@ export function DocsSearchResults({
                       </div>
                     )}
                   </td>
-                  <td className="muted small">{f.folderPath}</td>
+                  <td className="muted small search-hit-folder" title={f.folderPath}>
+                    {f.folderPath}
+                  </td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <button type="button" className="version-link" onClick={() => onOpenVersion(f.id)} disabled={scope === "trash"}>
                       V{f.currentVersion}
@@ -263,11 +277,22 @@ export function DocsSearchResults({
                     {formatDate(scope === "trash" && f.deletedAt ? f.deletedAt : f.latest.uploadedAt)}
                     {f.latest.uploadedByName && <div>{f.latest.uploadedByName}</div>}
                   </td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    {viewerFor(f.name).kind !== "none" && scope !== "trash" && (
+                      <Link
+                        to={viewerPath(projectId, f.name, f.latest.id)}
+                        className="small"
+                        title={t("documents:derivative.openAs", { kind: viewerLabel(viewerFor(f.name).kind, i18n.language) })}
+                      >
+                        {t("common:actions.open")}
+                      </Link>
+                    )}
+                  </td>
                 </tr>
               ))}
               {result && hits.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="muted" style={{ padding: 32, textAlign: "center" }}>
+                  <td colSpan={7} className="muted" style={{ padding: 32, textAlign: "center" }}>
                     {t("common:empty.noResults")}
                   </td>
                 </tr>

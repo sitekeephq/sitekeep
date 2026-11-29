@@ -2,6 +2,7 @@
  * Worker thread: renders one rectangle of PDF pages (the title block of a scanned sheet) to PNG with
  * pdf.js and @napi-rs/canvas, for OCR (ocr.ts). Only the rectangle is drawn, at the asked
  * resolution, capped in pixels so a large sheet cannot take the memory of the server.
+ * Sheet thumbnails (thumbnails.ts) use it too: the whole page at a fixed width, as JPEG.
  * Kept free of relative imports so Node can run it directly (also as .ts in dev/tests).
  */
 import { readFileSync } from "node:fs";
@@ -23,6 +24,12 @@ export interface RenderInput {
   maxPixels: number;
   /** Larger images embedded in the PDF are not decoded (pdf.js maxImageSize). */
   maxImagePixels: number;
+  /** Fixed image width in pixels instead of `dpi` (thumbnails); `maxPixels` still caps it. */
+  width?: number;
+  /** "jpeg" (thumbnails) or "png" (OCR, the default). */
+  format?: "png" | "jpeg";
+  /** JPEG quality 0..100. */
+  quality?: number;
 }
 
 export interface RenderedRegion {
@@ -63,7 +70,7 @@ async function run(): Promise<RenderedRegion[]> {
     const w = (req.box.x1 - req.box.x0) * base.width;
     const h = (req.box.y1 - req.box.y0) * base.height;
     if (w < 1 || h < 1) continue;
-    const scale = Math.min(input.dpi / 72, Math.sqrt(input.maxPixels / (w * h)));
+    const scale = Math.min(input.width ? input.width / w : input.dpi / 72, Math.sqrt(input.maxPixels / (w * h)));
     const cw = Math.max(1, Math.round(w * scale));
     const ch = Math.max(1, Math.round(h * scale));
     const viewport = page.getViewport({ scale, offsetX: -x0 * scale, offsetY: -y0 * scale });
@@ -72,7 +79,7 @@ async function run(): Promise<RenderedRegion[]> {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, cw, ch);
     await page.render({ canvas: canvas as never, canvasContext: ctx as never, viewport, background: "#ffffff" }).promise;
-    const png = await canvas.encode("png");
+    const png = input.format === "jpeg" ? await canvas.encode("jpeg", input.quality ?? 80) : await canvas.encode("png");
     out.push({ n: req.n, png: new Uint8Array(png), scale, x0, y0, pageWidth: base.width, pageHeight: base.height });
     page.cleanup();
   }

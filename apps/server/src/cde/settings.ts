@@ -169,6 +169,7 @@ async function validateInput(db: Db, projectId: string, input: CdeSettingsInput)
 /** Writes the given fields (others keep their value) and, when given, replaces the transition table. */
 export async function saveCdeSettings(db: Db, projectId: string, input: CdeSettingsInput): Promise<CdeSettingsDto> {
   await validateInput(db, projectId, input);
+  const before = input.containerStandardId !== undefined ? await loadCdeSettings(db, projectId) : null;
   const { transitions, ...fields } = input;
   await db.transaction(async (tx) => {
     const values = { ...fields, updatedAt: new Date() };
@@ -191,7 +192,11 @@ export async function saveCdeSettings(db: Db, projectId: string, input: CdeSetti
         );
     }
   });
-  return loadCdeSettings(db, projectId);
+  const after = await loadCdeSettings(db, projectId);
+  // The container standard names the files of folders without their own (#191 B7): read them again.
+  if (before && before.containerStandardId !== after.containerStandardId)
+    await (await import("../modules/documents/name-fields.js")).invalidateNameFields(db, projectId);
+  return after;
 }
 
 /** A settings row with the defaults for a new project (enforcement off, D-8). */

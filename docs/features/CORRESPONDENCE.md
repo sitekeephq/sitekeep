@@ -65,7 +65,7 @@ No separate module was written. Correspondence (yazışma) is already a type of 
 
 ### Email
 - **Prepare E-mail (.eml):** RFC 5322, UTF-8, multipart/mixed. To = recipient email, Cc = CC list, Subject = `<number> - <subject(s)>`. The body has a separate block for each letter language (the texts from the Odoo template), with a line between them; at the end the signature and company. The official letter PDF is attached. The file opens in the user's email program.
-- **Send E-mail:** visible only if `CDE_SMTP_URL` and `CDE_SMTP_FROM` are set (nodemailer). No real sending happens in tests.
+- **Send E-mail:** visible only if an e-mail server is set (Administration → E-mail (SMTP), or `CDE_SMTP_URL` and `CDE_SMTP_FROM`). No real sending happens in tests.
 - **Mark as Sent:** marked manually if the .eml was sent from the user's program.
 - SMTP sending or the mark fills `letter.mailSentAt` and is written to the timeline.
 

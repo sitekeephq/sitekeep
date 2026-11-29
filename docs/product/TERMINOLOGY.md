@@ -88,7 +88,7 @@ Language model prompts (the "Sor" assistant, the report dashboard generator, the
 letter rules (i → İ, ı → I: "İş Programı", "Tüm İşler"):
 
 - the left menu, group headings and "Sor…"; page and section headings (h1/h2/h3), tabs, dialog titles;
-- work type and category names ("Gelen Yazı", "Teknik Onay Kalemi"), Work (İşler) sections, status labels ("Notlu Onaylandı",
+- work type and category names ("Gelen Yazı", "Teknik Onay Kalemi"), Work (İşler) sections, status labels ("Şartlı Onaylandı",
   "Tutanak Hazırlanıyor"), quick filter and badge labels;
 - checkbox and radio button texts ("Yalnız Açık İşler", "Sistem Yöneticisi"; user decision
   10.10.2026); a description after " — " or a full stop stays in sentence case;
@@ -117,12 +117,19 @@ their value stays:
 - **Cover folder:** in new projects, transmittal covers are written to the "Gönderim formları" folder at the root. Projects that have the old
   "Transmittaller" folder at the root keep using it; no second folder is created.
 - **Built-in work types:** the name, field labels and status labels take the current default the next time the project is opened ("Transmittal"
-  / "Gönderim formu" → "Gönderim Formu", "Yazı tarihi" → "Yazı Tarihi", "Notlu onaylandı" → "Notlu Onaylandı"), but only
+  / "Gönderim formu" → "Gönderim Formu", "Yazı tarihi" → "Yazı Tarihi", "Notlu onaylandı" / "Notlu Onaylandı" → "Şartlı Onaylandı"), but only
   if they still hold the value given by the seeder. The seeder stores the name it gave in `settings.seededName`, and field and status labels in
   `settings.seededLabels` (`f:anahtar`, `s:anahtar`). For old records created without these fields, the previous
-  default is the known old name or the same words with different capitalisation (`isSeededDefaultLabel`).
+  default is the known old name or label (`BUILT_IN_WORK_TYPE_OLD_NAMES`, `BUILT_IN_OLD_LABELS` in `apps/server/src/works/work-core.ts`) or the same words with different capitalisation (`isSeededDefaultLabel`).
   If an administrator later sets a label back to its old form, that is treated as their choice and kept. Running the upgrade twice
   changes nothing.
+- **Outcome label "Notlu Onaylandı" → "Şartlı Onaylandı"** (owner's decision, 28.11.2026): the label was also stored as data, so
+  `upgradeOutcomeLabels` (`apps/server/src/workflow/outcome-label-upgrade.ts`) renames it at every server start, idempotently:
+  decided work revisions, file review results, workflow answers and completion records, work activity, and the
+  `approved_with_comments` options of workflow templates and of running/finished workflow snapshots. Only exact earlier
+  built-in values ("Notlu Onaylandı", "Notlu onaylandı", "Notlu Onay", "Notlu onay") on an `approved_with_comments` outcome change;
+  custom labels, comments, keys and English stay. Generated files (closeout packages, PDF reports), audit log entries and sent
+  notifications are not rewritten.
 - **Number patterns** are stored and do not change; existing numbers are not reissued. In new projects, RFIs are numbered with `BT`
   (`{Gönderen}_{Alıcı}_{Disiplin}_BT_{000}`), transmittals with `GF` (`{Proje}-GF-{Gönderen}-{YYYY}-{0000}`) and actions with `EYL`.
   Old projects continue with `RFI`, `TRM` and `AKS`. The "Standart" preset now writes `BT`; the "ZAVM" preset

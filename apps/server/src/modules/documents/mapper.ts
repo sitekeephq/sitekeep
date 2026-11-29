@@ -1,6 +1,7 @@
 import path from "node:path";
 import { splitExtension, type FileDto, type FileVersionDto } from "@sitekeep/shared";
 import { fileVersions, files } from "../../db/schema.js";
+import { readableJobError } from "../../jobs/readable-error.js";
 
 type FileRow = typeof files.$inferSelect;
 type VersionRow = typeof fileVersions.$inferSelect;
@@ -23,7 +24,7 @@ export function toVersionDto(v: VersionRow, names: Map<string, string>): FileVer
     uploadedAt: v.uploadedAt.toISOString(),
     comment: v.comment,
     derivativeStatus: v.derivativeStatus,
-    derivativeError: v.derivativeError,
+    derivativeError: readableJobError(v.derivativeError),
     ifcSummary: v.ifcSummary,
     ...(v.ifcKey && { ifcAvailable: true }),
     suitabilityCode: v.suitabilityCode ?? null,

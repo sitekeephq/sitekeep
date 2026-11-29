@@ -184,5 +184,23 @@
     "adminOnly": "Güncelleme denetimini yalnız sistem yöneticileri yönetir.",
     "invalid": "Değişecek bir şey yok: enabled ve/veya promptDismissed gönderin.",
     "unreachable": "Son sürüm numarası alınamadı. Ağ bağlantısını denetleyip yeniden deneyin."
+  },
+  "smtp": {
+    "errors": {
+      "host": "Geçerli bir sunucu adı veya IP adresi girin (boşluk ve şema olmadan).",
+      "port": "Port 1 ile 65535 arasında bir sayı olmalı.",
+      "control": "Satır sonu ve denetim karakterlerine burada izin verilmez.",
+      "fromAddress": "Geçerli bir gönderen e-posta adresi girin.",
+      "replyTo": "Geçerli bir Reply-To adresi girin ya da boş bırakın.",
+      "testTo": "Test için geçerli bir e-posta adresi girin.",
+      "locked": "E-posta ayarları ortam değişkeninden (CDE_SMTP_URL, CDE_SMTP_FROM) geliyor; buradan değiştirilemez.",
+      "notConfigured": "E-posta yapılandırılmamış.",
+      "timeout": "Sunucu 15 saniye içinde yanıt vermedi.",
+      "testRateLimited": "Çok fazla test e-postası. {{seconds}} saniye sonra yeniden deneyin."
+    },
+    "test": {
+      "subject": "SiteKeep test e-postası",
+      "body": "Bu, SiteKeep'ten {{host}} üzerinden gönderilen bir test e-postasıdır.\n\nBunu okuyabiliyorsanız e-posta ayarları çalışıyor. Yanıtlamanız gerekmez."
+    }
   }
 }

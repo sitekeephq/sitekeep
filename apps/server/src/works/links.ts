@@ -13,7 +13,7 @@ import { FolderTree, type ProjectAccess } from "../core/security/access.js";
 import { badRequest, notFound } from "../core/platform/http.js";
 import type { Db } from "../db/index.js";
 import { DEFAULT_LANGUAGE, msg, tFor } from "../i18n/index.js";
-import { fileVersions, files, issues, reviews, workLinks, works, workTypes } from "../db/schema.js";
+import { fileMarkups, fileVersions, files, issues, reviews, workLinks, works, workTypes } from "../db/schema.js";
 import { statusDef, viewerOf, workLink } from "./work-core.js";
 
 export type LinkRow = typeof workLinks.$inferSelect;
@@ -64,6 +64,19 @@ export async function checkLinkTarget(db: Db, a: ProjectAccess, input: LinkInput
       if (!row) throw notFound(msg("works:entities.issue"));
       return;
     }
+    case "markup": {
+      // A pin on a sheet: a published markup (or the caller's own) of a PDF version the caller may view.
+      const [row] = await db
+        .select({ m: fileMarkups, folderId: files.folderId })
+        .from(fileMarkups)
+        .innerJoin(fileVersions, eq(fileVersions.id, fileMarkups.versionId))
+        .innerJoin(files, eq(files.id, fileVersions.fileId))
+        .where(and(eq(fileMarkups.id, input.targetId), eq(files.projectId, pid), isNull(files.deletedAt)));
+      const tree = row ? await FolderTree.load(db, pid) : null;
+      if (!row || !tree || (!row.m.published && row.m.authorId !== a.user.id) || !tree.byId.has(row.folderId) || !can(tree.permission(a.principal, row.folderId).level, "view"))
+        throw notFound(msg("works:entities.markup"));
+      return;
+    }
     case "work": {
       if (input.targetId === selfId) throw badRequest(msg("works:errors.linkToSelf"));
       const [row] = await db.select().from(works).where(and(eq(works.id, input.targetId), eq(works.projectId, pid)));
@@ -92,6 +105,14 @@ export async function resolveLinks(
         .from(fileVersions)
         .innerJoin(files, eq(files.id, fileVersions.fileId))
         .where(inArray(fileVersions.id, ids("file_version")))
+    : [];
+  const markupRows = ids("markup").length
+    ? await db
+        .select({ m: fileMarkups, f: files })
+        .from(fileMarkups)
+        .innerJoin(fileVersions, eq(fileVersions.id, fileMarkups.versionId))
+        .innerJoin(files, eq(files.id, fileVersions.fileId))
+        .where(inArray(fileMarkups.id, ids("markup")))
     : [];
   const reviewRows = ids("review").length ? await db.select().from(reviews).where(inArray(reviews.id, ids("review"))) : [];
   const issueRows = ids("issue").length ? await db.select().from(issues).where(inArray(issues.id, ids("issue"))) : [];
@@ -125,6 +146,15 @@ export async function resolveLinks(
           version: x.v.version,
           fileId: x.f.id,
           revision: revisionOf(x.f.attributes),
+          missing: !!x.f.deletedAt,
+        };
+    } else if (r.kind === "markup") {
+      const x = markupRows.find((v) => v.m.id === r.targetId);
+      if (x)
+        target = {
+          label: t("works:links.markup", { file: x.f.name, page: x.m.page }),
+          link: projectPath(pid, `view/${x.m.versionId}?page=${x.m.page}&markup=${x.m.id}`),
+          fileId: x.f.id,
           missing: !!x.f.deletedAt,
         };
     } else if (r.kind === "review") {

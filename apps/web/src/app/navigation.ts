@@ -32,7 +32,9 @@ const CORE_NAV: { titleKey: ShellKey; items: CoreNavItem[] }[] = [
     titleKey: "projectNav.groups.planning",
     items: [
       { to: "locations", labelKey: "projectNav.items.locations", icon: "pin" },
+      { to: "assets", labelKey: "projectNav.items.assets", icon: "layers" },
       { to: "reports", labelKey: "projectNav.items.reports", icon: "chart" },
+      { to: "bridges", labelKey: "projectNav.items.bridges", icon: "link" },
       { to: "spec", labelKey: "projectNav.items.spec", icon: "doc", module: "manage" },
     ],
   },

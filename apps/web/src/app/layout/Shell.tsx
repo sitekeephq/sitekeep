@@ -3,10 +3,13 @@ import { Link, Outlet } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PRIVACY_CHANGED_EVENT, privacyApi } from "../../shared/api/api-privacy";
 import { useAuth } from "../context/auth";
+import { prefetchCommonPages } from "../routes/pages";
 import { TopBar } from "./TopBar";
 
 export function Shell() {
   const { user } = useAuth();
+  // After the first paint, the most used pages are fetched in the background (#206).
+  useEffect(() => prefetchCommonPages(), []);
 
   return (
     <div className="app">

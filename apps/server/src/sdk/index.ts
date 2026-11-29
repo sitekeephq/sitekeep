@@ -8,6 +8,8 @@ import "../app/fastify-types.js";
 
 // Module contract and cross-module capabilities
 export { defineServerModule, type DevRunner, type ReminderCounts, type ServerModule, type TaskSource } from "./module.js";
+// Set-up wizard steps of a module (SDK 0.23.0): ServerModule.projectSetup
+export type { ProjectSetupApplyContext, ProjectSetupContext, ProjectSetupExtension, ProjectSetupOutcome } from "./module.js";
 export {
   capability,
   provideCapability,
@@ -29,6 +31,8 @@ export * from "./schema.js";
 // HTTP errors, audit, access
 export { HttpError, badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
 export { audit } from "../core/platform/audit.js";
+// ISO 19650 state of a folder, own or inherited (SDK 0.23.0)
+export { cdeStateOf } from "../cde/state.js";
 export { FolderTree, isUuid, projectAccess, requireAction, requireProjectAdmin, userNames, type AuthUser, type ProjectAccess } from "../core/security/access.js";
 export { projectModules, requireModule } from "../projects/modules.js";
 

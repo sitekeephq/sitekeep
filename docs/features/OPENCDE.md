@@ -221,8 +221,8 @@ versions are reached through `document_versions`).
   access tokens are suspended: requests with them get `403 access_suspended`. Nothing is deleted; they
   work again when the switch is turned off ([privacy](PRIVACY.md#turn-off-all-external-connections)).
 - Failed requests to `/oauth2/token` and `/oauth2/revoke` are limited per IP: 20 errors in 10 minutes, then `429` + `Retry-After`.
-  The counter is in memory, per server process. Behind a reverse proxy (nginx, IIS) all requests come from the proxy's IP;
-  in that case the limit is shared by everyone. If needed, the Fastify `trustProxy` setting must be enabled separately.
+  The counter is in memory, per server process. Behind a reverse proxy the client IP comes from `X-Forwarded-For` of a
+  trusted proxy (`CDE_TRUST_PROXY`, [reverse proxy](../onprem/reverse-proxy.md)).
 - Audit log: `oauth.authorize`, `oauth.consent_granted`, `oauth.consent_denied`, `oauth.token_issued`,
   `oauth.token_refreshed`, `oauth.token_failed`, `oauth.code_reused`, `oauth.refresh_reused`, `oauth.revoked`,
   `oauth.client_*`. The details contain no secret values.

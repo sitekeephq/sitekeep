@@ -26,9 +26,15 @@
 .sheet-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px; }
 .sheet-card.selected { outline: 2px solid var(--primary); }
 .sheet-card-check { position: absolute; top: 16px; left: 16px; z-index: 1; }
-.sheet-card-link { display: flex; flex-direction: column; gap: 4px; color: var(--text); text-decoration: none; }
+.sheet-card { min-width: 0; }
+.sheet-card-link { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text); text-decoration: none; }
 .sheet-card-link:hover .sheet-number { color: var(--primary); }
-.sheet-number { font-size: 14px; }
+.sheet-number { font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheets-table { table-layout: auto; }
+.sheets-table th, .sheets-table td { vertical-align: top; }
+.sheets-table td:nth-child(3) { min-width: 240px; max-width: 480px; overflow-wrap: anywhere; }
+.sheets-table td:nth-child(2) { white-space: nowrap; }
+.sheets-table td:nth-child(7) { white-space: nowrap; }
 .sheet-title { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .sheet-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
 .sheet-thumb {
@@ -36,6 +42,9 @@
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; overflow: hidden;
 }
 .sheet-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.sheet-thumb-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; color: var(--muted); font-size: 22px; }
+.sheet-thumb-placeholder.loading { opacity: .7; }
+.sheet-thumb-placeholder .sheet-thumb-format { font-size: 12px; }
 .sheet-thumb-format { color: var(--muted); font-weight: 600; letter-spacing: .05em; }
 .sheets-table tr.selected td, .sheets-history tr.selected td { background: var(--primary-soft); }
 .sheet-detail { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 20px; }
@@ -72,3 +81,7 @@
   .sheet-detail { grid-template-columns: 1fr; }
   .titleblock-editor { grid-template-columns: 1fr; }
 }
+.sheets-pending { padding: 10px 12px; gap: 8px; align-items: center; margin-bottom: 12px; border-color: var(--warn, #f79009); }
+.sheet-card .sheet-full-number { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheets-check-group { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px; }
+.sheets-check-group input { min-width: 0; width: 100%; }

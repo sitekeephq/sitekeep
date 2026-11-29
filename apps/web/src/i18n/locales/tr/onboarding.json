@@ -1,5 +1,6 @@
 {
   "tour": {
+    "navigateNote": "Tur sizi Bugün sayfasına götürecek; devam etmek için İleri'ye basın.",
     "label": "Ürün turu",
     "progress": "{{current}} / {{total}}",
     "actions": {
@@ -70,6 +71,96 @@
       "viewerHud": {
         "title": "Sahne araçları",
         "body": "Sığdır, sorun aç, iş programı (4D) ve Modele Sor bu çubukta. Tur bitti; Atla ile de kapatabilirsiniz."
+      }
+    }
+  },
+  "pageTour": {
+    "start": "? Sayfa Turu",
+    "again": "? Turu Tekrarla",
+    "label": "Sayfa turu",
+    "progress": "{{n}} / {{total}}",
+    "next": "İleri",
+    "back": "Geri",
+    "done": "Bitir",
+    "nothing": "Bu sayfada gösterilecek bir şey bulunamadı.",
+    "common": {
+      "create": {
+        "title": "Yeni kayıt"
+      },
+      "filters": {
+        "title": "Arama ve filtreler",
+        "body": "Listeyi burada daraltın. Filtreler adres çubuğunda kalır; bağlantıyı paylaşan kişi aynı listeyi görür."
+      },
+      "list": {
+        "title": "Liste"
+      }
+    },
+    "works": {
+      "title": "İşler",
+      "body": "Projenin bütün iş akışları (yazışma, bilgi talebi, teknik onay, toplantı…) tek listede. Sıradaki taraf ve sorumlu sütunları topun kimde olduğunu gösterir.",
+      "create": "Yeni iş buradan açılır: türü seçin, alıcıları ve son tarihi girin.",
+      "list": "Satıra tıklayınca ayrıntı yan panelde açılır; sayfadan ayrılmazsınız."
+    },
+    "issues": {
+      "title": "Sorunlar",
+      "body": "Sahada, modelde ve paftalarda açılan sorunlar. Durum, öncelik, atanan ve konum burada izlenir.",
+      "create": "Yeni sorunu buradan açın; fotoğraf, konum ve atanan kişi ekleyebilirsiniz.",
+      "list": "Sorunu açmak için satıra tıklayın; modeldeki ya da paftadaki işaretine oradan gidersiniz."
+    },
+    "reviews": {
+      "title": "İncelemeler",
+      "body": "Dokümanların onay zincirleri. Size atanan adımlar ve bekleyen incelemeler buradadır.",
+      "create": "Yeni inceleme bir veya daha çok dosya için başlatılır.",
+      "list": "Her satır bir incelemedir; adımlara ve kararlara ayrıntıdan ulaşılır."
+    },
+    "sheets": {
+      "title": "Paftalar",
+      "body": "PDF setlerinden okunan paftalar: numara, ad, revizyon ve uygunluk.",
+      "create": "Yeni pafta setini buradan ekleyin; antetler otomatik okunur.",
+      "list": "Paftayı açmak için tıklayın; kart ve liste görünümü arasında geçebilirsiniz."
+    },
+    "deliveryPlan": {
+      "title": "Teslim Planı",
+      "body": "Bilgi teslim planı (MIDP/TIDP): hangi dokümanın kim tarafından ne zaman teslim edileceği.",
+      "create": "Yeni teslim kalemi ya da kilometre taşı buradan eklenir.",
+      "list": "Geciken kalemler işaretlenir; satırdan ilgili dosyaya gidilir."
+    },
+    "coordination": {
+      "title": "Koordinasyon",
+      "body": "Model setleri, çakışma testleri ve bilgi gereksinimi (IDS) kontrolleri.",
+      "create": "Yeni model seti ya da test buradan oluşturulur.",
+      "list": "Bir seti görüntüleyicide açın ya da test sonuçlarına geçin."
+    },
+    "reports": {
+      "title": "Raporlar",
+      "body": "Her alan için hazır listeler ve CSV çıktısı.",
+      "create": "Yeni rapor ya da pano buradan oluşturulur.",
+      "list": "Bir raporu açıp filtreleyin, dışa aktarın."
+    },
+    "files": {
+      "tree": {
+        "title": "Klasörler",
+        "body": "Projenin klasör ağacı. Klasör aramak ve ağacı genişletmek için kenarı sürükleyin."
+      },
+      "upload": {
+        "title": "Yükleme",
+        "body": "Dosya ya da klasör yükleyin; adlandırma kuralı yüklemeden önce denetlenir."
+      },
+      "toolbar": "Arama, filtreler ve toplu işlemler burada.",
+      "list": "Dosyalar ve sürümleri. Satıra tıklayınca ayrıntı panelde açılır; sağ tık menüsü sık işlemleri sunar."
+    },
+    "viewer": {
+      "models": {
+        "title": "Modeller",
+        "body": "Görüntülemek istediğiniz modelleri işaretleyin; birden fazlası birlikte açılır."
+      },
+      "hud": {
+        "title": "Araç çubuğu",
+        "body": "Sığdır, sorun açma, işaretlemeler, model ağacı, arama, kayıtlı görünümler ve 2B/3B bölünmüş görünüm."
+      },
+      "tools": {
+        "title": "Görünüm araçları",
+        "body": "Yörünge ve yürüme, kesit, ölçüm ve görünürlük araçları; küp ile hazır bakış yönleri."
       }
     }
   }

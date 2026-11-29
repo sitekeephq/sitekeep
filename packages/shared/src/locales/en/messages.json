@@ -51,6 +51,7 @@
   },
   "attributes": {
     "required": "\"{{name}}\" is required.",
+    "notDefined": "\"{{name}}\" is not an attribute defined for this folder. The project administrator turned free-form attributes off.",
     "notAnOption": "\"{{value}}\" is not a valid option for \"{{name}}\". Allowed values: {{options}}.",
     "date": "\"{{name}}\" must be a valid date (YYYY-MM-DD), not \"{{value}}\".",
     "number": "\"{{name}}\" must be a number, not \"{{value}}\".",
@@ -365,7 +366,7 @@
     "lost_other": "The earlier parameter change is missing from this version: {{title}} ({{count}} elements)"
   },
   "privacy": {
-    "statement": "This server does not send data out on its own; there is no telemetry."
+    "statement": "This server does not send data out on its own and collects no product usage data (telemetry). Data goes to an external AI provider only for projects an administrator has explicitly allowed, and only while that is allowed."
   },
   "register": {
     "typeEmpty": "Type is empty.",

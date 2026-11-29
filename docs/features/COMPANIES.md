@@ -24,10 +24,24 @@ filing a received document, form flows, the AI assistant).
 
 The user directory (`GET /api/v1/users`) follows the same rule. System administrators and auditors
 see everyone; anyone else sees the active people who share an active project with them, and
-themselves. A project administrator therefore picks people from their own projects in **Project
-Settings → Members**; anyone else is added by exact e-mail address in **Invite by E-mail** (an
-existing account is added at once, an unknown address gets an invitation). There is no search over
-other people's names or addresses.
+themselves.
+
+**Add Member picker** (`GET /api/v1/projects/:pid/member-candidates?q=&limit=`, project administrators
+only). Sharing a project is not enough here: someone who works on several customers' projects would
+otherwise list every customer's people in each project (#206). Whom a project administrator may pick
+is set in **Administration → Users → People to pick when adding members** (`memberPickerScope` of
+`GET/PUT /api/v1/admin/invitations`):
+
+| Scope | Listed |
+|---|---|
+| `company` (default) | active people of the administrator's own company |
+| `projects` | also the members of the other projects they administer |
+| `everyone` | every active account (names and e-mails of all customers) |
+
+System administrators always pick from everyone. People already on the project and disabled accounts
+are left out; `q` searches name and e-mail within the scope, at most 200 rows (`truncated` says there
+are more). Anyone else is added by the **exact e-mail address** (the answer is only "added" or "no such
+user") or invited in **Invite by E-mail**. There is no search over other people's names or addresses.
 
 ## Companies on a project
 

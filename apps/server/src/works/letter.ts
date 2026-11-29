@@ -220,6 +220,15 @@ export interface LetterMailer {
   from: string;
   /** SMTP server host[:port] (no credentials), for the outbound registry; tests' jsonTransport has none. */
   host?: string;
+  /** Reply-To header of every mail sent through it (Administration → E-mail), when set. */
+  replyTo?: string;
+}
+
+/** A mailer, or a function that returns the one in force now (the holder in mail/mailer.ts, read at send time). */
+export type MailerSource = LetterMailer | null | undefined | (() => LetterMailer | null | undefined);
+
+export function resolveMailer(source: MailerSource): LetterMailer | null {
+  return (typeof source === "function" ? source() : source) ?? null;
 }
 
 export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): LetterMailer | null {
@@ -227,6 +236,31 @@ export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): LetterMaile
   const from = env.CDE_SMTP_FROM?.trim();
   if (!url || !from) return null;
   return { transport: nodemailer.createTransport(url), from, host: hostOf(url) };
+}
+
+/** A mailer from explicit settings (Administration → E-mail); nodemailer stays in this file (privacy registry rule). */
+export function mailerFromSettings(c: {
+  host: string;
+  port: number;
+  security: "none" | "starttls" | "ssl";
+  auth: { user: string; pass: string } | null;
+  from: string;
+  replyTo?: string;
+  /** Connect / greeting / socket time limits in ms. */
+  timeouts: { connection: number; socket: number };
+}): LetterMailer {
+  const transport = nodemailer.createTransport({
+    host: c.host,
+    port: c.port,
+    secure: c.security === "ssl",
+    requireTLS: c.security === "starttls",
+    ignoreTLS: c.security === "none",
+    ...(c.auth ? { auth: c.auth } : {}),
+    connectionTimeout: c.timeouts.connection,
+    greetingTimeout: c.timeouts.connection,
+    socketTimeout: c.timeouts.socket,
+  });
+  return { transport, from: c.from, host: `${c.host}:${c.port}`, ...(c.replyTo ? { replyTo: c.replyTo } : {}) };
 }
 
 export interface LetterMail {
@@ -279,7 +313,7 @@ export async function sendLetterMail(mailer: LetterMailer, m: LetterMail): Promi
     "eposta",
     mailer.host ?? "localhost",
     { connection: "smtp", method: "SMTP", bytesOut: Buffer.byteLength(m.text) + m.attachment.content.length },
-    () => mailer.transport.sendMail({ ...nodemailerMessage(m), from: m.from || mailer.from }),
+    () => mailer.transport.sendMail({ ...nodemailerMessage(m), from: m.from || mailer.from, ...(mailer.replyTo ? { replyTo: mailer.replyTo } : {}) }),
     (r) => {
       const size = (r as unknown as { messageSize?: unknown }).messageSize;
       return { bytesOut: typeof size === "number" ? size : null };

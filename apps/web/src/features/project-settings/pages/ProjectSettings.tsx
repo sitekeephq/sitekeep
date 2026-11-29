@@ -18,8 +18,12 @@ import { useAuth } from "../../../app/context/auth";
 import { useLoad, useProject } from "../../../app/context/project";
 import { useAsk } from "../../../shared/ui/Ask";
 import { Dialog } from "../../../shared/ui/Dialog";
+import { CsvImportDialog } from "../../../shared/ui/CsvImportDialog";
+import { invitationsApi } from "../../../shared/api/api-invitations";
 import { WorkflowTemplates } from "./WorkflowTemplates";
+import { AutoReviewRules } from "./AutoReviewRules";
 import { WorkTypesSettings } from "./WorkTypes";
+import { IssueFieldsSettings } from "./IssueFieldsSettings";
 
 import { AttributeSettings } from "./ProjectSettingsDocs";
 
@@ -27,6 +31,7 @@ import { webCapability } from "../../../sdk/capabilities";
 import { RoleChip, RolesSettings } from "./ProjectSettingsRoles";
 import { MemberInvitations } from "./MemberInvitations";
 import { ProjectCompaniesSection } from "./ProjectCompaniesSection";
+import { MenuAccessSettings } from "./ProjectSettingsMenu";
 import { LocationsPage } from "./Locations";
 import { CdeSettings } from "./ProjectSettingsCde";
 import { AuditLog } from "./ProjectAuditLog";
@@ -103,7 +108,12 @@ export function ProjectSettingsPage() {
       </div>
       {tab === "uyeler" && <Members />}
       {tab === "roller" && <RolesSettings advanced={advanced} />}
-      {tab === "moduller" && <ModulesSettings />}
+      {tab === "moduller" && (
+        <div className="stack">
+          <ModulesSettings />
+          <MenuAccessSettings />
+        </div>
+      )}
       {tab === "konumlar" && <LocationsPage embedded />}
       {tab === "sablon" && <TemplateExport />}
       {tab === "yapay-zeka" && ProjectAiSettings && <ProjectAiSettings />}
@@ -114,7 +124,9 @@ export function ProjectSettingsPage() {
           <EmailNotificationsCard projectId={project.id} />
         </div>
       )}
+      {tab === "otomatik-inceleme" && <AutoReviewRules />}
       {tab === "is-tipleri" && <WorkTypesSettings />}
+      {tab === "sorun-alanlari" && <IssueFieldsSettings />}
       {tab === "oznitelikler" && <AttributeSettings />}
       {tab === "cde" && <CdeSettings />}
       {tab === "aktivite" && <AuditLog />}
@@ -183,12 +195,45 @@ function Members() {
   const { confirm } = useAsk();
   const project = useProject();
   const { data: members, error, reload } = useLoad(() => api.members(project.id), [project.id]);
-  const { data: users } = useLoad(() => api.users(), []);
+  // Only the people the server lets this administrator pick (#206: the picker listed every account).
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const { data: picker, reload: reloadPicker } = useLoad(() => api.memberCandidates(project.id, query), [project.id, query]);
+  const [typedEmail, setTypedEmail] = useState("");
   const { data: companies, reload: reloadCompanies } = useLoad(() => api.projectCompanies(project.id), [project.id]);
   const { data: roles, reload: reloadRoles } = useLoad(() => api.roles(project.id), [project.id]);
   const [email, setEmail] = useState("");
   const [roleId, setRoleId] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [fCompany, setFCompany] = useState("");
+  const [fRole, setFRole] = useState("");
+  const [fState, setFState] = useState<"" | "pending" | "admin">("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkCompany, setBulkCompany] = useState("");
+  const [bulkRole, setBulkRole] = useState("");
+  const [csvInvite, setCsvInvite] = useState(false);
+  const shown = (members ?? []).filter((m) => {
+    const q = memberSearch.trim().toLocaleLowerCase();
+    if (q && !`${m.name} ${m.email}`.toLocaleLowerCase().includes(q)) return false;
+    if (fCompany && m.companyId !== fCompany) return false;
+    if (fRole && !m.roleIds?.includes(fRole)) return false;
+    if (fState === "pending" && !m.pending) return false;
+    if (fState === "admin" && !m.isProjectAdmin) return false;
+    return true;
+  });
+  const chosen = shown.filter((m) => selected.has(m.userId));
+  const allShownSelected = shown.length > 0 && chosen.length === shown.length;
+  const toggle = (id: string) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const memberIds = new Set(members?.map((m) => m.userId));
   const viewerRole = roles?.find((r) => r.name === "Görüntüleyici"); // i18n-ok: built-in role name (data)
   const chosenRole = roles?.find((r) => r.id === roleId) ?? viewerRole;
@@ -200,17 +245,120 @@ function Members() {
       await fn();
       reload();
       reloadCompanies();
+      reloadPicker();
     } catch (e) {
       setMsg((e as Error).message);
     }
   }
+  const addEmail = typedEmail.trim().toLowerCase() || email;
 
   return (
     <div className="card">
       {error && <p className="error">{error}</p>}
+      <div className="row wrap" style={{ marginBottom: 8 }}>
+        <input
+          type="search"
+          style={{ flex: 1, minWidth: 200 }}
+          value={memberSearch}
+          onChange={(e) => setMemberSearch(e.target.value)}
+          placeholder={t("members.search")}
+          aria-label={t("members.search")}
+        />
+        <select value={fCompany} onChange={(e) => setFCompany(e.target.value)} aria-label={t("members.filter.company")}>
+          <option value="">{t("members.filter.company")}</option>
+          {companies?.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <select value={fRole} onChange={(e) => setFRole(e.target.value)} aria-label={t("members.filter.role")}>
+          <option value="">{t("members.filter.role")}</option>
+          {roles?.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+        <select value={fState} onChange={(e) => setFState(e.target.value as "" | "pending" | "admin")} aria-label={t("members.filter.state")}>
+          <option value="">{t("members.filter.state")}</option>
+          <option value="pending">{t("members.filter.pending")}</option>
+          <option value="admin">{t("members.filter.admin")}</option>
+        </select>
+        <button onClick={() => setCsvInvite(true)}>{t("members.csv.open")}</button>
+      </div>
+      <label className="row" style={{ gap: 6, marginBottom: 8, fontSize: 13 }}>
+        <input
+          type="checkbox"
+          style={{ width: "auto" }}
+          aria-label={t("members.bulk.selectAll")}
+          checked={allShownSelected}
+          onChange={() => setSelected(allShownSelected ? new Set() : new Set(shown.map((m) => m.userId)))}
+        />
+        {t("members.bulk.selectAllText")}
+      </label>
+      {chosen.length > 0 && (
+        <div className="row wrap notice" role="region" aria-label={t("members.bulk.label")} style={{ marginBottom: 8 }}>
+          <strong>{t("members.bulk.selected", { count: chosen.length })}</strong>
+          <select value={bulkCompany} onChange={(e) => setBulkCompany(e.target.value)} aria-label={t("members.bulk.company")}>
+            <option value="">{t("members.bulk.company")}</option>
+            {companies?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <button
+            disabled={!bulkCompany}
+            onClick={() =>
+              void act(async () => {
+                for (const m of chosen) await api.updateMember(project.id, m.userId, { companyId: bulkCompany });
+                setBulkCompany("");
+              })
+            }
+          >
+            {t("members.bulk.setCompany")}
+          </button>
+          <select value={bulkRole} onChange={(e) => setBulkRole(e.target.value)} aria-label={t("members.bulk.role")}>
+            <option value="">{t("members.bulk.role")}</option>
+            {roles?.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          <button
+            disabled={!bulkRole}
+            onClick={() =>
+              void act(async () => {
+                for (const m of chosen) if (!m.roleIds?.includes(bulkRole)) await api.addRoleMember(project.id, bulkRole, m.userId);
+                reloadRoles();
+              })
+            }
+          >
+            {t("members.bulk.addRole")}
+          </button>
+          <button
+            disabled={!bulkRole}
+            onClick={() =>
+              void act(async () => {
+                for (const m of chosen) if (m.roleIds?.includes(bulkRole)) await api.removeRoleMember(project.id, bulkRole, m.userId);
+                reloadRoles();
+              })
+            }
+          >
+            {t("members.bulk.removeRole")}
+          </button>
+          <div className="spacer" />
+          <button className="ghost" onClick={() => setSelected(new Set())}>
+            {t("members.bulk.clear")}
+          </button>
+        </div>
+      )}
       <table className="phone-cards">
         <thead>
           <tr>
+            <th style={{ width: 32 }} />
             <th>{t("members.columns.name")}</th>
             <th>{t("members.columns.email")}</th>
             <th style={{ width: 220 }}>{t("members.columns.company")}</th>
@@ -220,8 +368,17 @@ function Members() {
           </tr>
         </thead>
         <tbody>
-          {members?.map((m) => (
+          {shown.map((m) => (
             <tr key={m.userId}>
+              <td className="pc-inline">
+                <input
+                  type="checkbox"
+                  style={{ width: "auto" }}
+                  aria-label={t("members.bulk.selectOne", { name: m.name })}
+                  checked={selected.has(m.userId)}
+                  onChange={() => toggle(m.userId)}
+                />
+              </td>
               <td className="pc-title">
                 {m.name}
                 {m.pending && (
@@ -283,24 +440,50 @@ function Members() {
         </tbody>
       </table>
       <h3 style={{ marginTop: 16 }}>{t("members.add.heading")}</h3>
-      <div className="row wrap">
-        <select style={{ flex: 1, minWidth: 240 }} value={email} onChange={(e) => setEmail(e.target.value)}>
-          <option value="">{t("members.add.options.chooseUser")}</option>
-          {users
-            ?.filter((u) => !memberIds.has(u.id))
+      <div className="row wrap" data-testid="member-picker" data-scope={picker?.scope}>
+        {(picker?.truncated || query) && (
+          <input
+            type="search"
+            style={{ flex: 1, minWidth: 180 }}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("members.add.searchPlaceholder")}
+            aria-label={t("members.add.searchPlaceholder")}
+          />
+        )}
+        <select
+          style={{ flex: 1, minWidth: 240 }}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          aria-label={t("members.add.options.chooseUser")}
+          disabled={!!typedEmail.trim()}
+        >
+          <option value="">{picker && !picker.candidates.length ? t("members.add.options.noneInScope") : t("members.add.options.chooseUser")}</option>
+          {picker?.candidates
+            .filter((u) => !memberIds.has(u.id))
             .map((u) => (
               <option key={u.id} value={u.email}>
                 {u.name} ({u.email})
               </option>
             ))}
         </select>
+        <input
+          type="email"
+          style={{ flex: 1, minWidth: 220 }}
+          value={typedEmail}
+          onChange={(e) => setTypedEmail(e.target.value)}
+          placeholder={t("members.add.emailPlaceholder")}
+          aria-label={t("members.add.emailPlaceholder")}
+          data-testid="member-add-email"
+        />
         <select
           style={{ minWidth: 180 }}
           value={effectiveRoleId}
           onChange={(e) => setRoleId(e.target.value)}
           aria-label={t("members.add.roleLabel")}
         >
-          {(roles ?? []).map((r) => (
+          {/* Task teams stand for a firm; only real roles are offered here. */}
+          {(roles ?? []).filter((r) => r.kind !== "task_team").map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}
             </option>
@@ -308,15 +491,16 @@ function Members() {
         </select>
         <button
           className="primary"
-          disabled={!email || !effectiveRoleId}
+          disabled={!addEmail || !effectiveRoleId}
           onClick={() =>
             void act(async () => {
               await api.addMember(project.id, {
-                email,
+                email: addEmail,
                 isProjectAdmin: chosenRole?.name === "Yönetici", // i18n-ok: built-in role name (data)
                 roleId: effectiveRoleId,
               });
               setEmail("");
+              setTypedEmail("");
               reloadRoles();
             })
           }
@@ -324,7 +508,7 @@ function Members() {
           {t("common:actions.add")}
         </button>
       </div>
-      <p className="muted small">{t("members.add.hint")}</p>
+      <p className="muted small">{t(`members.add.hintScope.${picker?.scope ?? "company"}`)}</p>
       {msg && <p className="error">{msg}</p>}
       <MemberInvitations
         projectId={project.id}
@@ -335,7 +519,26 @@ function Members() {
           reloadRoles();
         }}
       />
-      <ProjectCompaniesSection companies={companies ?? []} onChanged={reloadCompanies} />
+      <ProjectCompaniesSection companies={companies ?? []} loading={!companies} membersWithoutCompany={members?.filter((m) => !m.companyId).length ?? 0} onChanged={reloadCompanies} />
+      {csvInvite && (
+        <CsvImportDialog
+          title={t("members.csv.title")}
+          hint={t("members.csv.hint")}
+          actionLabel={(n) => t("members.csv.action", { count: n })}
+          options={{ companies: companies ?? [], roles: (roles ?? []).filter((r) => r.kind !== "task_team") }}
+          onRun={async (row) => {
+            await invitationsApi.invite(project.id, {
+              email: row.email,
+              ...(row.name ? { name: row.name } : {}),
+              ...(row.companyId ? { companyId: row.companyId } : {}),
+              roleIds: row.roleIds,
+            });
+            reload();
+            reloadRoles();
+          }}
+          onClose={() => setCsvInvite(false)}
+        />
+      )}
     </div>
   );
 }

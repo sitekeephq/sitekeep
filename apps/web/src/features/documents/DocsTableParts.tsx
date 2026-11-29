@@ -97,7 +97,8 @@ export function DescriptionCell({
 
 export function FolderRow({
   folder,
-  extraColumns,
+  shown,
+  defs,
   checked,
   onToggle,
   onOpen,
@@ -105,7 +106,9 @@ export function FolderRow({
   onSaveDescription,
 }: {
   folder: FolderDto;
-  extraColumns: number;
+  /** Whether a column of the list is switched on. */
+  shown(key: string): boolean;
+  defs: EffectiveAttributeDto[];
   checked: boolean;
   onToggle(): void;
   onOpen(): void;
@@ -114,6 +117,8 @@ export function FolderRow({
 }) {
   const { t } = useTranslation(["documents", "common"]);
   const label = useLabel();
+  // The columns between version and status hold nothing for a folder: one cell spans the ones that are on.
+  const blank = [...defs.map((d) => `attr:${d.id}`), "size", "user", "date", "approval"].filter(shown).length;
   return (
     <tr className="clickable" data-tour-folder={folder.name} onClick={onOpen}>
       <td className="sticky-col sticky-check" onClick={(e) => e.stopPropagation()}>
@@ -127,12 +132,14 @@ export function FolderRow({
           <span className="name-text">{folder.name}</span>
         </span>
       </td>
-      <td onClick={(e) => e.stopPropagation()}>
-        <DescriptionCell value={folder.description ?? null} canEdit={canEdit} onSave={onSaveDescription} />
-      </td>
-      <td className="muted">--</td>
-      <td colSpan={4 + extraColumns} />
-      <td>{folder.state && <span className="badge info">{folder.stateLabel ?? label("folderState", folder.state)}</span>}</td>
+      {shown("description") && (
+        <td onClick={(e) => e.stopPropagation()}>
+          <DescriptionCell value={folder.description ?? null} canEdit={canEdit} onSave={onSaveDescription} />
+        </td>
+      )}
+      {shown("version") && <td className="muted">--</td>}
+      {blank > 0 && <td colSpan={blank} />}
+      {shown("status") && <td>{folder.state && <span className="badge info">{folder.stateLabel ?? label("folderState", folder.state)}</span>}</td>}
     </tr>
   );
 }
@@ -142,10 +149,12 @@ export function FilterRow({
   defs,
   filters,
   onChange,
+  shown = () => true,
 }: {
   defs: EffectiveAttributeDto[];
   filters: Record<string, string>;
   onChange(f: Record<string, string>): void;
+  shown?(key: string): boolean;
 }) {
   const { t } = useTranslation(["documents", "common"]);
   const set = (k: string, v: string) => onChange({ ...filters, [k]: v });
@@ -161,12 +170,13 @@ export function FilterRow({
     <tr>
       {cell("check")}
       {cell("name", <input placeholder={t("filters.nameContains")} value={filters.__name ?? ""} onChange={(e) => set("__name", e.target.value)} />)}
-      {cell(
-        "description",
-        <input placeholder={t("filters.descriptionContains")} value={filters.__description ?? ""} onChange={(e) => set("__description", e.target.value)} />,
-      )}
-      {cell("version")}
-      {defs.map((d) =>
+      {shown("description") &&
+        cell(
+          "description",
+          <input placeholder={t("filters.descriptionContains")} value={filters.__description ?? ""} onChange={(e) => set("__description", e.target.value)} />,
+        )}
+      {shown("version") && cell("version")}
+      {defs.filter((d) => shown(`attr:${d.id}`)).map((d) =>
         cell(
           d.id,
           d.type === "list" ? (
@@ -183,18 +193,19 @@ export function FilterRow({
           ),
         ),
       )}
-      {cell("size")}
-      {cell("user")}
-      {cell("date")}
-      {cell("approval")}
-      {cell(
-        "clear",
-        Object.values(filters).some(Boolean) ? (
-          <button className="small ghost" onClick={() => onChange({})}>
-            {t("common:actions.clear")}
-          </button>
-        ) : null,
-      )}
+      {shown("size") && cell("size")}
+      {shown("user") && cell("user")}
+      {shown("date") && cell("date")}
+      {shown("approval") && cell("approval")}
+      {shown("status") &&
+        cell(
+          "clear",
+          Object.values(filters).some(Boolean) ? (
+            <button className="small ghost" onClick={() => onChange({})}>
+              {t("common:actions.clear")}
+            </button>
+          ) : null,
+        )}
     </tr>
   );
 }
@@ -243,10 +254,15 @@ export function PhoneFilters({
   );
 }
 
-export function DerivativeBadge({ file, projectId }: { file: FileDto; projectId: string }) {
+/**
+ * Conversion status of a file. `showOpen` (phone cards): a non-model file shows an "Aç" link; the desktop
+ * table keeps the Durum column for status only and offers "Aç" in the row menu.
+ */
+export function DerivativeBadge({ file, projectId, showOpen = true }: { file: FileDto; projectId: string; showOpen?: boolean }) {
   const { t, i18n } = useTranslation(["documents", "common"]);
   const status = file.latest.derivativeStatus;
   const kind = viewerFor(file.name).kind;
+  if (kind !== "ifc" && kind !== "none" && !showOpen) return null;
   if (kind !== "ifc" && kind !== "none")
     return (
       <Link
@@ -265,9 +281,10 @@ export function DerivativeBadge({ file, projectId }: { file: FileDto; projectId:
         to={`/projects/${projectId}/viewer?v=${file.latest.id}`}
         onClick={(e) => e.stopPropagation()}
         className="badge ok"
+        title={t("derivative.actions.openModel")}
         data-tour="open-model"
       >
-        {t("derivative.actions.openModel")}
+        {showOpen ? t("derivative.actions.openModel") : t("derivative.status.ready")}
       </Link>
     );
   if (status === "failed")

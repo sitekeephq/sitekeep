@@ -48,6 +48,8 @@ export function ProductTour() {
   const forced = params.get(TOUR_QUERY) === "1";
   const blocked = !!user?.mustChangePassword;
   const [index, setIndex] = useState<number | null>(null);
+  // The automatic first-visit tour waits for "Next" before it moves the person to another page.
+  const [ack, setAck] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
   const [phone, setPhone] = useState(() => window.matchMedia(PHONE_QUERY).matches);
   const indexRef = useRef(index);
@@ -63,6 +65,7 @@ export function ProductTour() {
   useEffect(() => {
     if (!pid || blocked) return;
     if (forced) {
+      setAck(true);
       setIndex(0);
       return;
     }
@@ -70,7 +73,10 @@ export function ProductTour() {
   }, [pid, forced, blocked]);
 
   useEffect(() => {
-    const start = () => setIndex(0);
+    const start = () => {
+      setAck(true);
+      setIndex(0);
+    };
     window.addEventListener(TOUR_START_EVENT, start);
     return () => window.removeEventListener(TOUR_START_EVENT, start);
   }, []);
@@ -97,7 +103,10 @@ export function ProductTour() {
   const go = useCallback(
     (next: number) => {
       if (next >= TOUR_STEPS.length || next < 0) finish();
-      else setIndex(next);
+      else {
+        setAck(true);
+        setIndex(next);
+      }
     },
     [finish],
   );
@@ -106,6 +115,7 @@ export function ProductTour() {
     const i = indexRef.current;
     if (i === null) return;
     const current = TOUR_STEPS[i];
+    if (i === 0) setAck(true);
     if (current?.click) {
       const el = resolveTarget(current);
       if (el) {
@@ -121,10 +131,11 @@ export function ProductTour() {
 
   useEffect(() => {
     if (!step || !pid) return;
+    if (index === 0 && !ack) return;
     if (section !== step.route) {
       navigate(`/projects/${pid}/${step.route}`, { replace: false });
     }
-  }, [step, pid, section, navigate]);
+  }, [step, index, ack, pid, section, navigate]);
 
   useEffect(() => {
     if (!step || index === null) return;
@@ -217,6 +228,11 @@ export function ProductTour() {
           {t(step.titleKey)}
         </h2>
         <p style={{ margin: "0 0 14px" }}>{t(step.bodyKey)}</p>
+        {index === 0 && !ack && section !== step.route && (
+          <p className="muted small" style={{ margin: "-6px 0 14px" }} role="note">
+            {t("tour.navigateNote")}
+          </p>
+        )}
         <div className="row wrap">
           <button type="button" onClick={finish}>
             {t("tour.actions.skip")}
@@ -243,5 +259,8 @@ function cardStyle(hole: Box): CSSProperties {
   if (below + 180 < window.innerHeight - 12) return { top: below, left, width };
   const above = hole.top - 12;
   if (above > 200) return { bottom: window.innerHeight - hole.top + 12, left, width };
+  // A tall target (a whole card grid): beside it, so the card does not sit on top of what it explains.
+  if (hole.left + hole.width + 12 + width < window.innerWidth - 12) return { top: Math.max(12, hole.top), left: hole.left + hole.width + 12, width };
+  if (hole.left - 12 - width > 12) return { top: Math.max(12, hole.top), left: hole.left - 12 - width, width };
   return { bottom: 16, left, width };
 }

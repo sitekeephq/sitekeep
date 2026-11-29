@@ -83,7 +83,9 @@
     "aiBadTranslation": "Model geçerli bir çeviri döndürmedi.",
     "fileTooLarge": "Dosya {{mb}} MB sınırından büyük.",
     "invalidFileName": "Geçersiz dosya adı.",
-    "invalidStatusFor": "\"{{status}}\", {{type}} iş tipinin bir durumu değil. Geçerli durumlar: {{allowed}}."
+    "invalidStatusFor": "\"{{status}}\", {{type}} iş tipinin bir durumu değil. Geçerli durumlar: {{allowed}}.",
+    "peopleOnlyRfiSubmittal": "Ortak inceleyen ve izleyen yalnızca bilgi talebi ve teknik onaylarda olur.",
+    "personNotMember": "Seçilen herkes projenin üyesi olmalı."
   },
   "intake": {
     "wordUnreadable": "Word dosyası okunamadı.",
@@ -117,12 +119,14 @@
     "link": "Bağlantı",
     "workType": "İş tipi",
     "file": "Dosya",
-    "template": "Şablon"
+    "template": "Şablon",
+    "markup": "İşaret"
   },
   "links": {
     "missing": "(bulunamadı)",
     "review": "İnceleme #{{number}} {{name}}",
-    "issue": "Sorun #{{number}} {{title}}"
+    "issue": "Sorun #{{number}} {{title}}",
+    "markup": "Pafta işareti: {{file}}, sayfa {{page}}"
   },
   "notifications": {
     "transmittalDraftReady": "Gönderim formu taslağı hazır: {{number}}",
@@ -133,7 +137,11 @@
     "stepAssigned": "{{number}} \"{{title}}\": \"{{step}}\" adımı size atandı",
     "due": "Termin: {{date}}",
     "stepOverdue": "{{number}}: \"{{step}}\" adımının termini geçti",
-    "stepDueSoon": "{{number}}: \"{{step}}\" adımının termini yaklaşıyor"
+    "stepDueSoon": "{{number}}: \"{{step}}\" adımının termini yaklaşıyor",
+    "infoSubmitted": "{{number}} \"{{title}}\": cevap için gönderildi (bilgi)",
+    "infoDecided": "{{number}} \"{{title}}\": cevaplandı (bilgi)",
+    "decided": "{{number}} \"{{title}}\": {{outcome}}",
+    "sent": "{{type}}: {{number}} \"{{title}}\""
   },
   "coverPdf": {
     "subject": "Gönderim formu: {{title}}",
@@ -191,5 +199,21 @@
   "ai": {
     "valueNotInList": "\"{{field}}\" için önerilen değer listede yok: {{value}}",
     "fieldRequired": "\"{{field}}\" doldurulmalı."
+  },
+  "export": {
+    "fileName": "isler",
+    "sheet": "İşler",
+    "columns": {
+      "number": "No",
+      "title": "Konu",
+      "type": "Tür",
+      "status": "Durum",
+      "from": "Gönderen",
+      "to": "Gereği",
+      "ball": "Sıradaki taraf",
+      "assignee": "Sorumlu",
+      "dueDate": "Termin",
+      "created": "Oluşturma"
+    }
   }
 }

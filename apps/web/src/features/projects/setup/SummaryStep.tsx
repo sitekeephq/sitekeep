@@ -4,16 +4,24 @@ import {
   TEMPLATE_PARTS,
   resolveModules,
   type ProjectDto,
+  type ProjectSetupExtensionReportDto,
   type ProjectSetupPersonReportDto,
   type TemplatePartReportDto,
 } from "@sitekeep/shared";
 import { moduleName } from "./StartSteps";
 import { InvitationLink } from "../../../shared/ui/InvitationLink";
-import type { StepProps } from "./ProjectSetupWizard";
+import type { LooseT, StepProps } from "./ProjectSetupWizard";
+import type { ProjectSetupStep } from "../../../sdk/module";
 
-export type CreatedProject = ProjectDto & { warnings: string[]; parts: TemplatePartReportDto[]; people: ProjectSetupPersonReportDto[] };
+export type CreatedProject = ProjectDto & {
+  warnings: string[];
+  parts: TemplatePartReportDto[];
+  people: ProjectSetupPersonReportDto[];
+  /** The modules' wizard steps (SDK 0.23.0); absent on older servers. */
+  extensions?: ProjectSetupExtensionReportDto[];
+};
 
-export function SummaryStep({ draft, template, companies, preview, refreshPreview }: StepProps) {
+export function SummaryStep({ draft, template, companies, preview, refreshPreview, moduleSteps }: StepProps) {
   const { t } = useTranslation(["projects", "cde", "common"]);
   if (!template) return null;
   const teams = template.cde?.taskTeams ?? template.slots.map((s) => ({ slot: s.key, lead: false }));
@@ -32,6 +40,16 @@ export function SummaryStep({ draft, template, companies, preview, refreshPrevie
     [t("cde:settings.teams.adminSeesWip"), cde.adminSeesWip === false ? t("common:actions.no") : t("common:actions.yes")],
     [t("cde:documentCode.standard.label"), cde.containerStandard ?? t("common:status.none")],
     [t("setup.summary.people"), String(draft.people.filter((p) => p.email.trim()).length)],
+    // The modules' steps (SDK 0.23.0): each says what it will do.
+    ...(moduleSteps ?? []).flatMap((m) => {
+      const value = draft.extensions?.[m.id];
+      if (value === undefined || value === null) return [];
+      try {
+        return m.summary?.(value, t as unknown as LooseT) ?? [];
+      } catch {
+        return [];
+      }
+    }),
     ...(draft.people.length
       ? [[t("setup.summary.invitations"), draft.invite ? t("setup.summary.inviteOn", { language: draft.inviteLanguage ? t(`setup.people.languages.${draft.inviteLanguage}`) : t("setup.people.inviteLanguageDefault") }) : t("setup.summary.inviteOff")] as [string, string]]
       : []),
@@ -159,7 +177,7 @@ export function SummaryStep({ draft, template, companies, preview, refreshPrevie
 const STATUS_BADGE: Record<TemplatePartReportDto["status"], string> = { applied: "ok", partial: "info", skipped: "", failed: "danger" };
 const PERSON_BADGE: Record<ProjectSetupPersonReportDto["status"], string> = { added: "ok", invite: "info", invited: "info", no_account: "warn", group_address: "warn" };
 
-export function SetupReport({ project, onOpen }: { project: CreatedProject; onOpen(): void }) {
+export function SetupReport({ project, moduleSteps = [], onOpen }: { project: CreatedProject; moduleSteps?: ProjectSetupStep[]; onOpen(): void }) {
   const { t } = useTranslation(["projects", "common"]);
   return (
     <div className="stack setup-report" data-testid="setup-report">
@@ -200,6 +218,38 @@ export function SetupReport({ project, onOpen }: { project: CreatedProject; onOp
                 </td>
               </tr>
             ))}
+          </tbody>
+        </table>
+      )}
+      {(project.extensions ?? []).length > 0 && (
+        <table className="data-table phone-cards setup-parts" data-testid="setup-module-steps">
+          <caption className="setup-caption">{t("setup.report.moduleSteps")}</caption>
+          <thead>
+            <tr>
+              <th>{t("setup.parts.part")}</th>
+              <th>{t("setup.report.status")}</th>
+              <th>{t("setup.report.notes")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {project.extensions!.map((e) => {
+              const step = moduleSteps.find((m) => m.id === e.id);
+              return (
+                <tr key={e.id} data-step={e.id} data-status={e.status}>
+                  <td className="pc-title">{step ? (t as unknown as LooseT)(step.titleKey) : e.id}</td>
+                  <td data-label={t("setup.report.status")}>
+                    <span className={`badge ${STATUS_BADGE[e.status]}`}>{t(`setup.report.statuses.${e.status}`)}</span>
+                  </td>
+                  <td data-label={t("setup.report.notes")}>
+                    {e.notes?.map((n) => (
+                      <div key={n} className="muted small">
+                        {n}
+                      </div>
+                    ))}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

@@ -42,11 +42,15 @@ function fakeAcc(input: unknown): Response {
     return json({ results: acc.issues.filter((i) => !since || String(i.updatedAt) >= since), pagination: { hasMore: false } });
   }
   if (p.endsWith("/reviews")) return json({ results: acc.reviews, pagination: { hasMore: false } });
+  // Connect 0.7.0 (#208): each review's step history and files.
+  if (/\/reviews\/[^/]+\/(progress|versions)$/.test(p)) return json({ results: [], pagination: { hasMore: false } });
   if (p.endsWith("/forms")) {
     if (url.searchParams.has("updatedAfter") && !acc.formsFilter) return json({ detail: "bad filter" }, 400);
     const since = url.searchParams.get("updatedAfter");
     return json({ data: acc.forms.filter((f) => !since || String(f.updatedAt) >= since), pagination: { hasMore: false } });
   }
+  // Connect 0.8.0: issue comments are read, and custom fields are matched to ACC's attribute definitions.
+  if (/\/issues\/[^/]+\/comments$/.test(p) || p.endsWith("/issue-attribute-definitions")) return json({ results: [], pagination: { hasMore: false } });
   return json({ message: `unexpected ${p}` }, 500);
 }
 

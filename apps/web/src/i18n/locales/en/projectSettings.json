@@ -34,7 +34,8 @@
         "attribute_unbound": "Attribute removed from folder",
         "settings_updated": "Folder setting changed",
         "materialized": "Folder created (first file)",
-        "owner_team_set": "Owner task team changed"
+        "owner_team_set": "Owner task team changed",
+        "naming_changed": "Folder naming standard changed"
       },
       "naming": {
         "created": "Naming standard added",
@@ -298,7 +299,8 @@
         "mcp_updated": "MCP settings changed",
         "office_updated": "Office settings changed",
         "office_tested": "Office connection tested",
-        "sheets_ocr_updated": "Sheet text recognition settings changed"
+        "sheets_ocr_updated": "Sheet text recognition settings changed",
+        "offline_updated": "Offline mode changed"
       },
       "oauth": {
         "authorize": "OAuth authorisation requested",
@@ -324,6 +326,16 @@
       },
       "trash": {
         "auto_purged": "Recycle bin emptied automatically"
+      },
+      "auto_review": {
+        "started": "Review started by an automatic rule",
+        "denied": "Automatic review refused (permission)",
+        "failed": "Automatic review could not start"
+      },
+      "auto_review_rule": {
+        "created": "Automatic review rule created",
+        "updated": "Automatic review rule changed",
+        "deleted": "Automatic review rule deleted"
       }
     },
     "columns": {
@@ -332,7 +344,65 @@
       "action": "Action",
       "details": "Details"
     },
-    "onBehalfOf": "on behalf of {{name}} (as delegate)"
+    "onBehalfOf": "on behalf of {{name}} (as delegate)",
+    "detailKeys": {
+      "tool": "Tool",
+      "name": "Name",
+      "title": "Title",
+      "number": "Number",
+      "version": "Version",
+      "email": "E-mail",
+      "count": "Count",
+      "provider": "Sign-in method",
+      "provisioned": "Account created",
+      "scopes": "Scopes",
+      "scope": "Scope",
+      "kind": "Kind",
+      "type": "Type",
+      "via": "Via",
+      "remembered": "Remembered device",
+      "isAdmin": "System administrator",
+      "grantType": "Grant type",
+      "error": "Error",
+      "reason": "Reason",
+      "code": "Code",
+      "domain": "Domain",
+      "domains": "Domains",
+      "domainAllowlistEnabled": "Domain allowlist on",
+      "language": "Language",
+      "issuer": "Issuer",
+      "sessionsEnded": "Sessions ended",
+      "byAdmin": "By an administrator",
+      "atSignIn": "At sign-in",
+      "pending": "Pending",
+      "demo": "Demo",
+      "includeFiles": "Files included",
+      "rows": "Rows",
+      "removed": "Removed",
+      "from": "From",
+      "to": "To",
+      "expiresAt": "Expires",
+      "invitation": "Invitation",
+      "self": "Self",
+      "password": "Password",
+      "clientSecretChanged": "Client secret changed",
+      "redirectUris": "Redirect URIs",
+      "group": "Group",
+      "address": "Address",
+      "skipped": "Skipped",
+      "mode": "Mode",
+      "method": "Method"
+    },
+    "detailValues": {
+      "provider": {
+        "google": "Google",
+        "oidc": "Single sign-on (OIDC)",
+        "password": "Password",
+        "autodesk": "Autodesk",
+        "totp": "Authenticator app",
+        "recovery": "Recovery code"
+      }
+    }
   },
   "modules": {
     "help": {
@@ -374,10 +444,17 @@
     "add": {
       "heading": "Add Member",
       "options": {
-        "chooseUser": "Choose a User…"
+        "chooseUser": "Choose a User…",
+        "noneInScope": "Nobody to pick — add by e-mail"
       },
       "roleLabel": "Role",
-      "hint": "Choose someone from your projects; add anyone else by e-mail below (an existing account is added at once, without an invitation)."
+      "searchPlaceholder": "Search by name or e-mail…",
+      "emailPlaceholder": "or the exact e-mail address",
+      "hintScope": {
+        "company": "The list shows people of your company. Add anyone else by the exact e-mail address (invite people without an account below).",
+        "projects": "The list shows people of your company and of the projects you administer. Add anyone else by the exact e-mail address (invite people without an account below).",
+        "everyone": "The list shows every active account on the server. Invite people without an account below."
+      }
     },
     "pending": "Invited",
     "pendingHint": "Has not accepted the invitation yet; cannot sign in.",
@@ -420,6 +497,35 @@
       "revoke": "Revoke",
       "revokeTitle": "Revoke Invitation",
       "revokeConfirm": "Revoke the invitation to {{email}}? The link stops working and the person is removed from the project."
+    },
+    "search": "Search name or e-mail",
+    "filter": {
+      "company": "All firms",
+      "role": "All roles",
+      "state": "All members",
+      "pending": "Invited, not yet accepted",
+      "admin": "Project administrators"
+    },
+    "bulk": {
+      "label": "Bulk actions",
+      "selected_one": "{{count}} member selected",
+      "selected_other": "{{count}} members selected",
+      "company": "Firm…",
+      "setCompany": "Set firm",
+      "role": "Role…",
+      "addRole": "Add role",
+      "removeRole": "Remove role",
+      "clear": "Clear selection",
+      "selectAll": "Select all shown members",
+      "selectOne": "Select {{name}}",
+      "selectAllText": "Select All Shown"
+    },
+    "csv": {
+      "open": "Invite from CSV",
+      "title": "Invite people from CSV",
+      "hint": "Columns: e-mail, name, firm, role. People with an account are added at once; the others get an invitation. Nothing is sent until you press the button.",
+      "action_one": "Invite {{count}} person",
+      "action_other": "Invite {{count}} people"
     }
   },
   "naming": {
@@ -453,6 +559,7 @@
     }
   },
   "roles": {
+    "builtInHint": "Built-in roles cannot be deleted.",
     "remove": {
       "title": "Delete Role",
       "confirm": "Delete the role \"{{name}}\"? The role's folder permissions are removed too."
@@ -564,6 +671,10 @@
         "required": "Required (cannot be left empty when uploading to linked folders)"
       },
       "renameNotice": "When the name changes, this attribute's key on the project's files is updated to the new name too."
+    },
+    "freeAttributes": {
+      "label": "Free-form attributes",
+      "hint": "When on, files may also get attributes that are not defined. When off, only the defined attributes above are accepted; values already on files are kept."
     }
   },
   "ai": {
@@ -628,7 +739,8 @@
       "counterGroupPlaceholder": "(none)",
       "dueDaysHint": "When submitted for approval, the due date becomes today + this many days. Without a workflow, the action company answers in a single step.",
       "options": {
-        "incoming": "Incoming Record (not sent, recorded as received)"
+        "incoming": "Incoming Record (not sent, recorded as received)",
+        "autoResubmit": "Resubmit Automatically (a revised submittal goes straight back into the same approval flow; can be changed each time)"
       },
       "fieldsHeading": "Fields",
       "columns": {
@@ -800,7 +912,7 @@
         "copyToBase": "Copy a File with Missing Fields to the Target Folder Itself (otherwise it is not copied and is reported)"
       },
       "finalHeading": "Last Step's Outcome → File's Approval Status",
-      "finalHint": "Default: the same code. Files with \"Approved\" and \"Approved with Comments\" status are copied to the target folder.",
+      "finalHint": "Default: the same code. Files with \"{{approved}}\" and \"{{approvedWithComments}}\" status are copied to the target folder.",
       "finalMap": "{{outcome}} →"
     },
     "step": {
@@ -964,6 +1076,14 @@
       "title": "Remove Company",
       "confirm": "Remove {{name}} from this project? It stays in the company list.",
       "action": "Remove"
+    },
+    "gaps": {
+      "none": "This project has no companies. Add them first for member companies, task teams, permissions and record recipients.",
+      "withoutCode_one": "{{count}} company has no short code ({{names}}): numbers use a code made from its name. An administrator sets it in Administration → Companies.",
+      "withoutCode_other": "{{count}} companies have no short code ({{names}}): numbers use codes made from their names. An administrator sets them in Administration → Companies.",
+      "membersWithoutCompany_one": "{{count}} member has no company selected.",
+      "membersWithoutCompany_other": "{{count}} members have no company selected.",
+      "noCodeBadge": "No code"
     }
   },
   "export": {
@@ -1002,6 +1122,99 @@
       "done": "Ready",
       "problems_one": "Ready, {{count}} file missing or changed",
       "problems_other": "Ready, {{count}} files missing or changed"
+    }
+  },
+  "menuAccess": {
+    "title": "Menu and Permissions",
+    "help": "Every section of the project menu: whether it shows in the menu and at what level it opens for each project role and for other members. The server enforces it too; folder and module permissions still apply. Project administrators are never restricted.",
+    "others": "Other Members",
+    "columns": {
+      "entry": "Section",
+      "inMenu": "In Menu"
+    },
+    "inMenuOf": "Show {{name}} in the menu",
+    "levelOf": "{{entry}}: access of {{role}}",
+    "levels": {
+      "edit": "Can Edit",
+      "view": "Can View",
+      "none": "No Access"
+    },
+    "alwaysOn": "Always on (folder permissions apply to documents).",
+    "adminsOnly": "Only project administrators see it.",
+    "integrationHint": "Hidden from the menu unless it is set up for this project.",
+    "alwaysShow": "Show Even If Not Set Up",
+    "unsaved": "There are unsaved changes."
+  },
+  "autoReviews": {
+    "description": "A rule starts a review with a review template when files arrive in its folders: upload of a new file, a new version, a copy or a move into the folder. Files that arrive within 60 seconds become one review (one per person who starts it). Forma Sync imports do not trigger rules.",
+    "empty": "No automatic review rules yet.",
+    "actions": {
+      "add": "Add Rule",
+      "edit": "Edit",
+      "enable": "Turn On",
+      "disable": "Turn Off",
+      "delete": "Delete",
+      "test": "Test",
+      "runs": "Recent Runs",
+      "addFolder": "Add Selected Folder",
+      "findFolders": "Find",
+      "addFound": "Add {{count}} Folders",
+      "remove": "Remove"
+    },
+    "remove": {
+      "title": "Delete Rule",
+      "confirm": "Delete the rule \"{{name}}\"? Reviews it started stay."
+    },
+    "fields": {
+      "name": "Rule Name",
+      "folders": "Folders",
+      "includeSubfolders": "Also Subfolders",
+      "events": "Events",
+      "template": "Review Template",
+      "title": "Review Title",
+      "initiator": "Started By",
+      "enabled": "On"
+    },
+    "events": {
+      "upload": "Upload (new file)",
+      "version": "New version",
+      "copy": "Copy into the folder",
+      "move": "Move into the folder"
+    },
+    "initiator": {
+      "uploader": "The person who uploaded / copied / moved the file",
+      "owner": "The rule owner ({{name}})",
+      "ownerYou": "The rule owner (you)"
+    },
+    "titleHelp": "Placeholders: {discipline}, {file}, {folder}, {date}, {count}, {rule} and naming fields such as {Disiplin}. Empty: the template's review number, else the rule name.",
+    "pathHelp": "Add many folders at once by their path from the project root: * matches inside a folder name, ** any number of folders. Example: **/01-Paylaşılan (Shared for Review)/**/ARC",
+    "pathPlaceholder": "**/Shared for Review/**",
+    "foundFolders": "{{count}} folders match.",
+    "noFolders": "Choose at least one folder.",
+    "noTemplates": "No review templates yet: add one under Workflows first.",
+    "summary": "{{folders}} folders · {{events}} · {{template}}",
+    "owner": "Owner: {{name}}",
+    "off": "Off",
+    "lastRun": "Last run {{at}}: {{status}} ({{count}} files)",
+    "status": {
+      "pending": "waiting",
+      "started": "review started",
+      "denied": "refused (permission)",
+      "failed": "could not start",
+      "skipped": "skipped"
+    },
+    "test": {
+      "title": "What Would Trigger",
+      "folders": "{{count}} folders",
+      "files": "{{count}} files are in these folders now (a new version of any of them would start a review).",
+      "sampleTitle": "Review title: {{title}}",
+      "noTitle": "Review title: the template's number",
+      "none": "No folders."
+    },
+    "runs": {
+      "title": "Recent Runs",
+      "empty": "The rule has not picked up any files yet.",
+      "openReview": "Open review"
     }
   }
 }

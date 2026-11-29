@@ -184,5 +184,23 @@
     "adminOnly": "Only system administrators manage update checks.",
     "invalid": "Nothing to change: send enabled and/or promptDismissed.",
     "unreachable": "The latest release number could not be fetched. Check the network connection and try again."
+  },
+  "smtp": {
+    "errors": {
+      "host": "Enter a valid server name or IP address (no spaces, no scheme).",
+      "port": "The port must be a number from 1 to 65535.",
+      "control": "Line breaks and control characters are not allowed here.",
+      "fromAddress": "Enter a valid sender e-mail address.",
+      "replyTo": "Enter a valid Reply-To e-mail address or leave it empty.",
+      "testTo": "Enter a valid e-mail address for the test.",
+      "locked": "The e-mail settings come from the environment (CDE_SMTP_URL, CDE_SMTP_FROM) and cannot be changed here.",
+      "notConfigured": "E-mail is not configured.",
+      "timeout": "The server did not answer within 15 seconds.",
+      "testRateLimited": "Too many test e-mails. Try again in {{seconds}} seconds."
+    },
+    "test": {
+      "subject": "SiteKeep test e-mail",
+      "body": "This is a test e-mail from SiteKeep, sent through {{host}}.\n\nIf you can read it, the e-mail settings work. No reply is needed."
+    }
   }
 }

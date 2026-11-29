@@ -1,7 +1,7 @@
 # Workflow e-mail
 
 Community. Issue #189. A review step or work item that is assigned to you, due soon, overdue or decided reaches you
-by e-mail as well as in the notification list, when the installation has SMTP (`CDE_SMTP_URL`, `CDE_SMTP_FROM`).
+by e-mail as well as in the notification list, when the installation has SMTP (Administration → E-mail (SMTP), or `CDE_SMTP_URL`, `CDE_SMTP_FROM`).
 
 ## What is mailed
 
@@ -10,10 +10,10 @@ by e-mail as well as in the notification list, when the installation has SMTP (`
 
 | Type | Kinds |
 |---|---|
-| `assigned` | `review.assigned` (review start, next step, reassignment), `work.assigned` (new item, assignee change, next workflow step), `work.sent` (the addressed companies' people) |
-| `due_soon` | `review.due_soon`, `work.due_soon` (one day before the step's due date) |
-| `overdue` | `review.overdue`, `work.overdue` (assignees still to answer, and the starter) |
-| `outcome` | `review.completed`, `review.returned`, `cde.returned`, `work.decided` |
+| `assigned` | `review.assigned` (review start, next step, reassignment), `work.assigned` (new item, assignee change, next workflow step), `work.sent` (the addressed companies' people), `form.assigned` (a form assigned to fill in or to approve, Field) |
+| `due_soon` | `review.due_soon`, `work.due_soon` (one day before the step's due date), `form.due_soon` (a form assigned to the person, one day before its due date) |
+| `overdue` | `review.overdue`, `work.overdue` (assignees still to answer, and the starter), `form.overdue` (an assigned form past its due date) |
+| `outcome` | `review.completed`, `review.returned`, `cde.returned`, `work.decided`, `meeting.minutes` (meeting minutes published to the participants, Manage) |
 | `delegation` | `delegation.started`, `delegation.ended`, `delegation.handed_over` (approval delegation, Platform module; the Account card shows it only with the module) |
 
 With approval delegation ([DELEGATION.md](DELEGATION.md), Platform module) the delegates of a step's people get the
@@ -27,6 +27,9 @@ Each mail has the title, the project code (subject prefix and a line), the due d
 link (`/projects/<id>/reviews/<id>`, `.../works/<id>`) under `CDE_PUBLIC_URL` (else `CDE_WEB_URL`), and a footer
 about the settings. Texts are `workflow:mail.*` and the notification texts, rendered in the person's profile
 language (default language when unset).
+
+Reviews brought from Autodesk ACC (Connect, `reviews.external`, issue #208) are never mailed, reminded or listed as
+tasks: their steps are taken in ACC. The review page shows who acts next there, without telling them.
 
 ## Preferences
 

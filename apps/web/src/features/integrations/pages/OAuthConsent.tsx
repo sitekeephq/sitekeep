@@ -111,7 +111,16 @@ export function AfterLoginPage() {
   useEffect(() => {
     const next = safeOAuthNext(new URLSearchParams(location.search).get("next"), window.location.origin);
     if (next) window.location.replace(next);
-    else navigate("/", { replace: true });
+    else {
+      let back: string | null = null;
+      try {
+        back = sessionStorage.getItem("sitekeep.returnTo");
+        sessionStorage.removeItem("sitekeep.returnTo");
+      } catch {
+        /* storage blocked */
+      }
+      navigate(back && back.startsWith("/") && !back.startsWith("//") ? back : "/", { replace: true });
+    }
   }, [location.search, navigate]);
   return <div className="page muted">{t("consent.redirecting")}</div>;
 }

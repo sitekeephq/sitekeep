@@ -11,7 +11,8 @@ import { count, max, sql } from "drizzle-orm";
 import type { AdminStatusDto, StatusLevel } from "@sitekeep/shared";
 import type { AppDeps } from "../app/deps.js";
 import { jobs } from "../db/schema.js";
-import { appVersion } from "../app/about.js";
+import { appVersion, sourceCommit } from "../app/about.js";
+import { runningRelease } from "../updates/routes.js";
 import type { Storage, StoragePing } from "../core/platform/storage.js";
 import { killSwitchOn } from "../privacy/settings.js";
 
@@ -115,7 +116,8 @@ export async function adminStatus(deps: AppDeps): Promise<AdminStatusDto> {
     checkedAt: new Date().toISOString(),
     app: {
       ok: true,
-      version: packageVersion(),
+      version: runningRelease(),
+      commit: sourceCommit(),
       node: process.version,
       uptimeSeconds: Math.round(process.uptime()),
     },

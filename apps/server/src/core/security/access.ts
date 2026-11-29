@@ -6,6 +6,7 @@ import {
   type Action,
   type CdeWipPolicy,
   type EffectivePermission,
+  type FolderNamingMode,
   type Grant,
   type OAuthScope,
   type Principal,
@@ -232,14 +233,39 @@ export class FolderTree {
     return out;
   }
 
-  /** Nearest naming standard on the folder or one of its ancestors. */
-  namingStandardId(folderId: string): string | null {
+  /**
+   * Where the folder's naming standard comes from (#213): the nearest folder (itself or an
+   * ancestor) that sets a standard, unless a folder on the way up says "none" first. `cut` = a
+   * "none" folder decided: no standard, and no container standard fallback either.
+   */
+  namingSource(folderId: string): { standardId: string | null; cut: boolean } {
     for (const id of this.ancestry(folderId).reverse()) {
-      const sid = this.byId.get(id)?.namingStandardId;
-      if (sid) return sid;
+      const f = this.byId.get(id);
+      if (f?.namingMode === "none") return { standardId: null, cut: true };
+      if (f?.namingStandardId) return { standardId: f.namingStandardId, cut: false };
     }
-    return null;
+    return { standardId: null, cut: false };
   }
+
+  /** Nearest naming standard on the folder or one of its ancestors (none below a "none" folder). */
+  namingStandardId(folderId: string): string | null {
+    return this.namingSource(folderId).standardId;
+  }
+
+  /**
+   * The standard that applies to files of the folder: its own or inherited one, else the
+   * project's container standard, except below a "none" folder.
+   */
+  effectiveNamingStandardId(folderId: string, containerStandardId: string | null): string | null {
+    const s = this.namingSource(folderId);
+    return s.standardId ?? (s.cut ? null : containerStandardId);
+  }
+}
+
+/** A folder's naming mode (#213), with older rows that set only the standard id read as "standard". */
+export function namingModeOf(f: Pick<FolderRow, "namingMode" | "namingStandardId">): FolderNamingMode {
+  if (f.namingMode === "none") return "none";
+  return f.namingStandardId ? "standard" : "inherit";
 }
 
 /**

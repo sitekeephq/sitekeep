@@ -14,7 +14,7 @@ import type { Storage } from "../core/platform/storage.js";
 import { saveVersionIndex } from "./version-index.js";
 import { converterVersion, modelFormatFor } from "../files/model-formats.js";
 import { DEFAULT_LANGUAGE, tFor } from "../i18n/index.js";
-import { formatJobError, retryDecision } from "./errors.js";
+import { declareRetryableKind, formatJobError, retryDecision } from "./errors.js";
 
 /** Job errors are stored and shown later: the installation's language. */
 const t = tFor(DEFAULT_LANGUAGE);
@@ -35,6 +35,11 @@ export type JobLane = "interactive" | "bulk";
 export interface JobKindOptions {
   /** Default "bulk". */
   lane?: JobLane;
+  /**
+   * The handler is idempotent: a transient failure (network, HTTP 429/502/503/504) runs it again after
+   * the backoff, at most MAX_JOB_ATTEMPTS runs in all (SDK 0.23.0). Default false: a failure is final.
+   */
+  retryable?: boolean;
 }
 
 /** Core kinds in the interactive lane; modules declare theirs with register(kind, handler, { lane }). */
@@ -119,6 +124,7 @@ export class JobQueue {
   register(kind: string, handler: Handler, options: JobKindOptions = {}): void {
     this.handlers.set(kind, handler);
     if (options.lane) this.lanes.set(kind, options.lane);
+    if (options.retryable) declareRetryableKind(kind);
   }
 
   /** The lane of a job kind (unknown kinds: bulk). */
@@ -145,9 +151,12 @@ export class JobQueue {
     }
   }
 
-  /** Queues a job and returns its id. */
-  async enqueue(kind: string, payload: Record<string, unknown>): Promise<string> {
-    const [row] = await this.db.insert(jobs).values({ kind, payload }).returning({ id: jobs.id });
+  /** Queues a job and returns its id. `runAfter`: not started before then (e.g. a batch that collects for a while). */
+  async enqueue(kind: string, payload: Record<string, unknown>, opts: { runAfter?: Date } = {}): Promise<string> {
+    const [row] = await this.db
+      .insert(jobs)
+      .values({ kind, payload, ...(opts.runAfter ? { runAfter: opts.runAfter } : {}) })
+      .returning({ id: jobs.id });
     if (!this.stopped) setImmediate(() => void this.tick());
     return row!.id;
   }

@@ -1,41 +1,62 @@
-import { lazy, Suspense } from "react";
 import type { UserDto } from "@sitekeep/shared";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { LoginPage } from "../../features/auth/pages/Login";
-import { AccountPage } from "../../features/auth/pages/Account";
-import { AcceptInvitationPage } from "../../features/auth/pages/AcceptInvitation";
-import { AboutPage, LicencesPage } from "../../features/about/AboutPage";
-import { IssuesPage } from "../../features/coordination/pages/Issues";
-import { CoordinationPage } from "../../features/coordination/pages/Coordination";
-import { DocsPage } from "../../features/documents/DocsPage";
-import { DeletedPage } from "../../features/documents/pages/Deleted";
-import { PdfViewerPage } from "../../features/documents/pages/PdfViewer";
-import { SheetsPage } from "../../features/sheets/SheetsPage";
-import { DeliveryPlanPage } from "../../features/delivery-plan/DeliveryPlanPage";
-import { DocComparePage } from "../../features/documents/pages/DocCompare";
-import { AfterLoginPage, OAuthConsentPage } from "../../features/integrations/pages/OAuthConsent";
-import { OpenCdeSelectPage, OpenCdeUploadPage } from "../../features/integrations/pages/OpenCdeDocuments";
-import { LocationsPage } from "../../features/project-settings/pages/Locations";
-import { ProjectSettingsPage } from "../../features/project-settings/pages/ProjectSettings";
-import { ProjectsPage } from "../../features/projects/pages/Projects";
-import { ReportsPage } from "../../features/reports/pages/Reports";
-import { SpecAnalysisPage } from "../../features/reports/pages/SpecAnalysis";
-import { ReviewsPage } from "../../features/reviews/pages/Reviews";
 import { webModules } from "../modules";
-import { ProjectTodayPage } from "../../features/works/pages/ProjectToday";
-import { TodayPage } from "../../features/works/pages/Today";
-import { WorksPage } from "../../features/works/pages/Works";
-import { WorksHub } from "../../features/works/pages/WorksHub";
-import { AdminPage } from "../../features/admin/pages/Admin";
-import { ProjectStatusPage } from "../../features/admin/pages/AdminStatus";
-import { LoadingIndicator } from "../../shared/ui/LoadingIndicator";
 import { ProjectShell } from "../layout/ProjectShell";
 import { Shell } from "../layout/Shell";
 import { LegacyProjectRedirect } from "./LegacyProjectRedirect";
+// The offline queue page is in the main bundle: it must open without the network (a lazy chunk may not be cached).
+import { SyncPage } from "../../offline/SyncPage";
+// Every page is its own chunk (pages.tsx): a direct URL loads the shell and that page only.
+import {
+  AboutPage,
+  AcceptInvitationPage,
+  AccountPage,
+  AdminPage,
+  AssetsPage,
+  BridgesPage,
+  AfterLoginPage,
+  CoordinationPage,
+  DeletedPage,
+  DeliveryPlanPage,
+  DocComparePage,
+  DocsPage,
+  IssuesPage,
+  LicencesPage,
+  LocationsPage,
+  NotificationsPage,
+  OAuthConsentPage,
+  OpenCdeSelectPage,
+  OpenCdeUploadPage,
+  OpenPage,
+  PdfViewerPage,
+  PhotosPage,
+  ProjectSettingsPage,
+  ProjectStatusPage,
+  ProjectTodayPage,
+  ProjectsPage,
+  ReportsPage,
+  ReviewsPage,
+  ShareLinkPage,
+  SheetsPage,
+  SpecAnalysisPage,
+  TodayPage,
+  ViewerPage,
+  WorksHub,
+  WorksPage,
+} from "./pages";
 
-const OpenPage = lazy(() => import("../../viewers/OpenPage"));
-// The 3D viewer (That Open + three.js, most of the bundle) loads only when the model page opens.
-const ViewerPage = lazy(() => import("../../features/coordination/pages/Viewer").then((m) => ({ default: m.ViewerPage })));
+/** A deep link opened signed out (e.g. /projects/{id}): remember it, sign in, then land on it instead of /home. */
+function SignInFirst() {
+  const location = useLocation();
+  try {
+    const path = location.pathname + location.search;
+    if (path !== "/" && path.startsWith("/") && !path.startsWith("//")) sessionStorage.setItem("sitekeep.returnTo", path);
+  } catch {
+    /* storage blocked: the link is simply not remembered */
+  }
+  return <Navigate to="/login" replace />;
+}
 
 export function AppRoutes({ user }: { user: UserDto | null }) {
   if (!user) {
@@ -43,12 +64,13 @@ export function AppRoutes({ user }: { user: UserDto | null }) {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/invite" element={<AcceptInvitationPage />} />
+        <Route path="/share" element={<ShareLinkPage />} />
         <Route path="/about" element={<AboutPage signedIn={false} />} />
         <Route path="/about/licences" element={<LicencesPage signedIn={false} />} />
         <Route path="/oauth/consent" element={<OAuthConsentPage />} />
         <Route path="/opencde/upload" element={<OpenCdeUploadPage />} />
         <Route path="/opencde/select" element={<OpenCdeSelectPage />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<SignInFirst />} />
       </Routes>
     );
   }
@@ -57,6 +79,7 @@ export function AppRoutes({ user }: { user: UserDto | null }) {
     <Routes>
       <Route path="/login" element={<AfterLoginPage />} />
       <Route path="/invite" element={<AcceptInvitationPage />} />
+      <Route path="/share" element={<ShareLinkPage />} />
       <Route path="/oauth/consent" element={<OAuthConsentPage />} />
       <Route path="/opencde/upload" element={<OpenCdeUploadPage />} />
       <Route path="/opencde/select" element={<OpenCdeSelectPage />} />
@@ -69,6 +92,8 @@ export function AppRoutes({ user }: { user: UserDto | null }) {
         <Route path="about" element={<AboutPage signedIn />} />
         <Route path="about/licences" element={<LicencesPage signedIn />} />
         <Route path="tasks" element={<TodayPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="sync" element={<SyncPage />} />
         <Route path="today" element={<Navigate to="/tasks" replace />} />
         <Route path="projects/:pid" element={<ProjectShell />}>
           <Route index element={<Navigate to="files" replace />} />
@@ -76,37 +101,27 @@ export function AppRoutes({ user }: { user: UserDto | null }) {
           <Route path="files" element={<DocsPage />} />
           <Route path="files/:fid" element={<DocsPage />} />
           <Route path="deleted" element={<DeletedPage />} />
-          <Route path="view/:versionId" element={<PdfViewerPage />} />
+          {/* One URL for every document viewer (#206/#209): the old PDF address opens the same view. */}
+          <Route path="view/:versionId" element={<LegacyViewRedirect />} />
           <Route path="compare" element={<DocComparePage />} />
           <Route path="sheets" element={<SheetsPage />} />
           <Route path="sheets/:sheetId" element={<SheetsPage />} />
           <Route path="delivery-plan" element={<DeliveryPlanPage />} />
-          <Route
-            path="open/:versionId"
-            element={
-              <Suspense fallback={<LoadingIndicator className="page" />}>
-                <OpenPage />
-              </Suspense>
-            }
-          />
+          <Route path="open/:versionId" element={<OpenPage />} />
           <Route element={<WorksHub />}>
             <Route path="works" element={<WorksPage />} />
             <Route path="works/:wid" element={<WorksPage />} />
           </Route>
           <Route path="issues" element={<IssuesPage />} />
           <Route path="issues/:iid" element={<IssuesPage />} />
+          <Route path="photos" element={<PhotosPage />} />
           <Route path="reviews" element={<ReviewsPage />} />
           <Route path="reviews/:rid" element={<ReviewsPage />} />
           <Route path="locations" element={<LocationsPage />} />
+          <Route path="bridges" element={<BridgesPage />} />
+          <Route path="assets" element={<AssetsPage />} />
           <Route path="reports" element={<ReportsPage />} />
-          <Route
-            path="viewer"
-            element={
-              <Suspense fallback={<LoadingIndicator className="page" />}>
-                <ViewerPage />
-              </Suspense>
-            }
-          />
+          <Route path="viewer" element={<ViewerPage />} />
           <Route path="coordination" element={<Navigate to="sets" replace />} />
           <Route path="coordination/:section" element={<CoordinationPage />} />
           <Route path="coordination/:section/:id" element={<CoordinationPage />} />
@@ -121,4 +136,13 @@ export function AppRoutes({ user }: { user: UserDto | null }) {
       </Route>
     </Routes>
   );
+}
+
+/** The old PDF viewer address (/view/:versionId): the same view at /open/:versionId?as=pdf, query kept. */
+function LegacyViewRedirect() {
+  const { pid, versionId } = useParams();
+  const { search } = useLocation();
+  const q = new URLSearchParams(search);
+  q.set("as", "pdf");
+  return <Navigate replace to={`/projects/${pid}/open/${versionId}?${q.toString()}`} />;
 }

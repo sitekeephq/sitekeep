@@ -1,0 +1,26 @@
+{
+  "rebar-sheet.dxf": {
+    "model": {
+      "ARC": 1,
+      "ARC_DIMENSION": 1,
+      "CIRCLE": 13,
+      "HATCH": 1,
+      "HELIX": 1,
+      "IMAGE": 1,
+      "INSERT": 1,
+      "LEADER": 1,
+      "LINE": 1,
+      "MTEXT": 1,
+      "MULTILEADER": 4,
+      "TEXT": 1,
+      "WIPEOUT": 2
+    },
+    "paper": {
+      "IMAGE": 1,
+      "LWPOLYLINE": 3,
+      "MTEXT": 1,
+      "TEXT": 2,
+      "VIEWPORT": 4
+    }
+  }
+}

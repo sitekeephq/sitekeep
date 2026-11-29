@@ -1,0 +1,2 @@
+/* Transmittal and record lists: the number stays on one line (the secondary columns give way while a record is open). */
+.works-table td.mono { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -249,7 +249,7 @@ export default function SlidesViewer({ projectId, info, onRequest }: ViewerProps
             )
           )}
           {source === "pdf" && (
-            <Link className="btn small" to={`/projects/${projectId}/view/${info.versionId}?page=${slide}`} title={t("slides.markupHint")}>
+            <Link className="btn small" to={`/projects/${projectId}/open/${info.versionId}?as=pdf&page=${slide}`} title={t("slides.markupHint")}>
               {t("slides.actions.markup")}
             </Link>
           )}

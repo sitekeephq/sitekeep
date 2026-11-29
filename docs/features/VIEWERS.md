@@ -250,7 +250,10 @@ both views are the same and a single scene is used.
 **Drawing check** (`cadCheck`, the `meta.cad` field of the `dxf` preview): the `ERROR` lines written by dwg2dxf (counted over the whole
 stderr), the `AECC_*` classes in the DXF's CLASSES section, object counts in the ENTITIES section (model + paper) and inside
 blocks, `$INSUNITS` and `$EXTMIN/$EXTMAX`. AECC class present and at most 5 objects → `civil3d`; no objects at all →
-`empty`; objects present but 100 or more converter errors (a few dozen harmless errors are normal) or an AECC class → `partial`; otherwise `ok`. No scene is built for `civil3d` and `empty`.
+`empty`; objects present but 100 or more converter errors **about drawing entities** (a few dozen harmless errors are normal) or an AECC class → `partial`; otherwise `ok`.
+Only error lines that name a drawing entity type (`MTEXT`, `INSERT`, `DIMENSION_LINEAR`, …; `isEntityErrorLine` in `converters.ts`)
+count (`converterEntityErrors`); errors on dictionaries, XRECORDs and dynamic-block parameters lose nothing that is drawn (#216: rebar
+sheets with 382–2 798 such lines had every entity). The total stays in `converterErrors` (Civil 3D card). No scene is built for `civil3d` and `empty`.
 
 **Repair** (`DxfPairRepair`, `repairDxfFile`): the DXF is read line by line as a stream (latin1; bytes stay unchanged). If a line that should be a group
 code is not an integer, or is an integer but the following value does not match that code's type (text where a number is
@@ -280,6 +283,29 @@ repair runs (LibreDWG 0.13 output: + 5.3 s for 171 MB, + 0.3–0.5 s for 12–17
 nothing. The DXF itself would be ≈ 14 MB with gzip, but parsing it in the browser takes seconds and gigabytes of memory.
 Without byte shuffling, the scene of the same 2.1 MB drawing was 21.0 MB with gzip (now 11.3 MB). Because the scene carries text as
 triangles, it can be larger than the DXF for text-heavy drawings.
+
+## Rebar sheets: rewrite for the viewer (#216)
+
+dxf-viewer draws a fixed set of entity types. The `dxf` preview step (`preview-worker.ts` → `normalizeDxfFile`, logic in
+`packages/shared/src/viewers/dxf-normalize.ts`) rewrites the DXF once into types it draws, so the prebuilt scene and the
+DXF parsed in the browser show the same thing and the viewer stays plain dxf-viewer:
+
+| In the drawing | Shown as |
+|---|---|
+| LEADER | Polyline + closed filled arrowhead (size from the dimension style, `DIMASZ × DIMSCALE`, with the leader's own overrides); its note is its own MTEXT |
+| MULTILEADER | Polyline per leader line with landing (dogleg), arrowheads (hidden when the last segment is shorter than twice the arrow, as AutoCAD), MTEXT content, text underline styles; block content as the block with its attribute values |
+| WIPEOUT | Solid fill in a marker colour; the viewer paints it in the background colour (also after switching the background) and draws it after the layers it covers: a layer whose entities overlapping a wipeout were mostly drawn before it goes under the wipeouts (`wipeoutBelow`), everything else over it. Blocks with a wipeout (position bubbles) count as wipeouts where they are inserted |
+| IMAGE, OLE2FRAME | Frame with a diagonal and the file name (`[logo.png]`, `[OLE]`) at the right extents |
+| HELIX | SPLINE (its own spline data) |
+| ARC_DIMENSION, ACAD_TABLE | Insert of their anonymous block (`*D…`, `*T…`) when the DXF has it |
+| Paper-space layouts | Each layout with something on it becomes one block insert on its own layer `SK$LAYOUT$n` (placed near the model so float32 coordinates stay precise); VIEWPORTs are listed in `meta.cad.normalize.layouts` and drawn as frames on their own layer |
+
+The viewer's **Görünüm / View** picker lists Model and the layouts (it replaces "Model Space Only" for these drawings). A
+layout is drawn as the model once per viewport — scale `paper height / view height`, view twist, view centre — clipped to the
+viewport rectangle (scissor test), then the layout's own entities (title block, notes, bending tables) on top. Layer
+switches apply inside the viewports. Measuring is for the model view. The `meta.cad.normalize` field records the rewrite
+version and what was converted; DXF previews made before it (or with an older version) are built again when the drawing is
+opened, and the scene follows.
 
 ## AI hook
 
@@ -408,9 +434,11 @@ The IFC `file_versions.derivative_*` fields were not touched. Migration: `apps/s
   Cell colours, borders, conditional formatting, charts and images are not shown. Formulas are not recalculated.
 - Excel's "frozen panes" are not read; there is a "Freeze First Row" button instead.
 - Presentation notes are read from pptx only.
-- DWG/DXF: only model space and "hide paper space" are available; no selection of individual layouts. Noto Sans instead of SHX fonts.
-  DWG support depends on LibreDWG (R2000–R2018 mostly readable; some newer objects may be missing). No text search in binary DXF.
-  Measurement and snapping work on the drawn geometry (see below); drawing sheets (layouts) cannot be selected individually.
+- DWG/DXF: Noto Sans instead of SHX fonts. DWG support depends on LibreDWG (R2000–R2018 mostly readable; HELIX, ACAD_TABLE,
+  ARC_DIMENSION and the content of some dynamic blocks are lost in the conversion, see #216). No text search in binary DXF.
+  Measurement and snapping work on the drawn geometry in the model view (see below), not on a layout. Layouts: viewports are
+  clipped to their rectangle (a polygonal clip boundary is drawn as its rectangle), per-viewport layer freezes and
+  non-plan views are not applied; pictures are placeholders (the raster file is not in the drawing).
   Civil 3D objects (alignments, corridors, surfaces…) cannot be read with open-source tools; these drawings are explained with a card.
 - Image: TIFF and HEIC do not open in the browser. Video/audio is limited to codecs the browser supports.
 - E-mail: .msg is not supported. Attachments do not open; only their names are listed.

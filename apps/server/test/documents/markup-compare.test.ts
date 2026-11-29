@@ -175,6 +175,47 @@ describe("PDF markups, issue links and IFC comparison", () => {
     expect(m.body).toMatchObject({ page: 1, published: false, authorName: "Murat" });
     muratMarkupId = m.body.id;
 
+    // An issue pin: one point on the sheet (#207).
+    const pin = { type: "pin", color: "#d92d20", width: 2, at: [150, 250] };
+    const pinned = await murat.post(url, { page: 1, shapes: [pin] });
+    expect(pinned.status, JSON.stringify(pinned.body)).toBe(200);
+    expect(pinned.body.shapes).toEqual([pin]);
+    expect((await murat.post(url, { page: 1, shapes: [{ type: "pin", color: "#d92d20", width: 2 }] })).status).toBe(400);
+    expect((await murat.del(`/projects/${projectId}/markups/${pinned.body.id}`)).status).toBe(200);
+
+    // Highlighter, polyline, stamp, measurement and page scale (#207 P2); drafts until published.
+    const more = [
+      { type: "highlight", color: "#fdb022", width: 12, points: [[10, 10], [80, 12]] },
+      { type: "polyline", color: "#1f4e79", width: 2, points: [[10, 10], [40, 40], [80, 10]], closed: true },
+      { type: "stamp", color: "#12b76a", width: 2, at: [300, 300], stamp: "approved", note: "Murat · 29.11.2026", size: 16 },
+      { type: "measure", color: "#d92d20", width: 2, points: [[0, 0], [100, 0]] },
+      { type: "measure", color: "#d92d20", width: 2, points: [[0, 0], [100, 0], [100, 100]], area: true },
+      { type: "scale", color: "#1f4e79", width: 1, metresPerUnit: 0.05, from: [0, 0], to: [100, 0] },
+      { type: "scale", color: "#1f4e79", width: 1, metresPerUnit: 0.035, ratio: 100 },
+    ];
+    const drafts: string[] = [];
+    for (const shape of more) {
+      const r = await murat.post(url, { page: 3, shapes: [shape] });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      expect(r.body.shapes).toEqual([shape]);
+      drafts.push(r.body.id);
+    }
+    expect((await murat.post(url, { page: 3, shapes: [{ ...more[4], points: [[0, 0], [1, 1]] }] })).status).toBe(400);
+    expect((await murat.post(url, { page: 3, shapes: [{ ...more[2], stamp: "nope" }] })).status).toBe(400);
+    expect((await murat.post(url, { page: 3, shapes: [{ ...more[6], metresPerUnit: 0 }] })).status).toBe(400);
+    // Bulk publish: only the caller's own drafts, one audit entry; others cannot publish them.
+    expect((await semih.post(`${url}/publish`, {})).status).toBe(403);
+    expect((await ayse.post(`${url}/publish`, { ids: drafts })).body).toEqual([]);
+    const pub = await murat.post(`${url}/publish`, { ids: drafts.slice(0, 2) });
+    expect(pub.status).toBe(200);
+    expect(pub.body.map((m: { id: string; published: boolean }) => [m.id, m.published])).toEqual([
+      [drafts[0], true],
+      [drafts[1], true],
+    ]);
+    const log = await handle.db.execute(sql`select details from audit_log where action = 'markup.published' order by id desc limit 1`);
+    expect((log.rows[0] as { details: { count: number } }).details.count).toBe(2);
+    for (const id of drafts) expect((await murat.del(`/projects/${projectId}/markups/${id}`)).status).toBe(200);
+
     const pen = { type: "pen", color: "#12b76a", width: 1.5, points: [[10, 10], [20, 25], [30, 12]] };
     const a = await ayse.post(url, { page: 2, shapes: [pen] });
     expect(a.status).toBe(200);

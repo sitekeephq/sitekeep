@@ -1,6 +1,8 @@
 /**
  * PDF viewer with markups (Forma Docs style): page navigation, zoom, fit width, and
- * pen / rectangle / revision cloud / arrow / text markups stored per file version.
+ * pen / rectangle / revision cloud / arrow / text / highlighter / polyline / stamp markups stored
+ * per file version, plus light measurement (distance, path length, area) on a page scale set by
+ * a two-point calibration or a drawing scale (1:100 …).
  * Markups start as drafts (only the author sees them) and are published explicitly.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -8,9 +10,15 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { PDFDocumentProxy, PDFPageProxy, PageViewport } from "pdfjs-dist";
 import {
+  MARKUP_STAMPS,
+  METRES_PER_PDF_POINT,
+  metresPerUnitForRatio,
+  metresPerUnitFromLine,
+  pageScale,
   type IssueLinkDto,
   type MarkupDto,
   type MarkupShape,
+  type MarkupStamp,
   type PdfPoint,
 } from "@sitekeep/shared";
 import { i18n, useLabel } from "../../../i18n";
@@ -20,21 +28,57 @@ import { viewersApi } from "../../../shared/api/api-viewers";
 import { useAuth } from "../../../app/context/auth";
 import { useAsk } from "../../../shared/ui/Ask";
 import { useLoad, useProject } from "../../../app/context/project";
-import { SHAPE_LABEL_KEYS, ShapeSvg, shapeBox, unionBox, type Projection, type Px } from "../../../pdf/shapes";
+import {
+  SHAPE_LABEL_KEYS,
+  ShapeSvg,
+  formatMeasure,
+  formatScale,
+  shapeBox,
+  stampColour,
+  stampLabel,
+  unionBox,
+  type Projection,
+  type Px,
+} from "../../../pdf/shapes";
+import { formatNumber } from "../../../shared/lib/format";
 import { openPdf } from "../../../pdf/pdfjs";
+import { PdfFind, PdfHitLayer, PdfThumbnails, type PdfHit } from "../../../pdf/PdfNavigator";
 import { MarkupIssueDialog as MarkupIssueDialogComponent } from "../components/MarkupIssueDialog";
 import { webCapability } from "../../../sdk";
+import { ViewerHeader } from "../../../viewers/ViewerHeader";
+import "../../../viewers/viewers.css";
 
-type Tool = "select" | MarkupShape["type"];
+/** "area" draws a measure shape with `area: true`. */
+type Tool = "select" | MarkupShape["type"] | "area";
+/** Tools drawn point by point (click adds a point; double-click, Enter or "Bitir" finishes). */
+const MULTI_POINT = new Set<Tool>(["polyline", "measure", "area"]);
 
-const TOOLS: { id: Tool; icon: string; labelKey: "documents:viewer.tools.select" | (typeof SHAPE_LABEL_KEYS)[MarkupShape["type"]] }[] = [
+const TOOLS: {
+  id: Tool;
+  icon: string;
+  labelKey: "documents:viewer.tools.select" | "documents:viewer.tools.area" | (typeof SHAPE_LABEL_KEYS)[MarkupShape["type"]];
+}[] = [
   { id: "select", icon: "↖", labelKey: "documents:viewer.tools.select" },
   { id: "pen", icon: "✎", labelKey: SHAPE_LABEL_KEYS.pen },
   { id: "rect", icon: "▭", labelKey: SHAPE_LABEL_KEYS.rect },
   { id: "cloud", icon: "☁", labelKey: SHAPE_LABEL_KEYS.cloud },
   { id: "arrow", icon: "↗", labelKey: SHAPE_LABEL_KEYS.arrow },
   { id: "text", icon: "T", labelKey: SHAPE_LABEL_KEYS.text },
+  { id: "pin", icon: "📍", labelKey: SHAPE_LABEL_KEYS.pin },
+  { id: "highlight", icon: "🖍", labelKey: SHAPE_LABEL_KEYS.highlight },
+  { id: "polyline", icon: "⟋", labelKey: SHAPE_LABEL_KEYS.polyline },
+  { id: "stamp", icon: "▣", labelKey: SHAPE_LABEL_KEYS.stamp },
 ];
+/** Measurement tools, shown after the markup tools. */
+const MEASURE_TOOLS: typeof TOOLS = [
+  { id: "measure", icon: "📏", labelKey: SHAPE_LABEL_KEYS.measure },
+  { id: "area", icon: "▱", labelKey: "documents:viewer.tools.area" },
+  { id: "scale", icon: "⇔", labelKey: SHAPE_LABEL_KEYS.scale },
+];
+/** Drawing scales offered without calibration (the PDF printed at its paper size). */
+const SCALE_RATIOS = [1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+/** Highlighter stroke in PDF points. */
+const HIGHLIGHT_WIDTH = 12;
 const COLORS = ["#d92d20", "#f79009", "#12b76a", "#1f4e79", "#7a5af8", "#101828"];
 const WIDTHS = [
   { value: 1, labelKey: "viewer.widths.thin", text: 10 },
@@ -45,14 +89,16 @@ const STATUS_COLORS: Record<string, string> = { open: "#d92d20", in_progress: "#
 const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
 export function PdfViewerPage() {
-  const { t } = useTranslation(["documents", "common"]);
+  const { t } = useTranslation(["documents", "common", "viewers"]);
   const label = useLabel();
-  const { confirm } = useAsk();
+  const { confirm, prompt } = useAsk();
   const project = useProject();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { versionId } = useParams();
   const [params, setParams] = useSearchParams();
+  // A document opened as its PDF rendition (/open/:vid?as=pdf) keeps that when the version changes.
+  const asPdf = params.get("as") === "pdf";
   const vid = versionId!;
   const pageNum = Math.max(1, Number(params.get("page")) || 1);
 
@@ -79,9 +125,26 @@ export function PdfViewerPage() {
   const [drawing, setDrawing] = useState<MarkupShape | null>(null);
   const [textAt, setTextAt] = useState<PdfPoint | null>(null);
   const [issueFor, setIssueFor] = useState<{ markup: MarkupDto | null } | null>(null);
+  const [stamp, setStamp] = useState<MarkupStamp>("approved");
+  const [filter, setFilter] = useState<"all" | "published" | "drafts">("all");
+  const downAt = useRef<Px | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  // Page thumbnails (open on wide screens) and Ctrl+F search (#207 P3).
+  const [thumbsOpen, setThumbsOpen] = useState(() => window.innerWidth > 1100);
+  const [findOpen, setFindOpen] = useState(false);
+  const [hits, setHits] = useState<PdfHit[]>([]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setFindOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Load the document.
   useEffect(() => {
@@ -178,6 +241,16 @@ export function PdfViewerPage() {
   }, [viewport]);
 
   const pageMarkups = useMemo(() => (markups ?? []).filter((m) => m.page === pageNum), [markups, pageNum]);
+  // The page scale comes from every visible markup of the page (also hidden by the list filter).
+  const scaleShape = useMemo(() => pageScale(pageMarkups), [pageMarkups]);
+  const metresPerUnit = scaleShape?.metresPerUnit ?? null;
+  const listed = useMemo(
+    () =>
+      (markups ?? []).filter((m) =>
+        filter === "published" ? m.published : filter === "drafts" ? !m.published && m.authorId === user?.id : true,
+      ),
+    [markups, filter, user?.id],
+  );
   const selected = markups?.find((m) => m.id === selectedId) ?? null;
   const myDrafts = (markups ?? []).filter((m) => !m.published && m.authorId === user?.id);
   const linksByMarkup = useMemo(() => {
@@ -196,12 +269,15 @@ export function PdfViewerPage() {
     }
   }
 
-  async function save(shape: MarkupShape) {
+  async function save(shape: MarkupShape): Promise<MarkupDto | null> {
+    let created: MarkupDto | null = null;
     await act(async () => {
       const m = await api.createMarkup(project.id, vid, { page: pageNum, shapes: [shape] });
       setMarkups([...(markups ?? []), m]);
       setSelectedId(m.id);
+      created = m;
     });
+    return created;
   }
 
   async function remove(m: MarkupDto) {
@@ -215,12 +291,79 @@ export function PdfViewerPage() {
     });
   }
 
+  /** "Ask an RFI": the markup is published (so the answering side can open the pin) and the RFI form opens with it attached. */
+  async function askRfi(m: MarkupDto) {
+    await act(async () => {
+      if (!m.published && m.authorId === user?.id) {
+        const done = await api.publishMarkup(project.id, m.id);
+        setMarkups((markups ?? []).map((x) => (x.id === done.id ? done : x)));
+      }
+      const first = m.shapes.find((s): s is Extract<MarkupShape, { type: "text" }> => s.type === "text")?.text.split("\n")[0]?.slice(0, 200) ?? "";
+      navigate(`/projects/${project.id}/works?bolum=bilgi-talepleri&yeni=rfi&markup=${m.id}${first ? `&baslik=${encodeURIComponent(first)}` : ""}`);
+    });
+  }
+
   async function publish(list: MarkupDto[]) {
     await act(async () => {
       const done = new Map<string, MarkupDto>();
-      for (const m of list) done.set(m.id, await api.publishMarkup(project.id, m.id));
+      if (list.length === 1) done.set(list[0]!.id, await api.publishMarkup(project.id, list[0]!.id));
+      else for (const m of await api.publishMarkups(project.id, vid, list.map((x) => x.id))) done.set(m.id, m);
       setMarkups((markups ?? []).map((m) => done.get(m.id) ?? m));
     });
+  }
+
+  async function publishDrafts() {
+    if (!myDrafts.length) return;
+    const ok = await confirm({
+      title: t("viewer.publishTitle"),
+      message: t("viewer.publishConfirm", { count: myDrafts.length }),
+      confirmLabel: t("viewer.actions.publish"),
+    });
+    if (ok) await publish(myDrafts);
+  }
+
+  /** Sets the page scale to a drawing scale 1:ratio (no calibration line). */
+  function setRatio(ratio: number) {
+    void save({ type: "scale", color: "#1f4e79", width: 1, metresPerUnit: metresPerUnitForRatio(ratio), ratio });
+  }
+
+  /** Asks the real length of a drawn calibration line and saves the page scale. */
+  async function calibrate(from: PdfPoint, to: PdfPoint) {
+    const answer = await prompt({
+      title: t("viewer.scale.calibrateTitle"),
+      message: t("viewer.scale.calibrateMessage"),
+      confirmLabel: t("common:actions.save"),
+    });
+    if (answer == null) return;
+    const metres = Number(answer.trim().replace(/\s/g, "").replace(",", "."));
+    const mpu = Number.isFinite(metres) ? metresPerUnitFromLine(from, to, metres) : null;
+    if (!mpu) {
+      setMsg(t("viewer.scale.invalid"));
+      return;
+    }
+    await save({ type: "scale", color: "#1f4e79", width: 1, metresPerUnit: mpu, from, to });
+  }
+
+  /** Ends a point-by-point drawing (polyline, measurement, area). */
+  function finishMulti() {
+    const d = drawing;
+    setDrawing(null);
+    downAt.current = null;
+    if (!d || !pr || (d.type !== "polyline" && d.type !== "measure")) return;
+    // Drop the moving point and points closer than 3 px to the one before (double-click).
+    const pts: PdfPoint[] = [];
+    for (const p of d.points.slice(0, -1)) {
+      const prev = pts[pts.length - 1];
+      if (prev) {
+        const a = pr.toPx(prev);
+        const b = pr.toPx(p);
+        if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 3) continue;
+      }
+      pts.push(p);
+    }
+    const closed = d.type === "measure" ? !!d.area : !!d.closed;
+    if (pts.length < (closed ? 3 : 2)) return;
+    void save({ ...d, points: pts });
   }
 
   // Keyboard: Delete removes the selected own markup, Esc cancels, PageUp/PageDown turn pages.
@@ -230,6 +373,14 @@ export function PdfViewerPage() {
       if (e.key === "Escape") {
         setDrawing(null);
         setTool("select");
+      } else if (e.key === "Enter" && drawing && (drawing.type === "polyline" || drawing.type === "measure")) {
+        e.preventDefault();
+        finishMulti();
+      } else if (e.key === "Backspace" && drawing && (drawing.type === "polyline" || drawing.type === "measure")) {
+        e.preventDefault();
+        // Remove the last fixed point; the moving point stays.
+        if (drawing.points.length <= 2) setDrawing(null);
+        else setDrawing({ ...drawing, points: [...drawing.points.slice(0, -2), drawing.points[drawing.points.length - 1]!] });
       } else if ((e.key === "Delete" || e.key === "Backspace") && selected && selected.authorId === user?.id && canMarkup) {
         void remove(selected);
       } else if (e.key === "PageDown" && pageNum < pageCount) goTo(pageNum + 1);
@@ -238,6 +389,12 @@ export function PdfViewerPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  // Changing the tool drops an unfinished drawing.
+  useEffect(() => {
+    setDrawing(null);
+    downAt.current = null;
+  }, [tool]);
 
   function pointerPx(e: ReactPointerEvent<SVGSVGElement>): Px {
     const r = e.currentTarget.getBoundingClientRect();
@@ -252,38 +409,81 @@ export function PdfViewerPage() {
     }
     if (!canMarkup) return;
     const p = pr.toPdf(pointerPx(e));
+    if (tool === "pin") {
+      // One click: the pin is saved as a markup and the issue dialog opens for it.
+      e.preventDefault();
+      setTool("select");
+      void save({ type: "pin", color: "#d92d20", width: 2, at: p }).then((m) => m && setIssueFor({ markup: m }));
+      return;
+    }
     if (tool === "text") {
       // Let the pointer-up finish before the editor takes focus.
       e.preventDefault();
       setTextAt(p);
       return;
     }
+    if (tool === "stamp") {
+      e.preventDefault();
+      const note = `${user?.name ?? ""} · ${formatDate(new Date().toISOString())}`.trim();
+      void save({ type: "stamp", color: stampColour(stamp), width: 2, at: p, stamp, note, size: 16 });
+      return;
+    }
+    if (MULTI_POINT.has(tool)) {
+      e.preventDefault();
+      downAt.current = pointerPx(e);
+      if (drawing && (drawing.type === "polyline" || drawing.type === "measure")) {
+        // Fix the moving point here and start a new moving point.
+        setDrawing({ ...drawing, points: [...drawing.points.slice(0, -1), p, p] });
+      } else if (tool === "polyline") setDrawing({ type: "polyline", color, width, points: [p, p] });
+      else setDrawing({ type: "measure", color, width, points: [p, p], ...(tool === "area" ? { area: true } : {}) });
+      return;
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     if (tool === "pen") setDrawing({ type: "pen", color, width, points: [p] });
-    else setDrawing({ type: tool, color, width, from: p, to: p });
+    else if (tool === "highlight") setDrawing({ type: "highlight", color: color === COLORS[0] ? "#fdb022" : color, width: HIGHLIGHT_WIDTH, points: [p] });
+    else if (tool === "scale") setDrawing({ type: "scale", color: "#1f4e79", width: 1, metresPerUnit: metresPerUnit ?? METRES_PER_PDF_POINT, from: p, to: p });
+    else if (tool === "rect" || tool === "cloud" || tool === "arrow") setDrawing({ type: tool, color, width, from: p, to: p });
   }
 
   function onPointerMove(e: ReactPointerEvent<SVGSVGElement>) {
     if (!drawing || !pr) return;
     const px = pointerPx(e);
     const p = pr.toPdf(px);
-    if (drawing.type === "pen") {
+    if (drawing.type === "pen" || drawing.type === "highlight") {
       const last = pr.toPx(drawing.points[drawing.points.length - 1]!);
       if (Math.hypot(px[0] - last[0], px[1] - last[1]) < 2) return;
       setDrawing({ ...drawing, points: [...drawing.points, p] });
-    } else if (drawing.type !== "text") {
+    } else if (drawing.type === "polyline" || drawing.type === "measure") {
+      setDrawing({ ...drawing, points: [...drawing.points.slice(0, -1), p] });
+    } else if ("to" in drawing) {
       setDrawing({ ...drawing, to: p });
     }
   }
 
   function onPointerUp(e: ReactPointerEvent<SVGSVGElement>) {
     if (!drawing || !pr) return;
+    if (drawing.type === "polyline" || drawing.type === "measure") {
+      // A drag with the measuring tool is a distance at once; clicks go on adding points.
+      const start = downAt.current;
+      const px = pointerPx(e);
+      if (drawing.type === "measure" && !drawing.area && drawing.points.length === 2 && start && Math.hypot(px[0] - start[0], px[1] - start[1]) > 6) {
+        const shape = { ...drawing, points: [drawing.points[0]!, pr.toPdf(px)] };
+        setDrawing(null);
+        downAt.current = null;
+        void save(shape);
+      }
+      return;
+    }
     let shape = drawing;
     // Keep the end point of a stroke even when no move event arrived for it.
-    if (shape.type === "pen") shape = { ...shape, points: [...shape.points, pr.toPdf(pointerPx(e))] };
+    if (shape.type === "pen" || shape.type === "highlight") shape = { ...shape, points: [...shape.points, pr.toPdf(pointerPx(e))] };
     setDrawing(null);
     const box = shapeBox(shape, pr);
-    if (Math.max(box.w, box.h) < 4 || (shape.type === "pen" && shape.points.length < 2)) return;
+    if (Math.max(box.w, box.h) < 4 || ((shape.type === "pen" || shape.type === "highlight") && shape.points.length < 2)) return;
+    if (shape.type === "scale") {
+      if (shape.from && shape.to) void calibrate(shape.from, shape.to);
+      return;
+    }
     void save(shape);
   }
 
@@ -301,6 +501,27 @@ export function PdfViewerPage() {
   if (infoError) return <div className="page error">{infoError}</div>;
 
   return (
+    <div className="vw">
+      {info && (
+        <ViewerHeader
+          fileId={info.fileId}
+          fileName={info.fileName}
+          folderId={info.folderId}
+          version={info.version}
+          currentVersion={info.currentVersion}
+          versionId={vid}
+          canDownload={info.canDownload}
+        >
+          <span className="badge info">PDF</span>
+          <button type="button" className={`small${thumbsOpen ? " on" : ""}`} aria-pressed={thumbsOpen} onClick={() => setThumbsOpen((x) => !x)} data-testid="pdf-thumbs-toggle">
+            {t("viewers:pdf.thumbnails")}
+          </button>
+          <button type="button" className={`small${findOpen ? " on" : ""}`} aria-pressed={findOpen} onClick={() => setFindOpen((x) => !x)} title={t("viewers:pdf.find.hint")}>
+            ⌕ {t("viewers:pdf.find.open")}
+          </button>
+        </ViewerHeader>
+      )}
+      <div className="vw-body">
     <div className="viewer no-right pdf-viewer">
       {panelOpen && <div className="viewer-sheet-backdrop" onClick={() => setPanelOpen(false)} />}
       <aside className={`panel left${panelOpen ? " sheet-open" : ""}`} aria-label={t("viewer.details")}>
@@ -318,7 +539,7 @@ export function PdfViewerPage() {
           <div className="row wrap small" style={{ margin: "8px 0" }}>
             <select
               value={vid}
-              onChange={(e) => navigate(`/projects/${project.id}/view/${e.target.value}`)}
+              onChange={(e) => navigate(`/projects/${project.id}/open/${e.target.value}${asPdf ? "?as=pdf" : ""}`)}
               style={{ width: "auto" }}
               aria-label={t("columns.version")}
             >
@@ -362,7 +583,7 @@ export function PdfViewerPage() {
               <span className={`badge ${selected.published ? "ok" : "warn"}`}>{selected.published ? t("viewer.status.published") : t("viewer.status.draft")}</span>
             </div>
             <div className="small muted" style={{ margin: "4px 0 8px" }}>
-              {selected.shapes.map((s) => t(SHAPE_LABEL_KEYS[s.type])).join(", ")} · {selected.authorName} · {formatDate(selected.createdAt)}
+              {markupSummary(selected, selected.page === pageNum ? metresPerUnit : pageScale((markups ?? []).filter((x) => x.page === selected.page))?.metresPerUnit ?? null)} · {selected.authorName} · {formatDate(selected.createdAt)}
             </div>
             <div className="row wrap">
               {selected.authorId === user?.id && canMarkup && !selected.published && (
@@ -373,6 +594,11 @@ export function PdfViewerPage() {
               <button className="small" onClick={() => setIssueFor({ markup: selected })}>
                 {t("viewer.actions.createIssue")}
               </button>
+              {(project.modules?.rfi ?? false) && (
+                <button className="small" onClick={() => void askRfi(selected)}>
+                  {t("viewer.actions.askRfi")}
+                </button>
+              )}
               {selected.authorId === user?.id && canMarkup && (
                 <button className="small danger" onClick={() => void remove(selected)}>
                   {t("common:actions.delete")}
@@ -393,13 +619,23 @@ export function PdfViewerPage() {
           <h3 style={{ margin: 0 }}>{t("viewer.markups.heading")}</h3>
           <div className="spacer" />
           {myDrafts.length > 0 && canMarkup && (
-            <button className="small" onClick={() => void publish(myDrafts)} title={t("viewer.publishDraftsHint")}>
+            <button className="small" onClick={() => void publishDrafts()} title={t("viewer.publishDraftsHint")}>
               {t("viewer.actions.publishDrafts", { count: myDrafts.length })}
             </button>
           )}
         </div>
+        {(markups?.length ?? 0) > 0 && (
+          <div className="seg small" role="group" aria-label={t("viewer.filter.label")} style={{ margin: "6px 0" }}>
+            {(["all", "published", "drafts"] as const).map((f) => (
+              <button key={f} className={`small${filter === f ? " active" : ""}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {t(`viewer.filter.${f}`)}
+              </button>
+            ))}
+          </div>
+        )}
         {markups?.length === 0 && <p className="muted small">{canMarkup ? t("viewer.markups.emptyCanDraw") : t("viewer.markups.empty")}</p>}
-        {(markups ?? []).map((m) => (
+        {(markups?.length ?? 0) > 0 && listed.length === 0 && <p className="muted small">{t("viewer.filter.none")}</p>}
+        {listed.map((m) => (
           <div
             key={m.id}
             className="model-item small"
@@ -413,7 +649,7 @@ export function PdfViewerPage() {
             <span style={{ width: 10, height: 10, borderRadius: 2, background: m.shapes[0]?.color, marginTop: 3, flexShrink: 0 }} />
             <div style={{ flex: 1 }}>
               <div>
-                {m.shapes.map((s) => t(SHAPE_LABEL_KEYS[s.type])).join(", ")}
+                {markupSummary(m, m.page === pageNum ? metresPerUnit : pageScale((markups ?? []).filter((x) => x.page === m.page))?.metresPerUnit ?? null)}
                 {m.shapes[0]?.type === "text" && <span className="muted"> “{m.shapes[0].text.slice(0, 40)}”</span>}
               </div>
               <div className="muted">
@@ -491,17 +727,65 @@ export function PdfViewerPage() {
             {t("viewer.actions.fitWidth")}
           </button>
           <span className="pdf-sep" />
-          {TOOLS.map((item) => (
-            <button
-              key={item.id}
-              className={`small tool${tool === item.id ? " active" : ""}`}
-              title={t(item.labelKey)}
-              disabled={item.id !== "select" && !canMarkup}
-              onClick={() => setTool(item.id)}
-            >
-              <span style={{ fontWeight: 700 }}>{item.icon}</span> {t(item.labelKey)}
+          {[...TOOLS, null, ...MEASURE_TOOLS].map((item, i) =>
+            item ? (
+              <button
+                key={item.id}
+                className={`small tool${tool === item.id ? " active" : ""}`}
+                title={t(item.labelKey)}
+                aria-label={t(item.labelKey)}
+                aria-pressed={tool === item.id}
+                disabled={item.id !== "select" && !canMarkup}
+                onClick={() => setTool(item.id)}
+              >
+                <span style={{ fontWeight: 700 }} aria-hidden="true">{item.icon}</span> <span className="tool-label">{t(item.labelKey)}</span>
+              </button>
+            ) : (
+              <span key={`sep${i}`} className="pdf-sep" />
+            ),
+          )}
+          {canMarkup && tool === "stamp" && (
+            <select value={stamp} onChange={(e) => setStamp(e.target.value as MarkupStamp)} style={{ width: "auto", padding: "2px 6px" }} aria-label={t("viewer.stampKind")}>
+              {MARKUP_STAMPS.map((k) => (
+                <option key={k} value={k}>
+                  {stampLabel(k)}
+                </option>
+              ))}
+            </select>
+          )}
+          {canMarkup && drawing && (drawing.type === "polyline" || drawing.type === "measure") && (
+            <button className="small primary" onClick={finishMulti} data-testid="pdf-finish">
+              {t("viewer.actions.finish")}
             </button>
-          ))}
+          )}
+          {(scaleShape || canMarkup) && (
+            <select
+              className="pdf-scale"
+              value=""
+              disabled={!canMarkup}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "calibrate") setTool("scale");
+                else if (v) setRatio(Number(v));
+              }}
+              aria-label={t("viewer.scale.label")}
+              title={t("viewer.scale.hint")}
+              style={{ width: "auto", padding: "2px 6px" }}
+            >
+              <option value="">{scaleShape ? t("viewer.scale.current", { scale: formatScale(scaleShape) }) : t("viewer.scale.none")}</option>
+              <option value="calibrate">{t("viewer.scale.calibrate")}</option>
+              {SCALE_RATIOS.map((r) => (
+                <option key={r} value={r}>
+                  1:{formatNumber(r, { useGrouping: false })}
+                </option>
+              ))}
+            </select>
+          )}
+          {canMarkup && myDrafts.length > 0 && (
+            <button className="small pdf-drafts" onClick={() => void publishDrafts()} title={t("viewer.publishDraftsHint")} data-testid="pdf-publish-drafts">
+              {t("viewer.actions.publishDrafts", { count: myDrafts.length })}
+            </button>
+          )}
           {canMarkup && (
             <>
               <span className="pdf-sep" />
@@ -524,11 +808,15 @@ export function PdfViewerPage() {
             </>
           )}
         </div>
+        {findOpen && doc && <PdfFind doc={doc} page={pageNum} onPage={goTo} onHits={setHits} onClose={() => setFindOpen(false)} />}
+        <div className="pdf-body">
+        {thumbsOpen && doc && <PdfThumbnails doc={doc} page={pageNum} onPage={goTo} />}
         <div ref={stage} className="pdf-stage">
           {error && <p className="error" style={{ margin: 16 }}>{error}</p>}
           {!doc && !error && <p className="muted" style={{ margin: 16 }}>{t("pdfPages.loading")}</p>}
           <div className="pdf-sheet" style={viewport ? { width: Math.floor(viewport.width), height: Math.floor(viewport.height) } : { display: "none" }}>
             <canvas ref={canvas} />
+            {viewport && hits.length > 0 && <PdfHitLayer hits={hits} page={pageNum} viewport={viewport} />}
             {pr && viewport && (
               <svg
                 className={`pdf-overlay tool-${tool}`}
@@ -537,6 +825,11 @@ export function PdfViewerPage() {
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
+                onDoubleClick={(e) => {
+                  if (!drawing || (drawing.type !== "polyline" && drawing.type !== "measure")) return;
+                  e.preventDefault();
+                  finishMulti();
+                }}
               >
                 {pageMarkups.map((m) => (
                   <g
@@ -550,12 +843,12 @@ export function PdfViewerPage() {
                     }}
                   >
                     {m.shapes.map((s, i) => (
-                      <ShapeSvg key={i} shape={s} pr={pr} hit={tool === "select"} />
+                      <ShapeSvg key={i} shape={s} pr={pr} hit={tool === "select"} metresPerUnit={metresPerUnit} />
                     ))}
                   </g>
                 ))}
                 {selected && selected.page === pageNum && <SelectionBox markup={selected} pr={pr} />}
-                {drawing && <ShapeSvg shape={drawing} pr={pr} />}
+                {drawing && <ShapeSvg shape={drawing} pr={pr} metresPerUnit={metresPerUnit} />}
               </svg>
             )}
             {pr && textAt && (
@@ -601,6 +894,7 @@ export function PdfViewerPage() {
               })}
           </div>
         </div>
+        </div>
       </div>
 
       {issueFor && info && (
@@ -618,7 +912,22 @@ export function PdfViewerPage() {
         />
       )}
     </div>
+      </div>
+    </div>
   );
+}
+
+/** Shape names of a markup, with measurement values and stamp words. */
+function markupSummary(m: MarkupDto, metresPerUnit: number | null): string {
+  return m.shapes
+    .map((s) => {
+      const name = i18n.t(SHAPE_LABEL_KEYS[s.type]);
+      if (s.type === "measure") return `${name}: ${formatMeasure(s, metresPerUnit)}`;
+      if (s.type === "scale") return `${name}: ${formatScale(s)}`;
+      if (s.type === "stamp") return `${name}: ${stampLabel(s.stamp)}`;
+      return name;
+    })
+    .join(", ");
 }
 
 function SelectionBox({ markup, pr }: { markup: MarkupDto; pr: Projection }) {

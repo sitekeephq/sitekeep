@@ -8,15 +8,21 @@ import { documentsApi } from "../api";
 
 type Share = Pick<SavedSearchShareDto, "subjectType" | "subjectId">;
 
-/** Project administrators share a saved search with the project, companies on it or members. */
+/**
+ * Project administrators share a saved search with the project, companies on it or members; the
+ * owner of a search shares it with members by name (`peopleOnly`; the company and project shares an
+ * administrator set are kept by the server).
+ */
 export function SavedSearchShareDialog({
   projectId,
   search,
+  peopleOnly = false,
   onClose,
   onSaved,
 }: {
   projectId: string;
   search: SavedSearchDto;
+  peopleOnly?: boolean;
   onClose(): void;
   onSaved(s: SavedSearchDto): void;
 }) {
@@ -36,7 +42,11 @@ export function SavedSearchShareDialog({
     setError(null);
     try {
       // The whole project includes everyone: the other entries are dropped.
-      const payload: Share[] = wholeProject ? [{ subjectType: "project", subjectId: projectId }] : shares;
+      const payload: Share[] = peopleOnly
+        ? shares.filter((s) => s.subjectType === "user")
+        : wholeProject
+          ? [{ subjectType: "project", subjectId: projectId }]
+          : shares;
       onSaved(await documentsApi.shareSavedSearch(projectId, search.id, payload));
     } catch (e) {
       setError((e as Error).message);
@@ -58,20 +68,24 @@ export function SavedSearchShareDialog({
         {t("searchPanel.share.hint")}
       </p>
       <div className="stack" style={{ gap: 6 }}>
-        {box({ subjectType: "project", subjectId: projectId }, t("searchPanel.share.wholeProject"), "share-project")}
-        {!wholeProject && (
+        {!peopleOnly && box({ subjectType: "project", subjectId: projectId }, t("searchPanel.share.wholeProject"), "share-project")}
+        {(peopleOnly || !wholeProject) && (
           <>
-            <strong className="small" style={{ marginTop: 8 }}>
-              {t("searchPanel.share.companies")}
-            </strong>
-            {(companies ?? []).map((c) => box({ subjectType: "company", subjectId: c.id }, c.name))}
-            {companies?.length === 0 && <span className="muted small">—</span>}
+            {!peopleOnly && (
+              <>
+                <strong className="small" style={{ marginTop: 8 }}>
+                  {t("searchPanel.share.companies")}
+                </strong>
+                {(companies ?? []).map((c) => box({ subjectType: "company", subjectId: c.id }, c.name))}
+                {companies?.length === 0 && <span className="muted small">—</span>}
+              </>
+            )}
             <strong className="small" style={{ marginTop: 8 }}>
               {t("searchPanel.share.people")}
             </strong>
             {(members ?? [])
               .filter((m) => !m.pending && m.userId !== search.ownerId)
-              .map((m) => box({ subjectType: "user", subjectId: m.userId }, m.companyName ? `${m.name} · ${m.companyName}` : m.name))}
+              .map((m) => box({ subjectType: "user", subjectId: m.userId }, m.companyName ? `${m.name} · ${m.companyName}` : m.name, `share-user-${m.userId}`))}
           </>
         )}
       </div>

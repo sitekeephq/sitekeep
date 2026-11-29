@@ -11,6 +11,7 @@ import { projectAccess } from "../../core/security/access.js";
 import { audit } from "../../core/platform/audit.js";
 import { HttpError, badRequest, conflict } from "../../core/platform/http.js";
 import { msg, requestLanguage } from "../../i18n/index.js";
+import { redactSecrets } from "../../core/platform/error-ring.js";
 import { works, type WorkDelivery } from "../../db/schema.js";
 import { AiError, resolveProvider } from "../../ai/provider.js";
 import { translateLetter } from "../letter-translate.js";
@@ -148,14 +149,15 @@ export function registerWorkActionRoutes(r: WorksRouteContext) {
     const a = await projectAccess(db, req.params.pid, req.user!);
     const { work, type } = await r.visible(a, req.params.wid);
     requireEdit(work, a);
-    if (!deps.mailer) throw new HttpError(503, "smtp_off", msg("works:errors.smtpOff"));
+    const mailer = deps.mailer; // read once: the mailer can be replaced (Administration → E-mail) between two reads
+    if (!mailer) throw new HttpError(503, "smtp_off", msg("works:errors.smtpOff"));
     if (work.status === WORK_STATUS.draft) throw conflict(msg("works:errors.sendBeforeMail"));
-    const mail = await r.prepareMail(a, work, type, deps.mailer.from);
+    const mail = await r.prepareMail(a, work, type, mailer.from);
     let messageId: string | null;
     try {
-      messageId = await r.sendLetterMail(deps.mailer, mail);
+      messageId = await r.sendLetterMail(mailer, mail);
     } catch (e) {
-      throw new HttpError(502, "smtp_error", msg("works:errors.smtpError", { error: (e as Error).message }));
+      throw new HttpError(502, "smtp_error", msg("works:errors.smtpError", { error: redactSecrets((e as Error).message) }));
     }
     await r.markMailed(a, work, "smtp", { messageId, to: mail.to, cc: mail.cc });
     return r.detail(a, work.id, requestLanguage(req));

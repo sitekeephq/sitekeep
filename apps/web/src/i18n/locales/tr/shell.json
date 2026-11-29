@@ -47,7 +47,8 @@
       "gonderimler": "Gönderim Formları",
       "sorunlar": "Sorunlar",
       "incelemeler": "İncelemeler",
-      "formlar": "Formlar"
+      "formlar": "Formlar",
+      "fotograflar": "Fotoğraflar"
     },
     "modelTabs": {
       "viewer": "Görüntüleyici",
@@ -64,7 +65,9 @@
       "yapayZeka": "Yapay Zekâ",
       "isimlendirme": "İsimlendirme Standartları",
       "isAkislari": "İş Akışları",
+      "otomatikInceleme": "Otomatik İnceleme Kuralları",
       "isTipleri": "İş Tipleri",
+      "sorunAlanlari": "Sorun Alanları",
       "oznitelikler": "Öznitelikler",
       "cde": "CDE",
       "aktivite": "Denetim Kaydı",
@@ -114,7 +117,9 @@
       "settings": "Proje Ayarları",
       "sistemDurumu": "Sistem Durumu",
       "formaEsitleme": "Forma Eşitleme",
-      "delegations": "Vekâletler"
+      "delegations": "Vekâletler",
+      "bridges": "Köprüler",
+      "assets": "Varlıklar"
     }
   },
   "topbar": {
@@ -143,7 +148,7 @@
     "closeMenu": "Proje menüsünü kapat",
     "openMenu": "Proje menüsü",
     "ask": "Projeye sor",
-    "askTitle": "Projeye soru sor (Ctrl+K)",
+    "askTitle": "Projeye soru sor ({{shortcut}})",
     "askBlocked": "Modele Sor açıkken Projeye Sor kullanılamaz.",
     "dismissMenu": "Menüyü kapat",
     "projectAdmin": "Proje yöneticisi",
@@ -153,7 +158,9 @@
     "expandShort": "Genişlet",
     "breadcrumbs": "Konum",
     "projects": "Projeler",
-    "closed": "Bu proje {{date}} tarihinden beri kapalı (salt okunur): dosyalar görüntülenip indirilebilir, yüklenemez ve değiştirilemez."
+    "closed": "Bu proje {{date}} tarihinden beri kapalı (salt okunur): dosyalar görüntülenip indirilebilir, yüklenemez ve değiştirilemez.",
+    "menuHidden": "Bu bölüm bu projede sizin rolünüz için kapalı. Erişim için proje yöneticisine başvurun.",
+    "menuReadOnly": "Bu bölümde yalnız görüntüleme izniniz var; değişiklikler kaydedilmez."
   },
   "app": {
     "loading": "SiteKeep yükleniyor…"
@@ -162,9 +169,34 @@
     "title": "Bildirimler",
     "unreadLabel": "Bildirimler ({{count}} okunmamış)",
     "actions": {
-      "readAll": "Tümünü Okundu Say"
+      "readAll": "Tümünü Okundu Say",
+      "seeAll": "Tümünü gör",
+      "settings": "Bildirim ayarları",
+      "readAllFiltered": "Bunları Okundu Say",
+      "clearFilters": "Süzgeçleri temizle",
+      "myTasks": "Görevlerime git",
+      "more": "Daha fazla göster"
     },
-    "empty": "Bildirim yok."
+    "otherProject": "Başka proje",
+    "empty": "Bildirim yok.",
+    "allTitle": "Tüm bildirimler",
+    "settingsHint": "Bildirim türüne göre e-posta tercihleri; bildirimler her durumda burada da görünür.",
+    "accountLink": "Tüm hesap ayarları",
+    "filter": {
+      "project": "Proje",
+      "allProjects": "Tüm projeler",
+      "noProject": "Projesiz",
+      "state": "Durum",
+      "allStates": "Okunmuş ve okunmamış",
+      "unread": "Okunmamış",
+      "read": "Okunmuş",
+      "type": "Tür",
+      "allTypes": "Tüm türler",
+      "otherType": "Diğer"
+    },
+    "emptyHint": "Size atanan adımlar, terminler ve inceleme sonuçları burada görünür.",
+    "emptyFiltered": "Bu süzgeçlere uyan bildirim yok.",
+    "emptyFilteredHint": "Tüm bildirimlerinizi görmek için süzgeçleri temizleyin."
   },
   "privacyBanner": {
     "message": "Tüm dış bağlantılar kapalı: sunucu ağ dışına bağlanmıyor, yapay zekâ tam yerel çalışıyor.",
@@ -208,5 +240,77 @@
   },
   "recordCard": {
     "due": "Termin {{date}}"
+  },
+  "offline": {
+    "queuedMessage": "Bağlantı yok: bu cihaza kaydedildi. Bağlantı gelince gönderilecek (Eşitleme).",
+    "badge": {
+      "offline": "Çevrimdışı",
+      "syncing": "Gönderilmeyi Bekliyor",
+      "attention": "Eşitlemeye Bakın",
+      "title": "Bu cihazda gönderilmeyi bekleyen {{count}} değişiklik"
+    },
+    "notice": {
+      "sent": "Çevrimdışı yapılan {{count}} değişiklik gönderildi.",
+      "failed": "Çevrimdışı yapılan {{count}} değişiklik gönderilemedi. Eşitleme sayfasını açın.",
+      "conflicts": "Çevrimdışı yapılan {{count}} değişiklik daha yeni bir sürümle çakışıyor. Eşitleme sayfasını açın."
+    },
+    "status": {
+      "pending": "Bekliyor",
+      "error": "Gönderilemedi",
+      "conflict": "Çakışma"
+    },
+    "kinds": {
+      "issue_create": "Yeni Sorun",
+      "issue_update": "Sorun Değişikliği",
+      "issue_comment": "Sorun Yorumu",
+      "issue_photo": "Sorun Fotoğrafı",
+      "form_update": "Form Değerleri",
+      "form_submit": "Form Gönderimi",
+      "form_photo": "Form Fotoğrafı"
+    },
+    "conflict": {
+      "title": "Sunucuda değişmiş.",
+      "body": "Siz çevrimdışı düzenledikten sonra bu kaydı başka biri değiştirdi. Sunucudaki sürümü koruyun ya da sizinkini onun üzerine gönderin.",
+      "server": "Sunucudaki sürüm: {{title}} · {{time}}",
+      "theirs": "Sunucudakini Koru",
+      "mine": "Benimkini Gönder"
+    },
+    "page": {
+      "title": "Eşitleme",
+      "online": "Çevrimiçi. Bağlantı yokken yapılan değişiklikler kendiliğinden gönderilir.",
+      "offline": "Çevrimdışı. Yeni sorunlar, sorun değişiklikleri ve form girişleri bu cihazda tutulur, bağlantı gelince gönderilir.",
+      "disabled": "Çevrimdışı mod yönetici tarafından kapatıldı.",
+      "sendNow": "Şimdi Gönder",
+      "stillOffline": "Bağlantı hâlâ yok; değişiklikler bu cihazda kalıyor.",
+      "retry": "Yeniden Dene",
+      "discard": "Sil",
+      "discardTitle": "Değişikliği Sil",
+      "discardMessage": "\"{{what}}\" bu cihazdan silinecek ve gönderilmeyecek.",
+      "discardAll": "Tümünü Sil",
+      "discardAllTitle": "Tüm Değişiklikleri Sil",
+      "discardAllMessage": "Bu cihazda bekleyen {{count}} değişiklik silinecek ve gönderilmeyecek.",
+      "empty": "Gönderilmeyi bekleyen bir şey yok.",
+      "emptyHint": "Bağlantı yokken kaydettiğiniz sorunlar ve formlar gönderilene kadar burada görünür.",
+      "withPhoto": "Fotoğraf ya da dosya içeriyor.",
+      "open": "Aç"
+    }
+  },
+  "search": {
+    "title": "Projede ara",
+    "open": "Ara",
+    "placeholder": "Dosya kodu, sorun veya iş numarası, başlık, model elemanı…",
+    "results": "Arama sonuçları",
+    "searching": "Aranıyor…",
+    "none": "Bir şey bulunamadı.",
+    "hint": "Ok tuşlarıyla gezin, Enter ile açın, Esc ile kapatın. Yalnız okuyabildikleriniz gösterilir.",
+    "groups": {
+      "files": "Dosyalar",
+      "issues": "Sorunlar",
+      "works": "İşler",
+      "elements": "Model elemanları"
+    }
+  },
+  "columnChooser": {
+    "button": "Sütunlar"
   }
 }

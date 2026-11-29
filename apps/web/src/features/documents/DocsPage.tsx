@@ -13,11 +13,14 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import {
   can,
   foldTr,
+  viewerFor,
+  viewerPath,
   reportModuleEnabled,
   resolveModules,
   searchFilterCount,
   type CompanyDto,
   type DocSearchParams,
+  type EffectiveAttributeDto,
   type FileDto,
   type SavedSearchDto,
   type SearchResultDto,
@@ -45,6 +48,8 @@ import { ApprovalBadge } from "./components/ApprovalBadge";
 import { reportBuilderUrl } from "./components/ReportShortcut";
 import { DocsCards } from "./components/DocsCards";
 import { MoreMenu } from "../../shared/ui/MoreMenu";
+import { ContextMenu, type ContextMenuItem } from "../../shared/ui/ContextMenu";
+import { useAsk } from "../../shared/ui/Ask";
 import { useNarrowLayout } from "../../shared/ui/RecordCards";
 import { docsMoreItems, type DocsMoreKey } from "./docs-phone";
 import { rememberDocsFolder } from "../../shared/lib/remember";
@@ -53,9 +58,22 @@ import { ColumnHeader, nextSort, sortFiles, sortFolders, useColumnWidths, type D
 import { DocsSearchResults, type ResultScope } from "./DocsSearchResults";
 import { SearchPanel, scopeOf } from "./search/SearchPanel";
 import { SavedSearchTree } from "./search/SavedSearchTree";
+import { QuickAccess } from "./QuickAccess";
+import type { QuickFileDto } from "@sitekeep/shared";
 import { readRecent, rememberRecent } from "./search/recent";
 import { DescriptionCell, DerivativeBadge, FilterRow, FolderRow, PhoneFilters, iconFor } from "./DocsTableParts";
 import { NewFolderDialog } from "./NewFolderDialog";
+import { ShareDialog, type ShareFile } from "./components/ShareDialog";
+import { collectFromEntries, collectFromInput, entriesOfDrop, MAX_FOLDER_FILES } from "./upload-tree";
+import { BulkTransferDialog } from "./components/BulkTransferDialog";
+import { BulkAttributesDialog } from "./components/BulkAttributesDialog";
+import { ColumnChooser } from "./components/ColumnChooser";
+import "./docs-polish.css";
+
+/** Whether the Durum cell already shows a conversion status for this file. */
+function showsDerivative(f: FileDto): boolean {
+  return f.latest.derivativeStatus !== "none" && ["ifc", "none"].includes(viewerFor(f.name).kind);
+}
 
 const DOCS_TREE_WIDTH_KEY = "cde.docs.treeWidth";
 const DOCS_TREE_COLLAPSED_KEY = "cde.docs.treeCollapsed";
@@ -109,6 +127,10 @@ export function DocsPage() {
       return false;
     }
   });
+  const { confirm, prompt } = useAsk();
+  // Row menu of a file: opened by the row's "⋮" button or a right-click on the row.
+  const [rowMenu, setRowMenu] = useState<{ file: FileDto; x: number; y: number } | null>(null);
+  const closeRowMenu = useCallback(() => setRowMenu(null), []);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [showFilters, setShowFilters] = useState(false);
@@ -126,10 +148,22 @@ export function DocsPage() {
   const [searchResult, setSearchResult] = useState<SearchResultDto | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [zipError, setZipError] = useState<string | null>(null);
+  const [share, setShare] = useState<{ files: ShareFile[]; mode: "members" | "external" | "recipients" } | null>(null);
+  const [bulkDialog, setBulkDialog] = useState<{
+    kind: "move" | "copy" | "attributes";
+    fileIds: string[];
+    /** Search results: the attributes of each file's own folder. */
+    defsByFile?: Record<string, EffectiveAttributeDto[]>;
+  } | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleteBusy, setBulkDeleteBusy] = useState(false);
   const [bulkDeleteError, setBulkDeleteError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Folder upload: the "Klasör" input and the Yükle menu.
+  const folderInput = useRef<HTMLInputElement | null>(null);
+  const [uploadMenu, setUploadMenu] = useState(false);
+  const canPickFolder = typeof document !== "undefined" && "webkitdirectory" in document.createElement("input");
   const dragDepth = useRef(0);
   // On-demand folders (project templates): created when the first file arrives.
   const virtualInput = useRef<HTMLInputElement>(null);
@@ -162,6 +196,21 @@ export function DocsPage() {
   useEffect(() => {
     if (folderError) rememberDocsFolder(project.id, null);
   }, [folderError, project.id]);
+
+  // The Yükle menu closes on a click elsewhere and on Escape.
+  useEffect(() => {
+    if (!uploadMenu) return;
+    const away = (e: globalThis.PointerEvent) => {
+      if (!(e.target as HTMLElement).closest?.(".upload-menu")) setUploadMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setUploadMenu(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [uploadMenu]);
 
   const refreshAll = useCallback(() => {
     reload();
@@ -208,7 +257,9 @@ export function DocsPage() {
     setActiveSaved(null);
     setSearchText("");
     // "This folder" follows the folder that is open.
-    setDraft((d) => (d.folderId ? { ...d, folderId } : d));
+    // Filters set in the panel without a search belong to the folder that was left: the "1" badge must not follow.
+    setDraft((d) => (d.folderId ? { folderId } : {}));
+    setRowMenu(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folderId]);
 
@@ -259,6 +310,16 @@ export function DocsPage() {
     runSearch(s.params, s.id);
   }
 
+  // A link to a saved search (?arama=<id>, "Bağlantıyı Kopyala"): runs it once the list is loaded.
+  // A search the reader cannot see is not in their list: nothing happens.
+  const linkedSaved = searchParams.get("arama");
+  useEffect(() => {
+    if (!linkedSaved || !savedSearches) return;
+    const s = savedSearches.find((x) => x.id === linkedSaved);
+    if (s) runSaved(s);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedSaved, savedSearches]);
+
   function openPanel(tab: "search" | "saved" = "search") {
     setPanelUsed(true);
     setPanelTab(tab);
@@ -283,8 +344,8 @@ export function DocsPage() {
   const [sort, setSort] = useState<DocsSort>({ key: "name", dir: "asc" });
   const sortedFiles = useMemo(() => sortFiles(visibleFiles, sort), [visibleFiles, sort]);
   const sortedFolders = useMemo(() => sortFolders(contents?.folders ?? [], sort), [contents, sort]);
-  const { width: colWidth, resize: resizeColumn } = useColumnWidths();
-  const columnKeys = [
+  const { width: colWidth, resize: resizeColumn, shown: colShown, toggle: toggleColumn, reset: resetColumns } = useColumnWidths();
+  const allColumnKeys = [
     "check",
     "name",
     "description",
@@ -295,6 +356,17 @@ export function DocsPage() {
     "date",
     "approval",
     "status",
+  ];
+  const columnKeys = allColumnKeys.filter(colShown);
+  const chooserColumns = [
+    { key: "description", label: t("common:fields.description") },
+    { key: "version", label: t("columns.version") },
+    ...defs.map((d) => ({ key: `attr:${d.id}`, label: d.name })),
+    { key: "size", label: t("common:fields.size") },
+    { key: "user", label: t("page.columns.lastUploader") },
+    { key: "date", label: t("common:fields.date") },
+    { key: "approval", label: t("page.columns.approval") },
+    { key: "status", label: t("common:fields.status") },
   ];
   const headerProps = (key: string) => ({
     sort,
@@ -307,6 +379,8 @@ export function DocsPage() {
   const canManage = can(level, "manage");
   const canEdit = can(level, "edit");
   const gated = !!settings?.gated;
+  // Move / Copy / Attributes of the selection: the server decides per file (permissions, naming, ISO rules).
+  const canBulkEdit = search ? true : canEdit;
   const canUpload = !!folder?.canUpload && !gated;
   // Phones: everything but search and "Yükle" sits in the "Diğer" menu (folder-admin items need "manage").
   const moreItems = docsMoreItems({
@@ -350,6 +424,23 @@ export function DocsPage() {
   }, [folder, folderId, settings, canUpload]);
   // Reviews take files only (folders are for zip downloads).
   const checkedFiles = (search ? searchResult?.results ?? [] : contents?.files ?? []).filter((f) => checked.has(`file:${f.id}`));
+
+  /**
+   * "Öznitelikleri Düzenle (n)": in a folder, its attributes; in search results (files from several
+   * folders, #207) each file's own folder's attributes, loaded once per folder.
+   */
+  async function openBulkAttributes() {
+    const fileIds = checkedFiles.map((f) => f.id);
+    if (!search) return setBulkDialog({ kind: "attributes", fileIds });
+    try {
+      const folderIds = [...new Set(checkedFiles.map((f) => f.folderId))];
+      const lists = await Promise.all(folderIds.map((id) => documentsApi.folderAttributes(project.id, id)));
+      const byFolder = new Map(folderIds.map((id, i) => [id, lists[i]!]));
+      setBulkDialog({ kind: "attributes", fileIds, defsByFile: Object.fromEntries(checkedFiles.map((f) => [f.id, byFolder.get(f.folderId) ?? []])) });
+    } catch (e) {
+      setSearchError((e as Error).message);
+    }
+  }
   // ISO 19650: "Send to Shared" / "Publish" for the files of a WIP / Shared folder (the transition table).
   const cdeFlow = useCdeFlow(project.id, project.rootFolderId);
   const cdeStep = nextReviewStep(cdeFlow.settings, cdeFlow.roots, stateOfPath(folder?.path));
@@ -383,13 +474,32 @@ export function DocsPage() {
     dragDepth.current = 0;
     setDragging(false);
     if (!canUpload) return;
-    const files = [...e.dataTransfer.files];
-    if (files.length) setPending(files);
+    // Folders are read now (the data transfer is empty once this handler returns), then walked.
+    const { entries, plain, hasDirectory } = entriesOfDrop(e.dataTransfer);
+    if (!hasDirectory) {
+      if (plain.length) setPending(plain);
+      return;
+    }
+    void collectFromEntries(entries).then(
+      (c) => {
+        if (c.truncated) setZipError(t("page.upload.truncated", { max: MAX_FOLDER_FILES }));
+        if (c.files.length) setPending(c.files);
+        else setZipError(t("page.upload.emptyFolder"));
+      },
+      (err: Error) => setZipError(err.message),
+    );
   }
 
   function startTreeResize(e: ReactPointerEvent<HTMLDivElement>) {
     if (treeCollapsed || e.button !== 0) return;
     e.preventDefault();
+    // Keep the drag on the handle and never start a text selection (the pointer leaves the 10px edge at once).
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Window listeners below still follow the pointer.
+    }
+    window.getSelection()?.removeAllRanges();
     const startX = e.clientX;
     const startWidth = treeWidth;
     const previousUserSelect = document.body.style.userSelect;
@@ -405,6 +515,79 @@ export function DocsPage() {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
+  }
+
+  function rowMenuItems(f: FileDto): ContextMenuItem[] {
+    const kind = viewerFor(f.name).kind;
+    const items: ContextMenuItem[] = [{ key: "details", label: t("page.rowMenu.details") }];
+    if (kind !== "ifc" && kind !== "none") items.push({ key: "open", label: t("common:actions.open") });
+    if (f.latest.derivativeStatus === "ready") items.push({ key: "model", label: t("derivative.actions.openModel") });
+    if (can(level, "download")) items.push({ key: "download", label: t("common:actions.download") });
+    if (can(level, "download")) items.push({ key: "share", label: t("page.rowMenu.share") });
+    items.push({ key: "versions", label: t("page.rowMenu.versions") });
+    items.push({ key: "copyLink", label: t("page.rowMenu.copyLink") });
+    if (canEdit) {
+      items.push({ key: "move", label: t("page.rowMenu.move"), separator: true });
+      items.push({ key: "copy", label: t("page.rowMenu.copy") });
+      if (defs.length) items.push({ key: "attributes", label: t("page.rowMenu.attributes") });
+      items.push({ key: "rename", label: t("page.rowMenu.rename") });
+      items.push({ key: "delete", label: t("common:actions.delete"), danger: true });
+    }
+    return items;
+  }
+
+  async function onRowMenu(key: string, f: FileDto) {
+    if (key === "details") setSelected(f.id);
+    else if (key === "open") navigate(viewerPath(project.id, f.name, f.latest.id));
+    else if (key === "model") navigate(`/projects/${project.id}/viewer?v=${f.latest.id}`);
+    else if (key === "download") window.location.href = documentsApi.downloadUrl(project.id, f.latest.id);
+    else if (key === "share") setShare({ files: [shareFile(f)], mode: "external" });
+    else if (key === "versions") {
+      setSelected(null);
+      setVersionHistoryFile(f.id);
+    } else if (key === "copyLink") {
+      void copyLink(f);
+    } else if (key === "move" || key === "copy" || key === "attributes") {
+      setBulkDialog({ kind: key, fileIds: [f.id] });
+    } else if (key === "rename") {
+      const name = await prompt({ title: t("drawer.rename"), defaultValue: f.name, confirmLabel: t("common:actions.save") });
+      if (!name || name === f.name) return;
+      try {
+        await documentsApi.updateFile(project.id, f.id, { name });
+        reload();
+      } catch (e) {
+        setZipError((e as Error).message);
+      }
+    } else if (key === "delete") {
+      const ok = await confirm({
+        title: t("drawer.deleteTitle"),
+        message: t("drawer.deleteConfirm", { name: f.name }),
+        confirmLabel: t("common:actions.delete"),
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await documentsApi.deleteFile(project.id, f.id);
+        if (selected === f.id) setSelected(null);
+        reload();
+        reloadApprovals();
+      } catch (e) {
+        setZipError((e as Error).message);
+      }
+    }
+  }
+
+  const shareFile = (f: FileDto): ShareFile => ({ id: f.id, name: f.name, folderId: f.folderId, versionId: f.latest.id });
+  /** Link for project members: opens the folder with the file's details (they need access to it as usual). */
+  async function copyLink(f: FileDto) {
+    const url = `${window.location.origin}/projects/${project.id}/files/${f.folderId}?file=${f.id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(f.id);
+      setTimeout(() => setCopied((c) => (c === f.id ? null : c)), 2500);
+    } catch {
+      window.prompt(t("page.rowMenu.copyLink"), url); // i18n-ok: browser fallback when the clipboard is blocked
+    }
   }
 
   function closeDrawer() {
@@ -487,7 +670,9 @@ export function DocsPage() {
     else navigate(`/projects/${project.id}/files/${hit.folderId}?file=${hit.id}`);
   }
 
-  const columns = 9 + defs.length; // check, name, description, version, attributes…, size, user, date, approval, status
+  // The button's badge counts the filters of the panel while it is open, otherwise those of the search shown.
+  const badgeCount = panelOpen ? searchFilterCount(draft) : search ? searchFilterCount(search) : 0;
+  const columns = columnKeys.length;
 
   if (searchParams.get("source") === "autodesk") {
     return (
@@ -502,6 +687,12 @@ export function DocsPage() {
     );
   }
 
+  /** A file from the quick access list: its folder, with the file panel open (also when already there). */
+  const openQuick = (f: QuickFileDto) => {
+    navigate(`/projects/${project.id}/files/${f.folderId}?file=${f.id}`);
+    setSelected(f.id);
+  };
+
   return (
     <div
       className={`docs resizable-docs${treeCollapsed ? " tree-collapsed" : ""}${panelOpen && !phone ? " search-panel-open" : ""}`}
@@ -512,6 +703,7 @@ export function DocsPage() {
       onDrop={onDrop}
     >
       <aside className="docs-tree" data-tour="files-tree">
+        {!phone && <QuickAccess projectId={project.id} onOpen={openQuick} />}
         <FolderTree
           projectId={project.id}
           rootId={project.rootFolderId}
@@ -530,6 +722,14 @@ export function DocsPage() {
         aria-valuemax={MAX_TREE_WIDTH}
         aria-valuenow={treeCollapsed ? 0 : treeWidth}
         onPointerDown={startTreeResize}
+        onMouseDown={(e) => e.preventDefault()}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (treeCollapsed || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+          e.preventDefault();
+          const delta = e.key === "ArrowRight" ? 20 : -20;
+          setTreeWidth((w) => Math.min(MAX_TREE_WIDTH, Math.max(MIN_TREE_WIDTH, w + delta)));
+        }}
       >
         <button
           type="button"
@@ -542,6 +742,11 @@ export function DocsPage() {
         </button>
       </div>
       <section className="docs-main">
+        {phone && (
+          <div className="quick-access-phone">
+            <QuickAccess projectId={project.id} onOpen={openQuick} />
+          </div>
+        )}
         <div className="docs-toolbar" data-tour="files-toolbar">
           <div className="crumbs">
             {folder?.path.map((f, i) => (
@@ -574,7 +779,28 @@ export function DocsPage() {
               {t("page.actions.startReview", { count: checkedFiles.length })}
             </button>
           )}
-          {checkedFiles.length > 0 && search && !search.trash && modules.transmittals && (
+          {checkedFiles.length > 0 && !search?.trash && can(level, "download") && (
+            <button data-testid="bulk-share" onClick={() => setShare({ files: checkedFiles.map(shareFile), mode: "external" })}>
+              <Icon name="link" size={16} />
+              {t("share.bulk", { count: checkedFiles.length })}
+            </button>
+          )}
+          {checkedFiles.length > 0 && !search?.trash && canBulkEdit && (
+            <>
+              <button data-testid="bulk-move" onClick={() => setBulkDialog({ kind: "move", fileIds: checkedFiles.map((f) => f.id) })}>
+                {t("bulk.move", { count: checkedFiles.length })}
+              </button>
+              <button data-testid="bulk-copy" onClick={() => setBulkDialog({ kind: "copy", fileIds: checkedFiles.map((f) => f.id) })}>
+                {t("bulk.copy", { count: checkedFiles.length })}
+              </button>
+              {!search?.trash && (
+                <button data-testid="bulk-attributes" onClick={() => void openBulkAttributes()}>
+                  {t("bulk.attributes", { count: checkedFiles.length })}
+                </button>
+              )}
+            </>
+          )}
+          {checkedFiles.length > 0 && !search?.trash && modules.transmittals && (
             <button onClick={() => void openTransmittal()} data-testid="search-transmittal">
               {t("page.actions.createTransmittal", { count: checkedFiles.length })}
             </button>
@@ -644,14 +870,39 @@ export function DocsPage() {
           >
             <Icon name="filter" size={16} />
             {phone ? null : t("searchPanel.button")}
-            {searchFilterCount(draft) > 0 && <span className="badge info">{searchFilterCount(draft)}</span>}
+            {badgeCount > 0 && <span className="badge info">{badgeCount}</span>}
           </button>
+          {!phone && <ColumnChooser columns={chooserColumns} shown={colShown} onToggle={toggleColumn} onReset={resetColumns} />}
           {canUpload && (
             <>
-              <button className="primary" data-tour="files-upload" onClick={() => fileInput.current?.click()}>
-                <Icon name="upload" size={16} />
-                {t("common:actions.upload")}
-              </button>
+              <div className="upload-menu">
+                <button
+                  className="primary"
+                  data-tour="files-upload"
+                  data-testid="upload-button"
+                  aria-haspopup="menu"
+                  aria-expanded={uploadMenu}
+                  onClick={() => (canPickFolder ? setUploadMenu((o) => !o) : fileInput.current?.click())}
+                >
+                  <Icon name="upload" size={16} />
+                  {t("common:actions.upload")}
+                  {canPickFolder && <span aria-hidden="true"> ▾</span>}
+                </button>
+                {uploadMenu && (
+                  <ul className="upload-menu-list card" role="menu" onMouseLeave={() => undefined}>
+                    <li role="none">
+                      <button role="menuitem" data-testid="upload-files" onClick={() => { setUploadMenu(false); fileInput.current?.click(); }}>
+                        <Icon name="file" size={16} /> {t("page.upload.files")}
+                      </button>
+                    </li>
+                    <li role="none">
+                      <button role="menuitem" data-testid="upload-folder" onClick={() => { setUploadMenu(false); folderInput.current?.click(); }}>
+                        <Icon name="folder" size={16} /> {t("page.upload.folder")}
+                      </button>
+                    </li>
+                  </ul>
+                )}
+              </div>
               <input
                 ref={fileInput}
                 type="file"
@@ -797,7 +1048,9 @@ export function DocsPage() {
                       ["description", t("common:fields.description"), "description"],
                       ["version", t("columns.version"), "version"],
                     ] as const
-                  ).map(([key, text, sortKey, className]) => (
+                  )
+                    .filter(([key]) => colShown(key))
+                    .map(([key, text, sortKey, className]) => (
                     <ColumnHeader
                       key={key}
                       label={text}
@@ -806,7 +1059,7 @@ export function DocsPage() {
                       {...headerProps(key)}
                     />
                   ))}
-                  {defs.map((d) => (
+                  {defs.filter((d) => colShown(`attr:${d.id}`)).map((d) => (
                     <ColumnHeader
                       key={d.id}
                       label={`${d.name}${d.required ? " *" : ""}`}
@@ -815,20 +1068,21 @@ export function DocsPage() {
                       {...headerProps(`attr:${d.id}`)}
                     />
                   ))}
-                  <ColumnHeader label={t("common:fields.size")} sortKey="size" {...headerProps("size")} />
-                  <ColumnHeader label={t("page.columns.lastUploader")} sortKey="user" {...headerProps("user")} />
-                  <ColumnHeader label={t("common:fields.date")} sortKey="date" dataTour="docs-date" {...headerProps("date")} />
-                  <ColumnHeader label={t("page.columns.approval")} dataTour="docs-approval" {...headerProps("approval")} />
-                  <ColumnHeader label={t("common:fields.status")} {...headerProps("status")} />
+                  {colShown("size") && <ColumnHeader label={t("common:fields.size")} sortKey="size" {...headerProps("size")} />}
+                  {colShown("user") && <ColumnHeader label={t("page.columns.lastUploader")} sortKey="user" {...headerProps("user")} />}
+                  {colShown("date") && <ColumnHeader label={t("common:fields.date")} sortKey="date" dataTour="docs-date" {...headerProps("date")} />}
+                  {colShown("approval") && <ColumnHeader label={t("page.columns.approval")} dataTour="docs-approval" {...headerProps("approval")} />}
+                  {colShown("status") && <ColumnHeader label={t("common:fields.status")} {...headerProps("status")} />}
                 </tr>
-                {showFilters && <FilterRow defs={defs} filters={filters} onChange={setFilters} />}
+                {showFilters && <FilterRow defs={defs} filters={filters} onChange={setFilters} shown={colShown} />}
               </thead>
               <tbody>
                 {sortedFolders.map((f) => (
                   <FolderRow
                     key={f.id}
                     folder={f}
-                    extraColumns={defs.length}
+                    shown={colShown}
+                    defs={defs}
                     checked={checked.has(`folder:${f.id}`)}
                     onToggle={() => toggle(`folder:${f.id}`)}
                     onOpen={() => navigate(`/projects/${project.id}/files/${f.id}`)}
@@ -885,15 +1139,27 @@ export function DocsPage() {
                         )}
                       </span>
                     </td>
-                    <td className="muted small">
-                      {v.descendantCount ? t("page.virtual.noteWithSub", { count: v.descendantCount }) : t("page.virtual.note")}
-                    </td>
-                    <td colSpan={5 + defs.length} />
-                    <td>{v.state && <span className="badge">{v.stateLabel ?? label("folderState", v.state)}</span>}</td>
+                    {colShown("description") && (
+                      <td className="muted small">
+                        {v.descendantCount ? t("page.virtual.noteWithSub", { count: v.descendantCount }) : t("page.virtual.note")}
+                      </td>
+                    )}
+                    {columnKeys.filter((k) => k !== "check" && k !== "name" && k !== "description" && k !== "status").length > 0 && (
+                      <td colSpan={columnKeys.filter((k) => k !== "check" && k !== "name" && k !== "description" && k !== "status").length} />
+                    )}
+                    {colShown("status") && <td>{v.state && <span className="badge">{v.stateLabel ?? label("folderState", v.state)}</span>}</td>}
                   </tr>
                 ))}
                 {sortedFiles.map((f) => (
-                  <tr key={f.id} className={`clickable${selected === f.id ? " selected" : ""}`} onClick={() => setSelected(f.id)}>
+                  <tr
+                    key={f.id}
+                    className={`clickable${selected === f.id ? " selected" : ""}`}
+                    onClick={() => setSelected(f.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setRowMenu({ file: f, x: e.clientX, y: e.clientY });
+                    }}
+                  >
                     <td className="sticky-col sticky-check" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
@@ -913,16 +1179,18 @@ export function DocsPage() {
                           className="ghost small name-more"
                           title={t("page.fileActions")}
                           aria-label={t("page.fileActionsFor", { name: f.name })}
+                          aria-haspopup="menu"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelected(f.id);
+                            const r = e.currentTarget.getBoundingClientRect();
+                            setRowMenu({ file: f, x: r.left, y: r.bottom + 4 });
                           }}
                         >
                           ⋮
                         </button>
                       </span>
                     </td>
-                    <td onClick={(e) => e.stopPropagation()}>
+                    {colShown("description") && <td onClick={(e) => e.stopPropagation()}>
                       <DescriptionCell
                         value={f.description}
                         canEdit={canEdit}
@@ -931,8 +1199,8 @@ export function DocsPage() {
                           reload();
                         }}
                       />
-                    </td>
-                    <td onClick={(e) => e.stopPropagation()}>
+                    </td>}
+                    {colShown("version") && <td onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         className="version-link"
@@ -945,22 +1213,27 @@ export function DocsPage() {
                         V{f.currentVersion}
                       </button>
                       <CodeChips suitability={f.latest.suitabilityCode} revision={f.latest.revisionCode} />
-                      <CdeStatusBadge status={f.cdeStatus} />
-                    </td>
-                    {defs.map((d) => (
+                    </td>}
+                    {defs.filter((d) => colShown(`attr:${d.id}`)).map((d) => (
                       <td key={d.id} className="small">
                         {f.attributes[d.name] ?? ""}
                       </td>
                     ))}
-                    <td className="muted">{formatSize(f.latest.size)}</td>
-                    <td className="muted">{f.latest.uploadedByName}</td>
-                    <td className="muted">{formatDate(f.latest.uploadedAt)}</td>
-                    <td>
+                    {colShown("size") && <td className="muted">{formatSize(f.latest.size)}</td>}
+                    {colShown("user") && <td className="muted">{f.latest.uploadedByName}</td>}
+                    {colShown("date") && <td className="muted">{formatDate(f.latest.uploadedAt)}</td>}
+                    {colShown("approval") && <td>
                       <ApprovalBadge projectId={project.id} approval={approvalByVersion.get(f.latest.id)} />
-                    </td>
-                    <td>
-                      <DerivativeBadge file={f} projectId={project.id} />
-                    </td>
+                    </td>}
+                    {colShown("status") && <td>
+                      {/* Status in this column for files and folders alike; "Aç" is in the row menu. */}
+                      <CdeStatusBadge status={f.cdeStatus} />
+                      {f.cdeStatus ? " " : null}
+                      {!f.cdeStatus && !showsDerivative(f) && folder?.state && (
+                        <span className="badge info">{folder.stateLabel ?? label("folderState", folder.state)}</span>
+                      )}
+                      <DerivativeBadge file={f} projectId={project.id} showOpen={false} />
+                    </td>}
                   </tr>
                 ))}
                 {contents && !contents.folders.length && !contents.files.length && !contents.virtualFolders?.length && (
@@ -984,6 +1257,24 @@ export function DocsPage() {
       </section>
 
       <input
+        ref={(el) => {
+          folderInput.current = el;
+          // webkitdirectory is not in React's input attributes; every current browser has it.
+          el?.setAttribute("webkitdirectory", "");
+        }}
+        type="file"
+        multiple
+        hidden
+        data-testid="upload-folder-input"
+        onChange={(e) => {
+          const c = collectFromInput(e.target.files ?? []);
+          e.target.value = "";
+          if (c.truncated) setZipError(t("page.upload.truncated", { max: MAX_FOLDER_FILES }));
+          if (c.files.length) setPending(c.files);
+          else setZipError(t("page.upload.emptyFolder"));
+        }}
+      />
+      <input
         ref={virtualInput}
         type="file"
         multiple
@@ -995,6 +1286,40 @@ export function DocsPage() {
           setVirtualTarget(null);
         }}
       />
+      {share && <ShareDialog projectId={project.id} files={share.files} initialMode={share.mode} onClose={() => setShare(null)} />}
+      {bulkDialog && bulkDialog.kind !== "attributes" && (
+        <BulkTransferDialog
+          projectId={project.id}
+          mode={bulkDialog.kind}
+          files={[...(contents?.files ?? []), ...(searchResult?.results ?? [])]
+            .filter((f, i, all) => bulkDialog.fileIds.includes(f.id) && all.findIndex((x) => x.id === f.id) === i)
+            .map((f) => ({ id: f.id, name: f.name, folderId: f.folderId }))}
+          onClose={() => setBulkDialog(null)}
+          onDone={() => {
+            setChecked(new Set());
+            refreshAll();
+            if (search) setSearch({ ...search });
+          }}
+        />
+      )}
+      {bulkDialog?.kind === "attributes" && (
+        <BulkAttributesDialog
+          projectId={project.id}
+          files={(bulkDialog.defsByFile ? (searchResult?.results ?? []) : (contents?.files ?? [])).filter((f) => bulkDialog.fileIds.includes(f.id))}
+          defs={defs}
+          defsByFile={bulkDialog.defsByFile}
+          onClose={() => setBulkDialog(null)}
+          onDone={() => {
+            reload();
+            if (search) setSearch({ ...search });
+          }}
+        />
+      )}
+      {copied && (
+        <div className="toast-note small" role="status">
+          {t("page.linkCopied")}
+        </div>
+      )}
       {bulkDeleteOpen && (
         <Dialog title={t("page.bulkDelete.dialogTitle")} onClose={() => !bulkDeleteBusy && setBulkDeleteOpen(false)}>
           <p style={{ marginTop: 0 }}>
@@ -1066,6 +1391,16 @@ export function DocsPage() {
             <p>{t("page.noTransmittalType")}</p>
           </Dialog>
         ))}
+      {rowMenu && (
+        <ContextMenu
+          x={rowMenu.x}
+          y={rowMenu.y}
+          label={t("page.fileActionsFor", { name: rowMenu.file.name })}
+          items={rowMenuItems(rowMenu.file)}
+          onSelect={(key) => void onRowMenu(key, rowMenu.file)}
+          onClose={closeRowMenu}
+        />
+      )}
       {selected && (
         <FileDrawer projectId={project.id} fileId={selected} level={level} onClose={closeDrawer} onChanged={reload} />
       )}

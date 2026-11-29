@@ -55,7 +55,13 @@ export interface ModelSetItemDto extends ModelSetItem {
   /** True when the caller cannot see the file (name and version are hidden). */
   hidden?: boolean;
   missing?: boolean;
+  /** Why the viewer cannot show the model (null when it can): format = no viewer for the format, none/pending/processing/failed = derivative state. */
+  noPreview?: ModelNoPreviewReason | null;
+  /** The model comes from a bound folder, not from the set's own list. */
+  viaFolder?: boolean;
 }
+
+export type ModelNoPreviewReason = "format" | "none" | "pending" | "processing" | "failed";
 
 export interface ModelSetDto {
   id: string;
@@ -63,6 +69,8 @@ export interface ModelSetDto {
   name: string;
   description: string | null;
   items: ModelSetItemDto[];
+  /** Folders whose models are added to the set automatically (latest version). */
+  folderIds: string[];
   views: ModelSetViewDto[];
   createdBy: string | null;
   createdByName?: string;

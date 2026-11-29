@@ -58,6 +58,7 @@
     "targetFolderNotCreated": "The target folder could not be created.",
     "nameStandardMismatch": "The name does not match the target folder's naming standard: {{errors}}",
     "copyFailed": "Could not be copied.",
+    "notificationFilter": "Unknown notification filter.",
     "folderGated": "Files cannot be uploaded directly to this folder: files only arrive through an approved review. Send the file to review from the work-in-progress folder.",
     "invalidAssigneeId": "Invalid assignee ID.",
     "assigneeNotMember": "One of the assigned people is not a project member.",
@@ -70,7 +71,8 @@
     "othersViewFilters": "The filters of someone else's view cannot be changed.",
     "deleteViewNotAllowed": "Only the owner or a project administrator can delete this view.",
     "orderOwnViewsOnly": "You can only reorder your own views.",
-    "stepMovedOn": "This step was completed or changed before your answer; reload the page."
+    "stepMovedOn": "This step was completed or changed before your answer; reload the page.",
+    "reviewExternal": "This review was brought from Autodesk and is read-only here: its steps are taken in ACC."
   },
   "messages": {
     "deletedFolder": "(deleted folder)",
@@ -161,5 +163,21 @@
     "notificationTitle": "As delegate (on behalf of {{name}}): {{title}}",
     "answeredForYou": "{{name}} already answered this step on your behalf (as your delegate).",
     "alreadyAnsweredFor": "{{name}} already answered this step; you cannot answer it as their delegate."
+  },
+  "autoReview": {
+    "entity": "Automatic review rule",
+    "notifications": {
+      "denied": "Automatic review rule \"{{rule}}\" did not start a review for {{count}} file(s): not allowed",
+      "failed": "Automatic review rule \"{{rule}}\" could not start a review for {{count}} file(s)"
+    },
+    "errors": {
+      "initiatorMissing": "The user who would start the review no longer exists or is disabled.",
+      "initiatorNotMember": "The user who would start the review is not a member of the project (any more).",
+      "reviewsOff": "The reviews module is switched off in this project.",
+      "noViewPermission": "{{user}} may not view {{files}}, so cannot start a review on it.",
+      "noFolders": "Choose at least one folder.",
+      "foldersGone": "Some folders of the rule were deleted.",
+      "templateGone": "The review template was deleted or archived."
+    }
   }
 }

@@ -21,6 +21,12 @@ export function appVersion(env: string | undefined = process.env.SITEKEEP_VERSIO
   return v ? v.replace(/^v(?=\d)/, "") : null;
 }
 
+/** Commit the image was built from (SITEKEEP_SOURCE_COMMIT, Dockerfile SOURCE_COMMIT), short; null when unknown. */
+export function sourceCommit(env: string | undefined = process.env.SITEKEEP_SOURCE_COMMIT): string | null {
+  const v = env?.trim();
+  return v && /^[0-9a-f]{7,40}$/i.test(v) ? v.slice(0, 7).toLowerCase() : null;
+}
+
 /** Version and source link of GET /api/v1/app-info. */
 export function sourceInfo(env: string | undefined = process.env.SITEKEEP_VERSION): { version: string | null; sourceUrl: string } {
   const version = appVersion(env);

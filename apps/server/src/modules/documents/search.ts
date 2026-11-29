@@ -11,6 +11,7 @@ import {
   termPieces,
   type DocSearchParams,
   type FolderState,
+  type PdfOcrSummaryDto,
   type SearchHitDto,
   type SearchMatchPlace,
   type SearchNode,
@@ -37,6 +38,7 @@ import {
   reviewFiles,
   reviews,
   users,
+  versionOcr,
   versionTexts,
   wopiLocks,
   workflowInstances,
@@ -46,6 +48,8 @@ import { msg } from "../../i18n/index.js";
 import { REPORT_TIME_ZONE } from "../../reports/datasets.js";
 import { SUBJECT_REVIEW } from "../../workflow/review-types.js";
 import { toFileDto } from "./mapper.js";
+import { audit } from "../../core/platform/audit.js";
+import { pdfOcrSummary, queuePdfOcrBackfill } from "../../previews/search-ocr.js";
 import { folderDisplayPath } from "./path.js";
 
 /**
@@ -57,7 +61,7 @@ const fold = (expr: SQL) => sql`lower(translate(${expr}, 'İIıŞĞÜÖÇ', 'iii
 const likeEscape = (v: string) => v.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** Folder ids as one parameter, joined as a set (a hash semi-join, however many folders). */
-const inIds = (column: SQL | typeof files.folderId, ids: string[]) =>
+export const inIds = (column: SQL | typeof files.folderId, ids: string[]) =>
   sql`${column} in (select unnest(string_to_array(${ids.join(",")}, ',')::uuid[]))`;
 
 const DEFAULT_LIMIT = 200;
@@ -75,7 +79,7 @@ const EXCERPT_SIDE = 80;
  * the current version. Folder permissions are applied in SQL: a file in a folder the caller cannot
  * read is never counted, ranked or excerpted.
  */
-export async function searchRoutes(api: FastifyInstance, { db }: AppDeps) {
+export async function searchRoutes(api: FastifyInstance, { db, jobs }: AppDeps) {
   api.get<{ Params: { pid: string }; Querystring: Record<string, string | string[] | undefined> }>(
     "/projects/:pid/search",
     async (req): Promise<SearchResultDto> => {
@@ -86,6 +90,20 @@ export async function searchRoutes(api: FastifyInstance, { db }: AppDeps) {
       return runDocSearch(db, a, searchParamsFromQuery(req.query));
     },
   );
+
+  // OCR of scanned PDFs (#191 B8): state, and the backfill of existing PDFs (project administrators).
+  api.get<{ Params: { pid: string } }>("/projects/:pid/search/ocr", async (req): Promise<PdfOcrSummaryDto> => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    requireProjectAdmin(a);
+    return pdfOcrSummary(db, a.project.id);
+  });
+  api.post<{ Params: { pid: string } }>("/projects/:pid/search/ocr", async (req): Promise<PdfOcrSummaryDto> => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    requireProjectAdmin(a);
+    await queuePdfOcrBackfill(db, jobs, a.project.id);
+    await audit(db, { projectId: a.project.id, userId: a.user.id, action: "search.ocr_backfill", targetType: "project", targetId: a.project.id });
+    return pdfOcrSummary(db, a.project.id);
+  });
 }
 
 /** Midnight of a calendar day (YYYY-MM-DD) in the reporting time zone, as an instant. */
@@ -129,7 +147,7 @@ function folderState(tree: FolderTree, id: string): FolderState | null {
   return null;
 }
 
-interface FolderScope {
+export interface FolderScope {
   /** Folders whose files the caller may see. */
   view: string[];
   /** Folders where the caller sees only the files they uploaded (upload-only permission). */
@@ -137,7 +155,7 @@ interface FolderScope {
 }
 
 /** Folder scope after permissions, the scope options and the ISO state filter. */
-function folderScope(tree: FolderTree, a: ProjectAccess, p: DocSearchParams): FolderScope {
+export function folderScope(tree: FolderTree, a: ProjectAccess, p: DocSearchParams): FolderScope {
   const withSubs = p.subfolders !== false;
   let scope: Set<string> | null = null;
   if (p.folderId) {
@@ -337,6 +355,13 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
   }
   if (p.locked) where.push(sql`exists (select 1 from ${wopiLocks} l where l.file_id = ${files.id} and l.expires_at > now())`);
 
+  // Naming standard fields (#191 B7): codes of one field ORed, fields ANDed (GIN on name_fields).
+  for (const [field, values] of Object.entries(p.codes ?? {}).slice(0, 30)) {
+    const codes = [...new Set((values ?? []).map((v) => v.trim()).filter(Boolean))].slice(0, 50);
+    if (!field.trim() || !codes.length) continue;
+    where.push(or(...codes.map((c) => sql`${files.nameFields} @> ${JSON.stringify({ [field]: c })}::jsonb`)));
+  }
+
   const condition = and(...where);
   const versionJoin = and(eq(fileVersions.fileId, files.id), eq(fileVersions.version, files.currentVersion));
 
@@ -412,6 +437,15 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
   const names = await userNames(db, rows.map((r) => r.file_versions.uploadedBy));
   const textVersions = rows.filter((r) => r.textHit).map((r) => r.file_versions.id);
   const excerpts = await textExcerpts(db, textVersions, terms);
+  // Excerpts on pages read by OCR (#191 B8) get the "OCR" badge.
+  const paged = [...excerpts.entries()].filter(([, e]) => e.page).map(([vid]) => vid);
+  const ocrPages = new Map<string, Set<string>>();
+  if (paged.length)
+    for (const o of await db
+      .select({ vid: versionOcr.versionId, pages: sql<string[]>`array(select jsonb_object_keys(${versionOcr.pageTexts}))` })
+      .from(versionOcr)
+      .where(inArray(versionOcr.versionId, paged)))
+      ocrPages.set(o.vid, new Set(o.pages));
   const results: SearchHitDto[] = rows.map((r) => {
     const matchedIn: SearchMatchPlace[] = [];
     if (r.nameHit) matchedIn.push("name");
@@ -423,6 +457,7 @@ export async function runDocSearch(db: Db, a: ProjectAccess, p: DocSearchParams)
       folderPath: tree.byId.has(r.files.folderId) ? folderDisplayPath(tree, r.files.folderId) : "",
       ...(ex && { snippet: ex.snippet }),
       ...(ex?.page && { page: ex.page }),
+      ...(ex?.page && ocrPages.get(r.file_versions.id)?.has(String(ex.page)) && { ocr: true }),
       ...(terms.length && { matchedIn }),
       ...(trash && r.files.deletedAt && { deletedAt: r.files.deletedAt.toISOString() }),
     };

@@ -9,9 +9,17 @@ import { loadInstance, type InstanceRow, type ReviewRow } from "./reviews.js";
 import { actorFor, memberWithRoles } from "./service.js";
 import { wasStepDelegate } from "./delegation.js";
 
+/** Members an imported review names: who started, acted, claimed, approved or acts next. */
+export function externalPeople(x: NonNullable<ReviewRow["external"]>): string[] {
+  const people = [x.createdBy, x.approvedBy, ...x.nextActionBy, ...x.steps.flatMap((s) => [...s.actionBy, ...s.claimedBy, ...s.candidates])];
+  return [...new Set(people.map((p) => p?.userId).filter((id): id is string => !!id))];
+}
+
 /** Project admins, the starter, anyone assigned to any step and the delegates of a step (#190) see a review. */
 export function canSee(a: ProjectAccess, actor: ActorContext, r: ReviewRow, i: InstanceRow): boolean {
   if (a.isProjectAdmin || r.createdBy === a.user.id) return true;
+  // Imported (#208): the members named on it there (started, acted, approved, next).
+  if (r.external) return externalPeople(r.external).includes(a.user.id);
   return i.template.steps.some((s) => isAssignee(s, actor)) || wasStepDelegate(i, a.user.id);
 }
 

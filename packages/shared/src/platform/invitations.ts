@@ -13,13 +13,42 @@ export const INVITATION_DAYS = 14;
 /** open: can be accepted; expired: past its date (resend gives a new link); accepted / revoked: closed. */
 export type InvitationStatus = "open" | "expired" | "accepted" | "revoked";
 
+/**
+ * Whom a project administrator may pick in Project Settings → Members → Add Member
+ * (GET /projects/:pid/member-candidates). System administrators always pick from everyone.
+ * - company: active people of the administrator's own company (default)
+ * - projects: also the members of the other projects they administer
+ * - everyone: every active account on the server
+ * Anyone else is added by typing the exact e-mail address (or invited).
+ */
+export const MEMBER_PICKER_SCOPES = ["company", "projects", "everyone"] as const;
+export type MemberPickerScope = (typeof MEMBER_PICKER_SCOPES)[number];
+
 /** System setting "auth.invitations" (Administration → Users). */
 export interface InvitationSettings {
   /** Project administrators may invite people without an account to their projects (default off). */
   projectAdminsMayInvite: boolean;
+  /** Whom project administrators may pick when adding members (default "company"). */
+  memberPickerScope: MemberPickerScope;
 }
 
-export const INVITATION_SETTINGS_DEFAULTS: InvitationSettings = { projectAdminsMayInvite: false };
+export const INVITATION_SETTINGS_DEFAULTS: InvitationSettings = { projectAdminsMayInvite: false, memberPickerScope: "company" };
+
+/** `GET /projects/:pid/member-candidates`: people a project administrator may add without typing an e-mail. */
+export interface MemberCandidateDto {
+  id: string;
+  name: string;
+  email: string;
+  companyId: string | null;
+}
+
+export interface MemberCandidatesDto {
+  /** The scope applied ("everyone" for system administrators). */
+  scope: MemberPickerScope;
+  candidates: MemberCandidateDto[];
+  /** More people match than were returned (narrow the search). */
+  truncated: boolean;
+}
 
 /** `POST /projects/:pid/invitations`. */
 export interface InviteRequest {

@@ -19,6 +19,7 @@ import {
   PROJECT_EXPORT_SCHEMA,
   type ExportFileEntry,
   type ExportFolderEntry,
+  type FolderNamingMode,
   type ProjectExportManifest,
   type ProjectImportReport,
 } from "@sitekeep/shared";
@@ -470,6 +471,12 @@ async function restore(
       }
       return [{ folderId, subjectType: g.subjectType, subjectId, level: g.level as never }];
     });
+  // Naming (#213): an export before the naming mode has only the standard id.
+  const namingOf = (f: (typeof folderList)[number]) => {
+    const standardId = f.namingMode !== "none" && f.namingStandardId ? (standardMap.get(f.namingStandardId) ?? null) : null;
+    const namingMode: FolderNamingMode = f.namingMode === "none" ? "none" : standardId ? "standard" : "inherit";
+    return { namingStandardId: standardId, namingMode };
+  };
   for (const f of folderList) {
     let id = folderMap.get(f.id);
     if (!id) {
@@ -483,7 +490,7 @@ async function restore(
           description: f.description,
           state: f.state as never,
           stateLabel: f.stateLabel,
-          namingStandardId: f.namingStandardId ? (standardMap.get(f.namingStandardId) ?? null) : null,
+          ...namingOf(f),
           ownerTeamId: f.ownerTeamId ? (roleMap.get(f.ownerTeamId) ?? null) : null,
           createdBy: importer.id,
           createdAt: dateOr(f.createdAt),
@@ -495,7 +502,7 @@ async function restore(
     } else {
       await db
         .update(folders)
-        .set({ namingStandardId: f.namingStandardId ? (standardMap.get(f.namingStandardId) ?? null) : null, stateLabel: f.stateLabel })
+        .set({ ...namingOf(f), stateLabel: f.stateLabel })
         .where(eq(folders.id, id));
     }
     const grants = grantsOf(f, id);

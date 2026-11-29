@@ -18,6 +18,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { AUDIT_LOG_RETENTION, AUDIT_PERSONAL_RETENTION, TRASH_PURGE_DAYS, privacyStatement, type DisposalCategory, type OutboundLogRowDto, type PrivacyConnectionDto, type PrivacySummaryDto } from "@sitekeep/shared";
 import type { ResolvedDeps } from "../app/deps.js";
+import { bridgesEnabled, setBridgesEnabled } from "../bridges/routes.js";
+import { odataEnabled, setOdataEnabled } from "../odata/routes.js";
 import { audit } from "../core/platform/audit.js";
 import { isExternalProvider, isExternalUrl, lanEntryProblem } from "../ai/hosts.js";
 import {
@@ -29,7 +31,8 @@ import {
   getStoredAiTaskQueueSettings,
   putSetting,
 } from "../ai/settings.js";
-import { oauthClients, outboundLog, projectAiSettings, projects, tokens, users } from "../db/schema.js";
+import { oauthClients, outboundLog, projectAiSettings, projects, shareLinks, tokens, users } from "../db/schema.js";
+import { getSharingSettings } from "../modules/documents/share-settings.js";
 import { toCsv } from "../docintel/export.js";
 import { badRequest, forbidden } from "../core/platform/http.js";
 import { requireSecurityReader } from "../core/security/system-roles.js";
@@ -66,7 +69,7 @@ const logQuery = z.object({
 export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
   const { db } = deps;
 
-  async function summary(lang: string): Promise<PrivacySummaryDto> {
+  async function summary(lang: string, showInfrastructure = false): Promise<PrivacySummaryDto> {
     const t = tFor(lang);
     const state = privacyState();
     const [mode, storedMode, external, byUser] = await Promise.all([
@@ -82,12 +85,9 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
         ? db.select({ name: users.name }).from(users).where(eq(users.id, state.killSwitch.by))
         : Promise.resolve([] as { name: string }[]),
     ]);
-    const storage =
-      deps.dataLocation?.storage ??
-      (deps.storage instanceof LocalStorage
-        ? t("privacy:data.localDisk", { root: deps.storage.root })
-        : t("privacy:data.objectStorage", { location: deps.storage.info().location }));
-    const database = deps.dataLocation?.database ?? (deps.dbKind === "postgres" ? "PostgreSQL" : t("privacy:data.pglite"));
+    // Infrastructure (database address, bucket path) is never listed: system administrators see only the kinds, others nothing.
+    const storage = !showInfrastructure ? "" : deps.storage instanceof LocalStorage ? t("privacy:data.localDiskKind") : t("privacy:data.objectStorageKind");
+    const database = !showInfrastructure ? "" : deps.dbKind === "postgres" ? "PostgreSQL" : t("privacy:data.pglite");
     return {
       statement: privacyStatement(lang),
       killSwitch: { on: state.killSwitch.on, at: state.killSwitch.at, byName: byUser[0]?.name ?? null },
@@ -107,7 +107,7 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
 
   api.get("/admin/privacy", async (req) => {
     requireSecurityReader(req);
-    return summary(requestLanguage(req));
+    return summary(requestLanguage(req), !!req.user?.isAdmin);
   });
 
   api.get("/admin/privacy/status", async (req) => {
@@ -141,7 +141,7 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     }
     await savePrivacySettings(db, body, req.user!.id);
     await audit(db, { userId: req.user!.id, action: "settings.privacy_updated", details: body });
-    return summary(requestLanguage(req));
+    return summary(requestLanguage(req), !!req.user?.isAdmin);
   });
 
   api.put("/admin/privacy/kill-switch", async (req) => {
@@ -151,7 +151,7 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     // A cached editor discovery must not outlive the switch.
     deps.office.resetDiscovery();
     await audit(db, { userId: req.user!.id, action: on ? "privacy.kill_switch_on" : "privacy.kill_switch_off" });
-    return summary(requestLanguage(req));
+    return summary(requestLanguage(req), !!req.user?.isAdmin);
   });
 
   // ---- Connections ---------------------------------------------------------------------------
@@ -350,6 +350,51 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
         ...(killSwitchOn() ? [t("privacy:connections.stoppedByKillSwitch")] : []),
       ],
     });
+    // Bridges between projects (#207): data of one project shown in another; off by default.
+    out.push({
+      id: "project_bridges",
+      kind: "bridges",
+      name: t("privacy:connections.bridges"),
+      host: null,
+      location: "local",
+      enabled: await bridgesEnabled(db),
+      toggleable: true,
+      lastUsedAt: null,
+      notes: [t("privacy:connections.bridgesNotes")],
+    });
+    // Data Connector (OData feed for BI tools, #207): inbound, read-only, off by default.
+    out.push({
+      id: "odata",
+      kind: "odata",
+      name: t("privacy:connections.odata"),
+      host: null,
+      location: "inbound",
+      enabled: await odataEnabled(db),
+      toggleable: true,
+      lastUsedAt: null,
+      notes: [t("privacy:connections.odataNotes"), ...(killSwitchOn() ? [t("privacy:connections.suspendedByKillSwitch")] : [])],
+    });
+    // External document links (docs/features/DOCUMENT_SHARING.md): people without an account download with a link.
+    const sharing = await getSharingSettings(db);
+    const [liveLinks] = await db
+      .select({ n: count() })
+      .from(shareLinks)
+      .where(and(isNull(shareLinks.revokedAt), gt(shareLinks.expiresAt, new Date())));
+    out.push({
+      id: "share",
+      kind: "share",
+      name: t("privacy:connections.share"),
+      host: null,
+      location: "inbound",
+      enabled: sharing.externalLinksEnabled && !killSwitchOn(),
+      toggleable: false,
+      lastUsedAt: null,
+      notes: [
+        t("privacy:connections.shareLinks", { count: Number(liveLinks?.n ?? 0) }),
+        t("privacy:connections.shareManaged"),
+        ...(killSwitchOn() ? [t("privacy:connections.suspendedByKillSwitch")] : []),
+      ],
+    });
     try {
       const [o] = await db
         .select({ n: count(), on: sql<number>`count(*) filter (where ${oauthClients.enabled})` })
@@ -389,6 +434,10 @@ export async function privacyRoutes(api: FastifyInstance, deps: ResolvedDeps) {
       await putSetting(db, "integrations.mcp", { ...(await getMcpSettings(db)), enabled }, uid);
     } else if (id === "ai_queue") {
       await putSetting(db, "ai.taskQueue", { ...(await getStoredAiTaskQueueSettings(db)), enabled }, uid);
+    } else if (id === "project_bridges") {
+      await setBridgesEnabled(db, enabled, uid);
+    } else if (id === "odata") {
+      await setOdataEnabled(db, enabled, uid);
     } else if (id === "oauth") {
       throw badRequest(msg("privacy:errors.oauthManagedElsewhere"));
     } else {

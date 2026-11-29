@@ -79,6 +79,9 @@ describe("inventory", () => {
       netArea: 72.39,
       length: 16,
       weight: 900,
+      // Cost 0.8.2+ (#206 quantities): length read from the geometry, volumes flagged as implausible.
+      lengthFromGeometry: 0,
+      implausibleVolume: 0,
     });
     const walls = r.groups.filter((g) => g.class === "IfcWall");
     expect(walls.map((g) => g.label)).toEqual(["Duvar · Zemin Kat", "Duvar · Kat 1"]);

@@ -44,7 +44,7 @@ const stamp = () => new Date().toISOString().slice(0, 10);
 
 export async function securityLogRoutes(api: FastifyInstance, deps: AppDeps) {
   const { db } = deps;
-  const alertDeps = { db, mailer: deps.mailer, log: (m: string, e?: unknown) => api.log.warn({ err: e }, m) };
+  const alertDeps = { db, mailer: () => deps.mailer, log: (m: string, e?: unknown) => api.log.warn({ err: e }, m) };
 
   api.get("/admin/security-log", async (req): Promise<AuditPageDto> => {
     requireSecurityReader(req);

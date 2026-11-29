@@ -12,5 +12,5 @@
     "types": ["vite/client"],
     "paths": { "@sitekeep/shared": ["../../packages/shared/src/index.ts"] }
   },
-  "include": ["src", "vite.config.ts", "vitest.config.ts", "sitekeep-modules.ts"]
+  "include": ["src", "vite.config.ts", "vitest.config.ts", "sitekeep-modules.ts", "precompress.ts"]
 }

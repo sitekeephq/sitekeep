@@ -517,4 +517,27 @@ describe("document reviews", () => {
     expect((await eve.get(`${P()}/reviews`)).body).toEqual([]);
     expect((await admin.get(`${P()}/reviews?status=cancelled`)).body.map((r: { number: number }) => r.number)).toEqual([2]);
   });
+
+  it("filters the review list: search, assigned to me, template, step, initiator, due date and folder (#207)", async () => {
+    const r4 = await murat.post(`${P()}/reviews`, { name: "Cephe paftaları", templateId, versionIds: [versionC] });
+    expect(r4.status).toBe(200);
+    const nums = (res: { body: { number: number }[] }) => res.body.map((r) => r.number);
+    // CNS (semih's company) holds the first step: assigned to semih, not to murat who started it.
+    expect(nums(await semih.get(`${P()}/reviews?mine=1`))).toEqual([4]);
+    expect(nums(await murat.get(`${P()}/reviews?mine=1`))).toEqual([]);
+    expect(nums(await murat.get(`${P()}/reviews?q=cephe`))).toEqual([4]);
+    expect(nums(await murat.get(`${P()}/reviews?q=${encodeURIComponent("CNS → HLL")}&status=running`))).toEqual([4]);
+    expect(nums(await murat.get(`${P()}/reviews?template=${encodeURIComponent("Hızlı onay")}`))).toEqual([3]);
+    expect(nums(await murat.get(`${P()}/reviews?step=${encodeURIComponent("Değişti")}`))).toEqual([4]);
+    expect(nums(await admin.get(`${P()}/reviews?initiator=${ids.murat}&status=running`))).toEqual([4]);
+    // Five working days ahead: due within the week, not overdue; finished reviews have no due date.
+    expect(nums(await murat.get(`${P()}/reviews?due=week`))).toEqual([4]);
+    expect(nums(await murat.get(`${P()}/reviews?due=overdue`))).toEqual([]);
+    expect(nums(await murat.get(`${P()}/reviews?due=none`))).toEqual([3, 2, 1]);
+    const list = (await murat.get(`${P()}/reviews`)).body as { number: number; folders: { id: string; path: string }[] }[];
+    expect(list.find((r) => r.number === 4)!.folders).toEqual([{ id: designId, path: expect.stringContaining("Tasarım") }]);
+    expect(nums(await murat.get(`${P()}/reviews?folder=${designId}`))).toEqual([4, 3, 2, 1]);
+    expect(nums(await murat.get(`${P()}/reviews?folder=${sharedId}`))).toEqual([]);
+    expect((await murat.get(`${P()}/reviews?due=later`)).status).toBe(400);
+  });
 });

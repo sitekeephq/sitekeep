@@ -2,12 +2,14 @@
   "entities": {
     "view": "Viewpoint",
     "modelSet": "Model set",
+    "folder": "Folder",
     "file": "File",
     "idsReport": "Information requirements report",
     "issue": "Issue",
     "link": "Link",
     "markup": "Markup",
-    "modelMarkup": "Model markup"
+    "modelMarkup": "Model markup",
+    "photo": "Photo"
   },
   "errors": {
     "versionNotFound": "Version not found.",
@@ -18,18 +20,36 @@
     "hiddenFilesNotInSet": "Hidden files must be files of the set.",
     "viewDeleteOwner": "Only the person who saved it or a project administrator can delete the viewpoint.",
     "companyNotFound": "Company not found.",
-    "notIfcForSet": "{{name}} is not an IFC file; only IFC files can be added to a model set.",
+    "notIfcForSet": "{{name}} is not a model file; only IFC files and formats the viewer converts can be added to a model set.",
+    "setEmpty": "A model set needs at least one model or one bound folder.",
     "pinnedVersionMismatch": "{{name}}: the pinned version does not belong to this file.",
     "notIdsFile": "{{name}} is not an IDS file (.ids).",
     "notIfcFile": "{{name}} is not an IFC file.",
     "snapshotFormat": "snapshot must be a PNG/JPEG data URL",
     "issueEditRole": "Only the creator, the assignee or a project administrator can change the issue.",
+    "issueChanged": "The issue was changed by someone else in the meantime.",
     "issueDeleteRole": "Only the creator or a project administrator can delete the issue.",
     "assigneeNotMember": "The assignee is not a project member.",
     "colourFormat": "The colour must be in #RRGGBB format.",
+    "areaPoints": "An area measurement needs at least three points.",
     "markupFolderDenied": "You do not have markup permission in this folder.",
     "markupOwnOnly": "You can only change your own markups.",
-    "issueLinksRole": "Only the creator, the assignee or a project administrator can change the issue's links."
+    "issueLinksRole": "Only the creator, the assignee or a project administrator can change the issue's links.",
+    "exportFormat": "The export format must be xlsx or csv.",
+    "roleNotInProject": "That role does not belong to this project.",
+    "watcherNotMember": "Watchers must be project members.",
+    "customFieldUnknown": "Unknown custom field: {{name}}.",
+    "customFieldInvalid": "The value of the field \"{{name}}\" is not valid.",
+    "photoFormat": "The photo must be a JPEG, PNG or WebP image of at most 6 MB.",
+    "customFieldInactive": "The field \"{{name}}\" is no longer in use; its value cannot be changed.",
+    "customFieldRequired": "The field \"{{name}}\" is required.",
+    "customFieldDuplicate": "Two fields are named \"{{name}}\".",
+    "customFieldOptions": "The list field \"{{name}}\" needs at least one option.",
+    "customFieldInUse": "Issues hold values for \"{{name}}\"; deactivate the field instead of removing it.",
+    "customFieldTypeInUse": "Issues hold values for \"{{name}}\"; its type cannot change.",
+    "customFieldOptionInUse": "The option \"{{option}}\" of \"{{name}}\" is used by issues; it cannot be removed.",
+    "photoKey": "Unknown photo.",
+    "photoTagRole": "Only people who may edit the file's folder can change its tags."
   },
   "modelMarkup": {
     "notIfc": "{{name}} is not an IFC file; model markups belong to IFC models.",
@@ -117,5 +137,24 @@
     "statusPass": "Passed",
     "statusFail": "Failed",
     "statusSkipped": "Skipped"
+  },
+  "export": {
+    "number": "No",
+    "title": "Title",
+    "status": "Status",
+    "priority": "Priority",
+    "type": "Type",
+    "nextParty": "Next party",
+    "responsible": "Responsible",
+    "createdBy": "Created by",
+    "dueDate": "Due date",
+    "updated": "Updated",
+    "fileName": "Issues",
+    "sheetName": "Issues"
+  },
+  "notifications": {
+    "watching": "You are watching issue #{{number}}: {{title}}",
+    "status": "Issue #{{number}} changed status: {{title}}",
+    "commented": "New comment on issue #{{number}}: {{title}}"
   }
 }

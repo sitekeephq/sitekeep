@@ -2,7 +2,8 @@
  * "Revizyon karşılaştır": two versions of a document side by side.
  * Visual rendering and diff panels live in document components; this page coordinates actions.
  */
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import "../docs-polish.css";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -143,7 +144,7 @@ export function DocComparePage() {
         count ? (
           <span className="success">
             {t("docCompare.messages.markupsSaved", { count, pages })}{" "}
-            <Link to={`/projects/${project.id}/view/${dto.to.versionId}?page=${regions.find((page) => page.regions.length && !page.only)?.page ?? 1}`}>{t("docCompare.actions.openInViewer")}</Link>
+            <Link to={`/projects/${project.id}/open/${dto.to.versionId}?page=${regions.find((page) => page.regions.length && !page.only)?.page ?? 1}`}>{t("docCompare.actions.openInViewer")}</Link>
           </span>
         ) : t("docCompare.messages.nothingToSave"),
       );
@@ -250,7 +251,7 @@ export function DocComparePage() {
 
       <div className="doccmp-main">
         {!dto ? (
-          <p className="muted" style={{ margin: 16 }}>{t("docCompare.preparing")}</p>
+          <ComparePreparing />
         ) : versionDiff ? (
           <div className="doccmp-text"><VersionDiffView dto={dto} /></div>
         ) : isPdf ? (
@@ -346,4 +347,34 @@ export function DocComparePage() {
 function regionBox(regions: PageRegions[] | null, bullet: SummaryBullet): NBox | undefined {
   if (bullet.page === undefined || bullet.region === undefined) return undefined;
   return regions?.find((page) => page.page === bullet.page)?.regions[bullet.region]?.box;
+}
+
+/**
+ * Shown while the server prepares the comparison (it can take ten seconds or more on large files): the steps with
+ * the current one marked, and the seconds so far. The server does not report its progress, so the step follows the time.
+ */
+function ComparePreparing() {
+  const { t } = useTranslation("documents");
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const steps = ["reading", "comparing", "summary"] as const;
+  const current = seconds < 3 ? 0 : seconds < 9 ? 1 : 2;
+  return (
+    <div className="compare-preparing" role="status" aria-live="polite" data-testid="compare-preparing" style={{ margin: 16 }}>
+      <p style={{ margin: "0 0 8px" }}>
+        <span className="spin" /> {t("docCompare.preparing")} <span className="muted small">{t("docCompare.elapsed", { seconds })}</span>
+      </p>
+      <div className="compare-preparing-bar" aria-hidden="true" />
+      <ol className="compare-preparing-steps small">
+        {steps.map((step, i) => (
+          <li key={step} className={i < current ? "done" : i === current ? "current" : "todo"} aria-current={i === current ? "step" : undefined}>
+            {i < current ? "✓" : i === current ? "…" : "○"} {t(`docCompare.steps.${step}`)}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }

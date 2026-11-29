@@ -12,7 +12,7 @@ Community ([map](../MAP.md#2-community-or-enterprise)).
    no seat) and makes them a member of the project at once, with the chosen company, project roles,
    task team and administrator flag. The membership is shown as **Invited** in the member list.
    A single-use token is created; only its SHA-256 is stored. It expires after **14 days**.
-2. **Deliver.** When an e-mail server is configured (`CDE_SMTP_URL` / `CDE_SMTP_FROM`) and e-mail is
+2. **Deliver.** When an e-mail server is configured (Administration → E-mail (SMTP), or `CDE_SMTP_URL` / `CDE_SMTP_FROM`) and e-mail is
    switched on in the Privacy Centre, the invitation e-mail is sent (English or Turkish: the
    inviter's choice, else the installation's language, `CDE_DEFAULT_LANGUAGE`). Otherwise, or when
    sending fails, the inviter gets the **invitation link** to copy and hand over. No e-mail is ever

@@ -135,6 +135,12 @@ export interface DocumentCodeCheck extends GuardBase {
  * The unique document code of a file (D-5, D-6), or null when the name gives none. Refuses a
  * code that belongs to another container. The result is stored in files.document_code.
  */
-export async function checkDocumentCode(db: Db, input: DocumentCodeCheck): Promise<{ documentCode: string | null }> {
+export interface DocumentCodeResult {
+  documentCode: string | null;
+  /** Naming standard fields of the name (files.name_fields, #191 B7); {} when it follows no standard. */
+  nameFields: Record<string, string>;
+}
+
+export async function checkDocumentCode(db: Db, input: DocumentCodeCheck): Promise<DocumentCodeResult> {
   return (await import("./document-code.js")).checkDocumentCodeImpl(db, input);
 }

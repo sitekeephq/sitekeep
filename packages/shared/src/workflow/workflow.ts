@@ -25,6 +25,7 @@ export const WORKFLOW_KIND_LABELS_TR: Record<WorkflowKind, string> = {
 };
 
 export * from "./workflow-primitives.js";
+export * from "./approval-vocabulary.js";
 import {
   OUTCOME_LABELS_TR,
   type OutcomeCode,
@@ -107,6 +108,60 @@ export interface VersionApprovalDto {
   chainFull?: string | null;
 }
 
+/** A person of an imported review: the project member with the same e-mail address, or only the name. */
+export interface ExternalPersonDto {
+  userId: string | null;
+  name: string;
+}
+
+/**
+ * A review brought from another system (Connect: Autodesk ACC Reviews; issue #208). Read-only in SiteKeep:
+ * its steps were taken there, nobody is assigned or reminded here. Stored in `reviews.external`.
+ */
+export interface ReviewExternalInfo {
+  provider: "autodesk";
+  /** The source's id (ACC review id). */
+  sourceId: string;
+  /** The source's own number (ACC sequenceId). */
+  number: number | null;
+  /** The source's status as it says it (OPEN, CLOSED, VOID, FAILED). */
+  status: string;
+  workflowName: string | null;
+  createdBy: ExternalPersonDto | null;
+  approvedBy: ExternalPersonDto | null;
+  approvedAt: string | null;
+  finishedAt: string | null;
+  /** Who acts next on an open review (shown, never notified). */
+  nextActionBy: ExternalPersonDto[];
+  currentStepName: string | null;
+  currentStepDueAt: string | null;
+  steps: {
+    name: string;
+    status: string | null;
+    actionBy: ExternalPersonDto[];
+    claimedBy: ExternalPersonDto[];
+    candidates: ExternalPersonDto[];
+    endTime: string | null;
+    dueDate: string | null;
+    notes: string | null;
+  }[];
+  files: {
+    name: string;
+    /** Source lineage and version (ACC item / version URNs). */
+    itemId: string | null;
+    versionId: string | null;
+    versionNumber: number | null;
+    approveStatus: string | null;
+    /** The SiteKeep file version it is linked to; null while the file is not in SiteKeep yet. */
+    fileVersionId: string | null;
+  }[];
+  /** Files not in SiteKeep yet ("dosya bekleniyor"); linked when they arrive. */
+  waitingFiles: number;
+  /** Version of the importer that wrote this (a newer one upgrades the review on the next sync). */
+  version: number;
+  syncedAt: string;
+}
+
 export interface ReviewSummaryDto {
   id: string;
   projectId: string;
@@ -129,6 +184,10 @@ export interface ReviewSummaryDto {
   code?: string | null;
   /** The current step is past its due date. */
   overdue?: boolean;
+  /** Brought from another system (read-only; SDK 0.23.0). */
+  external?: ReviewExternalInfo | null;
+  /** Folders of the review's files (list filter and search). */
+  folders?: { id: string; path: string }[];
 }
 
 export interface ReviewFileDto {
@@ -222,12 +281,23 @@ export interface ReviewDetailDto extends ReviewSummaryDto {
 export interface NotificationDto {
   id: string;
   projectId: string | null;
+  /** Code and name of the project (null: no project, or a project since deleted). */
+  projectCode?: string | null;
+  projectName?: string | null;
   kind: string;
   title: string;
   body: string | null;
   link: string | null;
   readAt: string | null;
   createdAt: string;
+}
+
+/** Unread notifications of one project (GET /notifications/count?byProject=1); projectId null: no project. */
+export interface NotificationProjectCount {
+  projectId: string | null;
+  projectCode: string | null;
+  projectName: string | null;
+  unread: number;
 }
 
 export interface MyTaskDto {

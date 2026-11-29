@@ -230,3 +230,12 @@ passes `checkProjectTemplate` and previews without errors.
 | `patchWorkType` (SDK) | `apps/server/test/projects/template-v2.test.ts` |
 | Module parts against the real modules (run when the installed version has the handler) | `apps/server/test/modules/manage/template-apply.test.ts`, `apps/server/test/modules/field/template-apply.test.ts` |
 | A project from the English construction template in the browser (with and without modules) | `e2e/specs/project-templates.spec.ts` |
+
+## Company library
+
+Administration → Projects (system administrators) keeps the company's own project templates next to the built-in ones.
+
+- **Save a project as a template:** pick a project you administer and give the template a name. The template is the project's structure exported in format v2: folders, naming, roles and their folder permissions, CDE settings, work types and settings. Files, records (issues, works, forms…), history and people are not part of it.
+- **Use it:** the new-project screen lists library templates (marked as company templates) for administrators; previews and slot mapping work as for the built-in ones.
+- **Copy from an existing project:** "Projeyi Kopyala" on the new-project screen creates a project from the structure of a project you administer, optionally with its members (firms and roles kept). Nothing else is copied.
+- **Archive:** an archived project is read-only (403 `project_archived` on every write except un-archiving) and leaves the project lists; nothing is deleted. Administration → Projects lists active, archived or all projects and archives / un-archives them after a confirmation. Every action is written to the audit log.

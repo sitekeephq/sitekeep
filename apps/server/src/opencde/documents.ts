@@ -33,7 +33,7 @@ import { addVersion, afterVersionAdded, newVersionBlocker, type FileRow, type Ve
 import { badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
 import { publicBaseUrl } from "../oauth/config.js";
 import { setOpenCdeCors } from "../oauth/cors.js";
-import { effectiveDefinitions } from "../modules/documents/attributes.js";
+import { effectiveDefinitions, freeAttributeErrors } from "../modules/documents/attributes.js";
 import { standardForFolder } from "../modules/documents/naming-routes.js";
 import { assertDirectWriteAllowed } from "../workflow/service.js";
 import {
@@ -495,6 +495,7 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
       let folderId = s.folderId ?? "";
       let name = row.targetName ?? row.fileName;
       let canEdit: boolean;
+      let existingAttributes: Record<string, string> | null = null;
       if (row.documentId) {
         const [existing] = await db
           .select()
@@ -505,6 +506,7 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
         if (blocker) throw forbidden(blocker);
         folderId = existing.folderId;
         name = existing.name;
+        existingAttributes = existing.attributes;
         canEdit = true;
       } else {
         const perm = requireAction(tree, a, folderId, "upload");
@@ -518,7 +520,10 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
       }
       const defs = await effectiveDefinitions(db, tree, folderId);
       const attributes = s.attributes;
-      const attrErrors = validateAttributes(defs, attributes, { partial: true, lang: requestLanguage(req) });
+      const attrErrors = [
+        ...validateAttributes(defs, attributes, { partial: true, lang: requestLanguage(req) }),
+        ...freeAttributeErrors(a.project, defs, attributes, existingAttributes, requestLanguage(req)),
+      ];
       if (attrErrors.length) throw badRequest(attrErrors.map((e) => e.message).join(" "), attrErrors);
 
       async function* joined() {

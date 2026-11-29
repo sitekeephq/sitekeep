@@ -7,7 +7,7 @@
  * The formats come from the modules that are on (app/modules.ts sets the resolver), so a module whose
  * licence lapses stops converting new versions; models converted before stay.
  */
-import { registerModelExtension, splitExtension } from "@sitekeep/shared";
+import { registerModelExtension, splitExtension, type ModelNoPreviewReason } from "@sitekeep/shared";
 
 /** What a converter tells about one conversion (kept in the version's ifcSummary.source). */
 export interface ModelSourceInfo {
@@ -89,4 +89,14 @@ export async function converterVersion(format: ModelFormat | null): Promise<stri
   } catch {
     return null;
   }
+}
+
+/**
+ * Why the viewer cannot show this model version, null when it can. "format": no viewer for the file's format
+ * (not IFC and no module that is on converts it); otherwise the state of the viewer derivative.
+ */
+export function noPreviewReason(name: string, derivativeStatus: string | null): ModelNoPreviewReason | null {
+  if (!isModelFile(name)) return "format";
+  if (derivativeStatus === "ready") return null;
+  return (derivativeStatus as ModelNoPreviewReason | null) ?? "none";
 }

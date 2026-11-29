@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  DEFAULT_PROJECT_ROLES,
   WRITING_ACTIONS,
   type FolderState,
   type ProjectRoleDto,
@@ -27,6 +28,12 @@ export function RoleChip({ role }: { role: Pick<ProjectRoleDto, "name" | "color"
       {role.name}
     </span>
   );
+}
+
+/** The roles every project is seeded with (Görüntüleyici, Düzenleyici, Yönetici): they stay. */
+const BUILT_IN_ROLE_NAMES: ReadonlySet<string> = new Set(DEFAULT_PROJECT_ROLES.map((r) => r.name));
+function isBuiltInRole(r: ProjectRoleDto): boolean {
+  return (r.kind ?? "role") === "role" && BUILT_IN_ROLE_NAMES.has(r.name);
 }
 
 /** Project settings tab "Roller": roles (teams), member matrix and role packages. */
@@ -93,7 +100,8 @@ export function RolesSettings({ advanced = true }: { advanced?: boolean }) {
             </tr>
           </thead>
           <tbody>
-            {roles?.map((r) => (
+            {/* Task teams (one per firm) have their own section; they are not roles. */}
+            {roles?.filter((r) => r.kind !== "task_team").map((r) => (
               <tr key={r.id}>
                 <td className="pc-title">
                   <RoleChip role={r} />
@@ -105,7 +113,12 @@ export function RolesSettings({ advanced = true }: { advanced?: boolean }) {
                     <button className="small" onClick={() => setEditing(r)}>
                       {t("common:actions.edit")}
                     </button>
-                    <button className="small danger" onClick={() => void remove(r)}>
+                    <button
+                      className="small danger"
+                      disabled={isBuiltInRole(r)}
+                      title={isBuiltInRole(r) ? t("roles.builtInHint") : undefined}
+                      onClick={() => void remove(r)}
+                    >
                       {t("common:actions.delete")}
                     </button>
                   </div>

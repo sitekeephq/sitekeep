@@ -19,7 +19,7 @@ export const invitationsApi = {
     request<InvitationDeliveryDto>("POST", `/projects/${pid}/invitations/${id}/resend`, language ? { language } : {}),
   revoke: (pid: string, id: string) => request<{ ok: true }>("DELETE", `/projects/${pid}/invitations/${id}`),
   settings: () => request<InvitationSettings>("GET", "/admin/invitations"),
-  updateSettings: (s: InvitationSettings) => request<InvitationSettings>("PUT", "/admin/invitations", s),
+  updateSettings: (s: Partial<InvitationSettings>) => request<InvitationSettings>("PUT", "/admin/invitations", s),
   /** Accept page (signed out): the token comes from the link's fragment. */
   lookup: (token: string) => request<InvitationInfoDto>("POST", "/invitations/lookup", { token }),
   /** The user, or { twoFactor: "enrol" } when the administrator requires two-factor for everyone. */

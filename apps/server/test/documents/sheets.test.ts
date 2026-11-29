@@ -24,7 +24,8 @@ import {
 import { buildApp } from "../../src/app/build-app.js";
 import { hashPassword } from "../../src/core/security/auth.js";
 import { openDb, type DbHandle } from "../../src/db/index.js";
-import { auditLog, projectRoles, users } from "../../src/db/schema.js";
+import { auditLog, projectRoles, users, versionPreviews } from "../../src/db/schema.js";
+import { SHEET_THUMBS_JOB, queueSheetThumbnailBackfill } from "../../src/sheets/thumbnails.js";
 import { JobQueue } from "../../src/jobs/queue.js";
 import { LocalStorage } from "../../src/core/platform/storage.js";
 import { extractPdfText } from "../../src/docintel/extract.js";
@@ -206,6 +207,7 @@ describe("sheet extraction from a multi-page PDF (FP-2)", () => {
         page: 1,
         pageCount: 1,
         number: "ZAVM-PAS-A-0007",
+        shortNumber: null,
         numberSource: "code",
         title: "Site sketch",
         discipline: "A",
@@ -445,6 +447,40 @@ describe("sheets API (FP-2)", () => {
     expect((await admin.get(`/projects/${pid}/sheets?q=birinci`)).body.sheets.map((s: any) => s.number)).toEqual(["A-102"]);
     expect((await admin.get(`/projects/${pid}/sheets?revision=P02`)).body.total).toBe(1);
     expect((await admin.get(`/projects/${pid}/sheets?state=wip`)).body.total).toBe(0);
+  });
+
+  it("makes thumbnails of the sheet pages on the server, in the bulk lane, and serves them", async () => {
+    expect(jobs.laneOf(SHEET_THUMBS_JOB)).toBe("bulk");
+    const list = (await admin.get(`/projects/${pid}/sheets`)).body.sheets;
+    const a101 = list.find((s: any) => s.number === "A-101");
+    expect(a101.thumbnail).toBe(true);
+    const img = await admin.get(`/projects/${pid}/sheets/${a101.id}/thumbnail`);
+    expect(img.status).toBe(200);
+    expect(img.raw.headers["content-type"]).toBe("image/jpeg");
+    const bytes = img.raw.rawPayload;
+    expect([bytes[0], bytes[1]]).toEqual([0xff, 0xd8]);
+    expect(bytes.length).toBe(Number(img.raw.headers["content-length"]));
+    // Another page of the same version is another range of the same stored object.
+    const other = list.find((s: any) => s.number === "S-201");
+    const img2 = await admin.get(`/projects/${pid}/sheets/${other.id}/thumbnail`);
+    expect(img2.status).toBe(200);
+    expect(Buffer.compare(img2.raw.rawPayload, bytes)).not.toBe(0);
+    // Revalidation with the ETag.
+    expect((await admin.get(`/projects/${pid}/sheets/${a101.id}/thumbnail`, { "if-none-match": String(img.raw.headers.etag) })).status).toBe(304);
+    // Visibility follows the documents list; the preview DTO does not list the thumbnails.
+    const x900 = list.find((s: any) => s.number === "X-900");
+    expect((await member.get(`/projects/${pid}/sheets/${x900.id}/thumbnail`)).status).toBe(404);
+    const preview = await admin.get(`/projects/${pid}/versions/${a101.versionId}/preview`);
+    expect(preview.body.previews.map((p: any) => p.kind)).not.toContain("thumbs");
+
+    // Start-up backfill: sheets read before the server made thumbnails are queued once.
+    await handle.db.delete(versionPreviews).where(and(eq(versionPreviews.versionId, a101.versionId), eq(versionPreviews.kind, "thumbs")));
+    expect((await admin.get(`/projects/${pid}/sheets`)).body.sheets.find((s: any) => s.id === a101.id).thumbnail).toBe(false);
+    expect((await admin.get(`/projects/${pid}/sheets/${a101.id}/thumbnail`)).status).toBe(404);
+    expect(await queueSheetThumbnailBackfill(handle.db, jobs)).toBe(1);
+    expect(await queueSheetThumbnailBackfill(handle.db, jobs)).toBe(0);
+    await jobs.drain();
+    expect((await admin.get(`/projects/${pid}/sheets/${a101.id}/thumbnail`)).status).toBe(200);
   });
 
   it("follows the settings: WIP folders when chosen, after a rescan", async () => {
@@ -725,4 +761,101 @@ describe("title-block template and OCR of scanned sheets (API)", () => {
     await jobs.drain();
     expect((await sheetOf("Kapali"))[0]).toMatchObject({ number: "A-302", readBy: "ocr" });
   }, 60_000);
+});
+
+describe("sheets (#207 P2): check after reading, short number, PDF merge, set comparison", () => {
+  let admin: Api;
+  let viewer: Api;
+  let pid: string;
+  let shared: string;
+
+  const numbers = async (who: Api = admin) => (await who.get(`/projects/${pid}/sheets`)).body.sheets.map((s: any) => s.number);
+
+  it("keeps new sheets out of the list until they are checked and confirmed", async () => {
+    admin = api(await login("admin@7d.test"));
+    const viewerId = (await admin.post("/users", { email: "bakan@7d.test", name: "Bakan", password: PW })).body.id;
+    viewer = api(await login("bakan@7d.test"));
+    const p = await admin.post("/projects", { code: "SCK", name: "Sheets Check", template: "empty" });
+    pid = p.body.id;
+    await admin.post(`/projects/${pid}/members`, { email: "bakan@7d.test" });
+    shared = (await admin.post(`/projects/${pid}/folders`, { parentId: p.body.rootFolderId, name: "Shared" })).body.id;
+    await admin.patch(`/projects/${pid}/folders/${shared}`, { state: "shared" });
+    await admin.put(`/projects/${pid}/folders/${shared}/permissions`, { entries: [{ subjectType: "user", subjectId: viewerId, level: "view" }] });
+    expect((await admin.put(`/projects/${pid}/sheet-settings`, { confirmAfterReading: true })).body.confirmAfterReading).toBe(true);
+
+    await admin.upload(`/projects/${pid}/folders/${shared}/files`, "Set.pdf", await drawingSet([
+      { no: "PRJ-ABC-ZZ-01-DR-A-0101", title: "ZEMIN" },
+      { no: "PRJ-ABC-ZZ-01-DR-A-0102", title: "BIRINCI" },
+    ]));
+    await jobs.drain();
+    expect(await numbers()).toEqual([]);
+    const pending = await admin.get(`/projects/${pid}/sheets/pending`);
+    expect(pending.body.total).toBe(2);
+    const [group] = pending.body.groups;
+    expect(group).toMatchObject({ fileName: "Set.pdf", version: 1, canEdit: true });
+    expect(group.sheets.map((s: any) => [s.number, s.shortNumber, s.pending])).toEqual([
+      ["PRJ-ABC-ZZ-01-DR-A-0101", "A-0101", true],
+      ["PRJ-ABC-ZZ-01-DR-A-0102", "A-0102", true],
+    ]);
+    // A viewer sees what waits but may not confirm it.
+    expect((await viewer.get(`/projects/${pid}/sheets/pending`)).body.groups[0].canEdit).toBe(false);
+    expect((await viewer.post(`/projects/${pid}/sheets/confirm`, { items: [{ id: group.sheets[0].id }] })).status).toBe(403);
+
+    const ok = await admin.post(`/projects/${pid}/sheets/confirm`, {
+      items: [{ id: group.sheets[0].id }, { id: group.sheets[1].id, title: "BIRINCI KAT", shortNumber: "A2" }],
+    });
+    expect(ok.body).toEqual({ confirmed: 2, changed: 1 });
+    expect(await numbers()).toEqual(["PRJ-ABC-ZZ-01-DR-A-0101", "PRJ-ABC-ZZ-01-DR-A-0102"]);
+    const list = (await admin.get(`/projects/${pid}/sheets`)).body.sheets;
+    expect(list.map((s: any) => [s.shortNumber, s.title, s.pending])).toEqual([
+      ["A-0101", "ZEMIN", false],
+      ["A2", "BIRINCI KAT", false],
+    ]);
+    expect((await admin.get(`/projects/${pid}/sheets/pending`)).body.total).toBe(0);
+    const [entry] = await handle.db.select().from(auditLog).where(and(eq(auditLog.projectId, pid), eq(auditLog.action, "sheet.confirmed")));
+    expect(entry!.details).toMatchObject({ count: 2 });
+
+    // Read again: a checked page stays checked and keeps the corrected values.
+    await admin.post(`/projects/${pid}/versions/${list[0].versionId}/sheets/extract`);
+    await jobs.drain();
+    expect((await admin.get(`/projects/${pid}/sheets`)).body.sheets.map((s: any) => s.title)).toEqual(["ZEMIN", "BIRINCI KAT"]);
+  });
+
+  it("merges chosen PDF sheets into one PDF in the bulk lane", async () => {
+    const { SHEET_MERGE_JOB } = await import("../../src/sheets/check-merge.js");
+    expect(jobs.laneOf(SHEET_MERGE_JOB)).toBe("bulk");
+    const list = (await admin.get(`/projects/${pid}/sheets`)).body.sheets;
+    const started = await admin.post(`/projects/${pid}/sheets/merge`, { sheetIds: [list[1].id, list[0].id], name: "Birleşik" });
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+    expect(started.body).toMatchObject({ status: "pending", pageCount: 2, name: "Birleşik" });
+    await jobs.drain();
+    const done = await admin.get(`/projects/${pid}/sheets/merges/${started.body.id}`);
+    expect(done.body.status).toBe("ready");
+    // Only the requester sees the merge.
+    expect((await viewer.get(`/projects/${pid}/sheets/merges/${started.body.id}`)).status).toBe(404);
+    const dl = await admin.get(`/projects/${pid}/sheets/merges/${started.body.id}/download`);
+    expect(dl.raw.headers["content-type"]).toBe("application/pdf");
+    const merged = await PDFDocument.load(dl.raw.rawPayload);
+    expect(merged.getPageCount()).toBe(2);
+    // A viewer without the download right may not merge.
+    expect((await viewer.post(`/projects/${pid}/sheets/merge`, { sheetIds: [list[0].id] })).status).toBe(403);
+  });
+
+  it("compares two sets or issues by sheet number", async () => {
+    const list = (await admin.get(`/projects/${pid}/sheets`)).body.sheets;
+    const a = (await admin.post(`/projects/${pid}/sheet-sets`, { name: "İhale", sheetIds: [list[0].id] })).body.id;
+    expect((await admin.post(`/projects/${pid}/sheet-sets/${a}/publish`, {})).status).toBe(200);
+    const b = (await admin.post(`/projects/${pid}/sheet-sets`, { name: "Uygulama", sheetIds: [list[0].id, list[1].id] })).body.id;
+    const r = await admin.get(`/projects/${pid}/sheet-sets/compare?a=${a}:1&b=${b}`);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.a).toMatchObject({ name: "İhale", issue: 1 });
+    expect(r.body.b).toMatchObject({ name: "Uygulama", issue: null });
+    expect(r.body.rows.map((x: any) => [x.number, x.change])).toEqual([
+      ["PRJ-ABC-ZZ-01-DR-A-0101", "same"],
+      ["PRJ-ABC-ZZ-01-DR-A-0102", "added"],
+    ]);
+    expect(r.body.counts).toEqual({ added: 1, removed: 0, changed: 0, same: 1 });
+    expect((await admin.get(`/projects/${pid}/sheet-sets/compare?a=${b}&b=${a}:1`)).body.counts.removed).toBe(1);
+    expect((await admin.get(`/projects/${pid}/sheet-sets/compare?a=${a}:9&b=${b}`)).status).toBe(404);
+  });
 });

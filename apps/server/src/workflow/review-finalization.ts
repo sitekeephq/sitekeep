@@ -171,7 +171,7 @@ export async function copyApprovedFiles(ctx: ReviewCtx, review: ReviewRow, actor
               ? { ...codes, codesSetBy: actorId ?? review.createdBy, codesSetAt: new Date() }
               : { ...codes, codesSetBy: src.codesSetBy, codesSetAt: src.codesSetAt ?? new Date() }
             : {};
-        const { documentCode } = await checkDocumentCode(txDb, {
+        const { documentCode, nameFields } = await checkDocumentCode(txDb, {
           ...guard,
           folderId: targetId,
           name,
@@ -221,6 +221,7 @@ export async function copyApprovedFiles(ctx: ReviewCtx, review: ReviewRow, actor
             // The approved copy is the same document: it joins the source's container.
             containerId: row.files.containerId,
             documentCode,
+            nameFields,
             createdBy: review.createdBy,
           })
           .returning();

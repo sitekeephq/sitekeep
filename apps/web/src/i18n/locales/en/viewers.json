@@ -15,7 +15,12 @@
       "backHint": "Back to folder",
       "actions": {
         "folder": "Folder"
-      }
+      },
+      "breadcrumb": "Folder path",
+      "version": "Version",
+      "currentVersion": "V{{version}} (current)",
+      "fullScreen": "Full screen",
+      "exitFullScreen": "Exit full screen"
     },
     "badges": {
       "oldVersion": "Old Version"
@@ -229,14 +234,17 @@
     "progressPercent": "{{phase}} {{percent}}…",
     "notices": {
       "civil3dPartial": "Civil 3D objects (alignments, corridors, surfaces) cannot be shown; only AutoCAD objects are visible.",
-      "converterPartial_one": "The converter could not read some objects in this drawing ({{count}} error); the drawing may look incomplete.",
-      "converterPartial_other": "The converter could not read some objects in this drawing ({{count}} errors); the drawing may look incomplete."
+      "converterPartial_one": "The converter could not read some drawn objects in this drawing ({{count}} error); the drawing may look incomplete.",
+      "converterPartial_other": "The converter could not read some drawn objects in this drawing ({{count}} errors); the drawing may look incomplete."
     },
     "toolbar": {
       "fitHint": "Show the main body of the drawing",
       "fitAllHint": "The whole drawing, far-away objects included",
       "snapHint": "Snap to endpoints, midpoints, centres and onto lines",
       "backgroundHint": "Background",
+      "space": "View",
+      "model": "Model",
+      "spaceHint": "Model space or a sheet layout (title block, notes and tables; the model through its viewports)",
       "modelOnlyHint": "Hide paper space (layout) objects",
       "actions": {
         "fitAll": "Show All",
@@ -244,7 +252,8 @@
         "lightBackground": "Light Background",
         "darkBackground": "Dark Background",
         "modelSpaceOnly": "Model Space Only",
-        "layers": "Layers ({{count}})"
+        "layers": "Layers ({{count}})",
+        "markups": "Markups ({{count}})"
       }
     },
     "layers": {
@@ -404,6 +413,21 @@
         "civil3dClasses": "Civil 3D Classes",
         "converterErrors": "Converter Errors"
       }
+    }
+  },
+  "pdf": {
+    "thumbnails": "Pages",
+    "page": "Page {{page}}",
+    "find": {
+      "open": "Find",
+      "hint": "Find in document (Ctrl+F)",
+      "placeholder": "Find in document",
+      "searching": "Searching…",
+      "count": "{{index}} of {{count}}",
+      "none": "No match",
+      "previous": "Previous match",
+      "next": "Next match",
+      "close": "Close search"
     }
   }
 }

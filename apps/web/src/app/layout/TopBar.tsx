@@ -14,6 +14,7 @@ import { LoadingIndicator } from "../../shared/ui/LoadingIndicator";
 import { usePhoneWidth } from "../../shared/ui/RecordCards";
 import { startProductTour } from "../../features/onboarding/tour";
 import { UpdateBadge } from "./UpdateBadge";
+import { OfflineIndicator } from "../../offline/OfflineIndicator";
 
 /** Closes a popover on outside click or Escape. */
 function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
@@ -45,7 +46,8 @@ export function TopBar() {
   const match = useMatch("/projects/:pid/*");
   const projects = useProjects();
   const current = projects?.find((p) => p.id === match?.params.pid) ?? null;
-  const tasksTo = current ? `/projects/${current.id}/today` : "/tasks";
+  // "Görevlerim" is the cross-project list; the project's own day is "Bugün" in the project menu.
+  const tasksTo = "/tasks";
   return (
     <header className="topbar">
       <Link to="/home" className="brand" aria-label={t("topbar.homeLabel")} title={editionName()}>
@@ -67,6 +69,7 @@ export function TopBar() {
         <Icon name="check" />
         <span>{t("topbar.myTasks")}</span>
       </NavLink>
+      <OfflineIndicator />
       <UpdateBadge />
       <NotificationBell />
       <AccountMenu />

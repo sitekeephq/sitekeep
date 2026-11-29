@@ -3,12 +3,13 @@
  * with stable ids, group assignment, issues from clash groups and the statistics summary.
  */
 import { capability } from "../../sdk/capabilities.js";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   type ModelSetDto,
   type ModelSetItem,
+  can,
 } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import { FolderTree, isUuid, projectAccess, userNames, type AuthUser, type ProjectAccess } from "../../core/security/access.js";
@@ -22,16 +23,19 @@ import {
 import { badRequest, conflict, forbidden, notFound } from "../../core/platform/http.js";
 import { requireModule } from "../../projects/modules.js";
 import {
-  isIfc,
+  noPreviewReason,
   registerIdsJob,
   resolveItems,
 } from "../../coordination/service.js";
+import { isModelFile } from "../../files/model-formats.js";
+import { folderDisplayPath } from "../../modules/documents/path.js";
 import { requireView } from "../../modules/documents/public.js";
 import { viewerStateFields } from "../../bcf/viewpoint-schema.js";
 import { msg, type Msg } from "../../i18n/index.js";
 
 type SetRow = typeof modelSets.$inferSelect;
 
+const folderIdsSchema = z.array(z.string().uuid()).max(50);
 const itemSchema = z.object({ fileId: z.string().uuid(), versionId: z.string().uuid().nullable().default(null) });
 const vec3 = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
 const ruleSchema = z.object({
@@ -64,18 +68,29 @@ export async function coordinationRoutes(api: FastifyInstance, deps: AppDeps) {
     return Promise.all(rows.map((r) => toSetDto(db, ctx, r)));
   });
 
+  /** Folders the caller can see, for binding a set to folders. */
+  api.get<{ Params: { pid: string } }>("/projects/:pid/model-set-folders", async (req) => {
+    const ctx = await context(db, req.params.pid, req.user!);
+    return [...ctx.tree.byId.values()]
+      .filter((f) => can(ctx.tree.permission(ctx.a.principal, f.id).level, "view"))
+      .map((f) => ({ id: f.id, path: folderDisplayPath(ctx.tree, f.id) }))
+      .sort((x, y) => x.path.localeCompare(y.path, "tr"));
+  });
+
   api.post<{ Params: { pid: string } }>("/projects/:pid/model-sets", async (req) => {
     const ctx = await context(db, req.params.pid, req.user!);
     requireModule(ctx.a, "coordination");
     const body = z
-      .object({ name: z.string().trim().min(1).max(200), description: z.string().trim().max(2000).nullable().optional(), items: z.array(itemSchema).max(200) })
+      .object({ name: z.string().trim().min(1).max(200), description: z.string().trim().max(2000).nullable().optional(), items: z.array(itemSchema).max(200), folderIds: folderIdsSchema.default([]) })
       .parse(req.body);
+    if (!body.items.length && !body.folderIds.length) throw badRequest(msg("coordination:errors.setEmpty"));
     const items = await checkItems(db, ctx, body.items);
+    const folderIds = checkFolders(ctx, body.folderIds, []);
     const [row] = await db
       .insert(modelSets)
-      .values({ projectId: ctx.a.project.id, name: body.name, description: body.description ?? null, items, createdBy: ctx.a.user.id })
+      .values({ projectId: ctx.a.project.id, name: body.name, description: body.description ?? null, items, folderIds, createdBy: ctx.a.user.id })
       .returning();
-    await audit(db, { projectId: ctx.a.project.id, userId: ctx.a.user.id, action: "model_set.created", targetType: "model_set", targetId: row!.id, details: { name: body.name, files: items.length } });
+    await audit(db, { projectId: ctx.a.project.id, userId: ctx.a.user.id, action: "model_set.created", targetType: "model_set", targetId: row!.id, details: { name: body.name, files: items.length, folders: folderIds.length } });
     return toSetDto(db, ctx, row!);
   });
 
@@ -93,9 +108,12 @@ export async function coordinationRoutes(api: FastifyInstance, deps: AppDeps) {
         name: z.string().trim().min(1).max(200).optional(),
         description: z.string().trim().max(2000).nullable().optional(),
         items: z.array(itemSchema).max(200).optional(),
+        folderIds: folderIdsSchema.optional(),
       })
       .parse(req.body);
     const items = body.items ? await checkItems(db, ctx, body.items) : set.items;
+    const folderIds = body.folderIds ? checkFolders(ctx, body.folderIds, set.folderIds) : set.folderIds;
+    if (!items.length && !folderIds.length) throw badRequest(msg("coordination:errors.setEmpty"));
     if (body.items) {
       // Tests must keep pointing at files of the set.
       const ids = new Set(items.map((i) => i.fileId));
@@ -104,7 +122,7 @@ export async function coordinationRoutes(api: FastifyInstance, deps: AppDeps) {
     }
     const [row] = await db
       .update(modelSets)
-      .set({ name: body.name ?? set.name, description: body.description === undefined ? set.description : body.description, items, updatedAt: new Date() })
+      .set({ name: body.name ?? set.name, description: body.description === undefined ? set.description : body.description, items, folderIds, updatedAt: new Date() })
       .where(eq(modelSets.id, set.id))
       .returning();
     await audit(db, { projectId: ctx.a.project.id, userId: ctx.a.user.id, action: "model_set.updated", targetType: "model_set", targetId: set.id, details: { name: row!.name } });
@@ -190,7 +208,34 @@ export function fileVisible(ctx: Ctx, file: typeof files.$inferSelect): boolean 
   }
 }
 
-/** Items must be IFC files of the project the caller can see; pinned versions must belong to the file. */
+/**
+ * Folders to bind: they must exist and the caller must see them. Folders already bound (kept as they are) are not
+ * checked again, so an editor who cannot see one of them does not unbind it by saving.
+ */
+function checkFolders(ctx: Ctx, ids: string[], current: string[]): string[] {
+  const unique = [...new Set(ids)];
+  const keep = new Set(current);
+  const out = unique.filter((id) => keep.has(id) && ctx.tree.byId.has(id));
+  const added = unique.filter((id) => !keep.has(id));
+  for (const id of added) {
+    if (!ctx.tree.byId.has(id) || !can(ctx.tree.permission(ctx.a.principal, id).level, "view")) throw notFound(msg("coordination:entities.folder"));
+    out.push(id);
+  }
+  return out;
+}
+
+/** Latest-version items for the models in the bound folders (and subfolders) that the caller can see, not yet in the set. */
+async function folderItems(db: Db, ctx: Ctx, set: SetRow, taken: Set<string>): Promise<ModelSetItem[]> {
+  const bound = set.folderIds.filter((id) => ctx.tree.byId.has(id));
+  if (!bound.length) return [];
+  const rows = await db.select().from(files).where(and(eq(files.projectId, ctx.a.project.id), isNull(files.deletedAt)));
+  return rows
+    .filter((f) => !taken.has(f.id) && isModelFile(f.name) && ctx.tree.ancestry(f.folderId).some((id) => bound.includes(id)) && fileVisible(ctx, f))
+    .sort((x, y) => x.name.localeCompare(y.name, "tr"))
+    .map((f) => ({ fileId: f.id, versionId: null }));
+}
+
+/** Items must be model files (IFC or a format a module converts) of the project the caller can see; pinned versions must belong to the file. */
 async function checkItems(db: Db, ctx: Ctx, items: ModelSetItem[]): Promise<ModelSetItem[]> {
   const seen = new Set<string>();
   const out: ModelSetItem[] = [];
@@ -202,14 +247,17 @@ async function checkItems(db: Db, ctx: Ctx, items: ModelSetItem[]): Promise<Mode
   const resolved = await resolveItems(db, ctx.a.project.id, out);
   for (const r of resolved) {
     if (!r.file || !fileVisible(ctx, r.file)) throw notFound(msg("coordination:entities.file"));
-    if (!isIfc(r.file.name)) throw badRequest(msg("coordination:errors.notIfcForSet", { name: r.file.name }));
+    if (!isModelFile(r.file.name)) throw badRequest(msg("coordination:errors.notIfcForSet", { name: r.file.name }));
     if (!r.version) throw badRequest(msg("coordination:errors.pinnedVersionMismatch", { name: r.file.name }));
   }
   return out;
 }
 
 async function toSetDto(db: Db, ctx: Ctx, set: SetRow): Promise<ModelSetDto> {
-  const resolved = await resolveItems(db, ctx.a.project.id, set.items);
+  const own = set.items;
+  const extra = await folderItems(db, ctx, set, new Set(own.map((i) => i.fileId)));
+  const viaFolder = new Set(extra.map((i) => i.fileId));
+  const resolved = await resolveItems(db, ctx.a.project.id, [...own, ...extra]);
   const views = await db.select().from(modelSetViews).where(eq(modelSetViews.modelSetId, set.id)).orderBy(asc(modelSetViews.name));
   const names = await userNames(db, [set.createdBy, ...views.map((v) => v.createdBy)]);
   return {
@@ -217,6 +265,7 @@ async function toSetDto(db: Db, ctx: Ctx, set: SetRow): Promise<ModelSetDto> {
     projectId: set.projectId,
     name: set.name,
     description: set.description,
+    folderIds: set.folderIds.filter((id) => ctx.tree.byId.has(id)),
     items: resolved.map((r) => {
       if (!r.file) return { ...r.item, fileName: null, folderPath: null, resolvedVersionId: null, resolvedVersion: null, derivativeStatus: null, missing: true };
       if (!fileVisible(ctx, r.file))
@@ -232,6 +281,8 @@ async function toSetDto(db: Db, ctx: Ctx, set: SetRow): Promise<ModelSetDto> {
         resolvedVersion: r.version?.version ?? null,
         derivativeStatus: r.version?.derivativeStatus ?? null,
         missing: !r.version || undefined,
+        noPreview: r.version ? noPreviewReason(r.file.name, r.version.derivativeStatus) : null,
+        viaFolder: viaFolder.has(r.file.id) || undefined,
       };
     }),
     views: views.map((v) => ({

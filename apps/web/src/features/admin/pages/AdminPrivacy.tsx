@@ -21,6 +21,7 @@ import { i18n } from "../../../i18n";
 import { ConfirmDialog } from "../../../shared/ui/Dialog";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
 import { AdminSheetsOcrCard } from "../../sheets/AdminSheetsOcr";
+import { AdminOfflineCard } from "../../../offline/AdminOfflineCard";
 import { RetentionSection } from "./AdminRetention";
 import { PrivacyNoticeSection } from "./AdminPrivacyNotice";
 
@@ -116,6 +117,7 @@ export function AdminPrivacySection({ readOnly = false }: { readOnly?: boolean }
             <>
               <PrivacySummary data={data} onSaved={setData} />
               {!readOnly && <AdminSheetsOcrCard />}
+              {!readOnly && <AdminOfflineCard />}
             </>
           ) : section === "connections" ? (
             <Connections killSwitch={kill.on} />
@@ -207,18 +209,19 @@ function PrivacySummary({ data, onSaved }: { data: PrivacySummaryDto; onSaved(d:
                 )}
               </td>
             </tr>
-            <tr>
-              <td>{t("privacy.summary.fields.database")}</td>
-              <td>
-                <code>{data.data.database}</code>
-              </td>
-            </tr>
-            <tr>
-              <td>{t("privacy.summary.fields.files")}</td>
-              <td>
-                <code>{data.data.storage}</code>
-              </td>
-            </tr>
+            {/* Only for system administrators, and only the kind: the server sends nothing else. */}
+            {data.data.database && (
+              <tr>
+                <td>{t("privacy.summary.fields.database")}</td>
+                <td>{data.data.database}</td>
+              </tr>
+            )}
+            {data.data.storage && (
+              <tr>
+                <td>{t("privacy.summary.fields.files")}</td>
+                <td>{data.data.storage}</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

@@ -81,6 +81,7 @@ export async function buildDetail(db: Db, a: ProjectAccess, work: WorkRow, type:
       last.status === "decided" &&
       (last.outcome === "revise_resubmit" || last.outcome === "rejected") &&
       work.status !== "taslak",
+    autoResubmit: !!type.settings.autoResubmit,
     canCancel: editable && flows && !isClosed(type, work.status) && type.statuses.some((s) => s.key === "iptal"),
     workflow,
     revisions,

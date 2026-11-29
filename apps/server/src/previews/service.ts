@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { splitExtension, viewerFor, type CadCheck, type PreviewKind, type PreviewMeta, type PreviewStatus } from "@sitekeep/shared";
+import { splitExtension, viewerFor, type CadCheck, type CadNormalizeInfo, type PreviewKind, type PreviewMeta, type PreviewStatus } from "@sitekeep/shared";
 import type { Db } from "../db/index.js";
 import { fileVersions, files, versionPreviews, versionTexts } from "../db/schema.js";
 import type { JobQueue, JobRow } from "../jobs/queue.js";
@@ -19,6 +19,7 @@ import type { LocalCopy, Storage } from "../core/platform/storage.js";
 import { extractPdfText } from "../docintel/extract.js";
 import { ConverterTimeoutError, ConverterUnavailableError, type Converters } from "./converters.js";
 import { officeText } from "./office-text.js";
+import { queuePdfOcr, scannedPages, withOcrText } from "./search-ocr.js";
 import type { DxfStats } from "./preview-worker.js";
 import { SCENE_VERSION as SCENE_FORMAT, type SceneBuildInput, type SceneBuildResult } from "./scene-worker.js";
 import type { OfficePdf } from "../office/service.js";
@@ -69,7 +70,12 @@ export async function queuePreviewsFor(db: Db, jobs: JobQueue, versionId: string
 }
 
 export async function saveText(db: Db, versionId: string, projectId: string, source: string, raw: string, truncated = false) {
-  const clean = raw.replace(/\u0000/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  // Form feeds (PDF page breaks) are kept at both ends: an empty first or last page still counts for "s. N".
+  const clean = raw
+    .replace(/\u0000/g, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
   const content = clean.slice(0, TEXT_MAX);
   const values = { projectId, source, content, truncated: truncated || clean.length > TEXT_MAX, updatedAt: new Date() };
   if (!content) {
@@ -83,9 +89,9 @@ export async function saveText(db: Db, versionId: string, projectId: string, sou
   return content.length;
 }
 
-function pdfPagesText(out: Awaited<ReturnType<typeof extractPdfText>>): string {
-  return out.pages
-    .map((p) => {
+/** Text of each page of a PDF from its text layer ("" for a page without one, e.g. a scan). */
+export function pdfPageStrings(out: Awaited<ReturnType<typeof extractPdfText>>): string[] {
+  return out.pages.map((p) => {
       // Items in reading order: by baseline, then x.
       const items = [...p.items].filter((i) => i.s.trim()).sort((a, b) => a.y - b.y || a.x - b.x);
       let text = "";
@@ -97,9 +103,16 @@ function pdfPagesText(out: Awaited<ReturnType<typeof extractPdfText>>): string {
         lastY = it.y;
       }
       return text;
-    })
-    // A form feed between pages (as pdftotext does): search shows the page of a match.
-    .join("\n\f\n");
+    });
+}
+
+/** Pages joined with a form feed between them (as pdftotext does): search shows the page of a match. */
+export function joinPdfPages(pages: string[]): string {
+  return pages.join("\n\f\n");
+}
+
+function pdfPagesText(out: Awaited<ReturnType<typeof extractPdfText>>): string {
+  return joinPdfPages(pdfPageStrings(out));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -126,6 +139,10 @@ export interface DxfWorkerResult {
   repairs: number;
   /** The repaired DXF was written to outputPath (else the input is fine as it is). */
   repaired: boolean;
+  /** The viewer rewrite (null for binary DXF). */
+  normalize: CadNormalizeInfo | null;
+  /** outputPath holds the DXF to show (repaired and/or rewritten). */
+  rewritten: boolean;
 }
 
 export function runPreviewWorker(
@@ -249,22 +266,23 @@ export async function runPreviewJob(deps: PreviewDeps, job: JobRow): Promise<voi
 }
 
 /**
- * dwg2dxf error lines from which a drawing with entities is shown with a warning. Some dozen
- * errors are common and harmless (e.g. 32 × "Invalid ATTRIB.keep_duplicate_records" with 0.14);
- * hundreds mean objects were lost (402 on a 0.13 conversion whose MTEXTs were misread).
+ * dwg2dxf error lines about drawing entities from which a drawing is shown with a warning. Some
+ * dozen are common and harmless (e.g. 32 × "Invalid ATTRIB.keep_duplicate_records" with 0.14);
+ * hundreds mean entities were lost (402 on a 0.13 conversion whose MTEXTs were misread). Errors
+ * on dictionaries and dynamic-block parameters do not count (#216).
  */
 export const CAD_PARTIAL_ERRORS = 100;
 /** At most this many entities with Civil 3D classes: nothing but Civil 3D objects. */
 const CIVIL3D_MAX_ENTITIES = 5;
 
 /** The drawing check behind the viewer's Civil 3D / empty cards and the partial-conversion warning. */
-export function cadCheck(stats: DxfStats, converterErrors: number): CadCheck {
+export function cadCheck(stats: DxfStats, converterErrors: number, entityErrors = converterErrors): CadCheck {
   const shown = stats.entities;
   let status: CadCheck["status"] = "ok";
   if (stats.aeccClasses > 0 && shown <= CIVIL3D_MAX_ENTITIES) status = "civil3d";
   else if (shown === 0) status = "empty";
-  else if (converterErrors >= CAD_PARTIAL_ERRORS || stats.aeccClasses > 0) status = "partial";
-  return { status, converterErrors, ...stats };
+  else if (entityErrors >= CAD_PARTIAL_ERRORS || stats.aeccClasses > 0) status = "partial";
+  return { status, converterErrors, converterEntityErrors: entityErrors, ...stats };
 }
 
 /** A scene is built for drawings that show something. */
@@ -335,17 +353,17 @@ const BUILDERS: Record<PreviewKind, Builder> = {
     const converted = c.ext === "dxf" ? null : tmpFile(".dxf");
     const repaired = tmpFile(".dxf");
     try {
-      const errors = converted ? (await c.converters.dwgToDxf(c.input, converted)).errors : 0;
+      const conv = converted ? await c.converters.dwgToDxf(c.input, converted) : { errors: 0, entityErrors: 0 };
       const info = await runPreviewWorker({ task: "dxf", inputPath: converted ?? c.input, outputPath: repaired });
       const textChars = await saveText(c.db, c.versionId, c.projectId, "cad", info.text, info.truncated);
       // Binary DXF is not scanned: no counts to judge it by.
-      const cad = info.binary ? undefined : cadCheck(info.stats, errors);
+      const cad = info.binary ? undefined : { ...cadCheck(info.stats, conv.errors, conv.entityErrors), ...(info.normalize && { normalize: info.normalize }) };
       if (info.repairs) {
         c.log?.(`preview dxf of ${c.versionId}: ${info.repairs} broken DXF lines joined (LibreDWG 0.14+ writes clean DXF)`);
       }
       const meta: PreviewMeta = { encoding: info.encoding, textChars, repairs: info.repairs, ...(cad && { cad }) };
-      if (!converted && !info.repaired) return { meta: { ...meta, original: true, dxfBytes: (await stat(c.input)).size } };
-      const dxfPath = info.repaired ? repaired : converted!;
+      if (!converted && !info.rewritten) return { meta: { ...meta, original: true, dxfBytes: (await stat(c.input)).size } };
+      const dxfPath = info.rewritten ? repaired : converted!;
       meta.dxfBytes = (await stat(dxfPath)).size;
       const stored = await c.storage.put(createReadStream(dxfPath), `projects/${c.projectId}/previews`);
       return { storageKey: stored.key, meta };
@@ -404,7 +422,10 @@ const BUILDERS: Record<PreviewKind, Builder> = {
     }
     if (c.ext === "pdf") {
       const parsed = await extractPdfText({ filePath: c.input }, { maxPages: PDF_TEXT_PAGES, timeoutMs: 300_000 });
-      const textChars = await saveText(c.db, c.versionId, c.projectId, "pdf", pdfPagesText(parsed), parsed.pageCount > PDF_TEXT_PAGES);
+      // Scanned pages (#191 B8): text read by OCR earlier is put back; new scans queue the OCR job.
+      const pages = await withOcrText(c.db, c.versionId, pdfPageStrings(parsed));
+      const textChars = await saveText(c.db, c.versionId, c.projectId, "pdf", joinPdfPages(pages.texts), parsed.pageCount > PDF_TEXT_PAGES);
+      if (scannedPages(parsed).length && !pages.known && c.jobs) await queuePdfOcr(c.db, c.jobs, c.versionId, c.projectId);
       return { meta: { pageCount: parsed.pageCount, textChars } };
     }
     const buf = await readFile(c.input);

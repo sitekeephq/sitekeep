@@ -1,0 +1,34 @@
+{
+  "entities": {
+    "asset": "Asset",
+    "location": "Location",
+    "document": "Document"
+  },
+  "errors": {
+    "codeInUse": "This project already has an asset with the code {{code}}.",
+    "editRole": "Only its creator and project administrators can change or delete an asset.",
+    "warrantyBeforeInstall": "The warranty cannot end before the installation date."
+  },
+  "status": {
+    "planned": "Planned",
+    "installed": "Installed",
+    "in_service": "In Service",
+    "out_of_service": "Out of Service",
+    "removed": "Removed"
+  },
+  "csv": {
+    "code": "Code",
+    "name": "Name",
+    "category": "Category",
+    "status": "Status",
+    "location": "Location",
+    "modelGuid": "Model element (GlobalId)",
+    "manufacturer": "Manufacturer",
+    "modelNo": "Model",
+    "serialNo": "Serial no",
+    "installedOn": "Installed on",
+    "warrantyUntil": "Warranty until",
+    "documents": "Documents",
+    "notes": "Notes"
+  }
+}

@@ -47,7 +47,12 @@ export function formatDay(ymd: string): string {
   return date.toLocaleDateString(intlLocale(), { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+/**
+ * A moment as date and time in the interface language. A date-only value ("2026-11-21") is a calendar day, not a
+ * moment: it shows as a date without a time, never shifted by the time zone ("21.11.2026 03:00").
+ */
 export function formatDate(iso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return formatDay(iso);
   return new Date(iso).toLocaleString(intlLocale(), { dateStyle: "short", timeStyle: "short" });
 }
 

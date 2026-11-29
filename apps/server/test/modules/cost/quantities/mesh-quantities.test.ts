@@ -37,7 +37,12 @@ describe("inventory with quantities from the mesh", () => {
     // A volume in the base quantities: the element stays as exported.
     const partial = elementDto(idx, "0MqWall000000000000003")!;
     expect(partial.sources).toEqual({ netVolume: "Qto_WallBaseQuantities.NetVolume" });
-    expect(elementDto(idx, "0MqColu000000000000001")!.sources).toEqual({ netVolume: "Qto_ColumnBaseQuantities.NetVolume", netArea: "Qto_ColumnBaseQuantities.NetArea" });
+    // Cost 0.8.2+ also measures a column's length along its sweep.
+    expect(elementDto(idx, "0MqColu000000000000001")!.sources).toEqual({
+      netVolume: "Qto_ColumnBaseQuantities.NetVolume",
+      netArea: "Qto_ColumnBaseQuantities.NetArea",
+      length: "geometry:sweep",
+    });
     const inv = inventory(idx, ["class"]);
     expect(inv.totals).toMatchObject({ count: 5, withQuantities: 5, fromMesh: 3 });
     expect(inv.totals.netVolume).toBeCloseTo(4.5 + 3.9 + 4.4 + 4 + 1, 2);

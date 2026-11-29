@@ -15,3 +15,20 @@ export function filterCompaniesByProject<T extends CompanyDto>(companies: readon
   if (projectId === NO_PROJECT) return companies.filter((c) => !c.projects?.length);
   return companies.filter((c) => c.projects?.some((p) => p.id === projectId));
 }
+
+/**
+ * Gaps that break numbering and pickers (#207 P2 "warn when codes or firms are missing"): companies without a
+ * short code (numbers fall back to a code made from the name), people without a company and, on a project,
+ * no company at all.
+ */
+export interface CompanyGaps {
+  withoutCode: CompanyDto[];
+  peopleWithoutCompany: number;
+}
+
+export function companyGaps(companies: readonly CompanyDto[], people: readonly { companyId?: string | null; disabled?: boolean }[]): CompanyGaps {
+  return {
+    withoutCode: companies.filter((c) => !c.code),
+    peopleWithoutCompany: people.filter((p) => !p.disabled && !p.companyId).length,
+  };
+}

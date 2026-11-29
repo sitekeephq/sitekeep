@@ -39,6 +39,9 @@ services:
       # The first administrator changes the password at first sign-in; 0 turns it off.
       ADMIN_MUST_CHANGE_PASSWORD: ${ADMIN_MUST_CHANGE_PASSWORD:-1}
       SECURE_COOKIES: ${SECURE_COOKIES:-0}
+      # Proxies whose X-Forwarded-For is believed (client IP in logs, sign-in lockouts). Empty = the
+      # host and the Docker bridge (docs/onprem/reverse-proxy.md).
+      CDE_TRUST_PROXY: ${CDE_TRUST_PROXY:-}
       # Office integration defaults (empty = off; the admin page overrides them).
       CDE_OFFICE_EDITOR: ${CDE_OFFICE_EDITOR:-}
       CDE_OFFICE_EDITOR_URL: ${CDE_OFFICE_EDITOR_URL:-}

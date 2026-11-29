@@ -238,7 +238,7 @@ describe("invitations from the project members screen (no SMTP)", () => {
   it("project administrators invite only when the system setting allows it (default off); members never", async () => {
     const padmin = await login(c.app, "padmin@7d.test");
     const member = await login(c.app, "member@7d.test");
-    expect((await admin.get("/admin/invitations")).body).toEqual({ projectAdminsMayInvite: false });
+    expect((await admin.get("/admin/invitations")).body).toEqual({ projectAdminsMayInvite: false, memberPickerScope: "company" });
     expect((await padmin.get(`/projects/${pid}/invitations`)).body.canInvite).toBe(false);
     const refused = await padmin.post(`/projects/${pid}/invitations`, { email: "by-padmin@example.com" });
     expect(refused.status).toBe(403);
@@ -248,7 +248,7 @@ describe("invitations from the project members screen (no SMTP)", () => {
     expect((await member.get(`/projects/${pid}/invitations`)).status).toBe(403);
     expect((await padmin.put("/admin/invitations", { projectAdminsMayInvite: true })).status).toBe(403);
 
-    expect((await admin.put("/admin/invitations", { projectAdminsMayInvite: true })).body).toEqual({ projectAdminsMayInvite: true });
+    expect((await admin.put("/admin/invitations", { projectAdminsMayInvite: true })).body).toEqual({ projectAdminsMayInvite: true, memberPickerScope: "company" });
     expect((await padmin.get(`/projects/${pid}/invitations`)).body.canInvite).toBe(true);
     expect((await padmin.post(`/projects/${pid}/invitations`, { email: "by-padmin@example.com" })).body.status).toBe("invited");
     expect((await member.post(`/projects/${pid}/invitations`, { email: "by-member@example.com" })).status).toBe(403);

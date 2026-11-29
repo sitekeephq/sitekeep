@@ -14,6 +14,7 @@ import { registerLocaleFolder } from "../i18n/index.js";
 import { setLoadingModule } from "./module-owner.js";
 import { registerLegacyConnections } from "../privacy/legacy-connections.js";
 import { registerModelViewerExtensions, setModelFormats } from "../files/model-formats.js";
+import { setSetupExtensionSource } from "../projects/setup-extensions.js";
 
 export { KNOWN_MODULES, moduleIds } from "./module-ids.js";
 import { loadedModuleIds, moduleIds } from "./module-ids.js";
@@ -48,6 +49,8 @@ export function activeModules(): ServerModule[] {
 // Model formats (Connect: .rvt) come from the modules that are on, read when a version is converted.
 setModelFormats(() => activeModules().flatMap((m) => m.modelFormats ?? []));
 registerModelViewerExtensions();
+// Set-up wizard steps (SDK 0.23.0) come from the modules that are on, read when a project is set up.
+setSetupExtensionSource(activeModules);
 
 for (const m of loadedModules) {
   if (!m.locales) continue;

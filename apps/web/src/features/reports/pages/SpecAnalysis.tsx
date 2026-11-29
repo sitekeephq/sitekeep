@@ -297,7 +297,7 @@ function RegisterView({ rid }: { rid: string }) {
   ];
 
   function handleMenu(key: string) {
-    if (key === "pdf") navigate(`/projects/${project.id}/view/${reg!.versionId}`);
+    if (key === "pdf") navigate(`/projects/${project.id}/open/${reg!.versionId}`);
     else if (key === "xlsx" || key === "csv" || key === "json") {
       window.location.assign(api.specRegisterExportUrl(project.id, reg!.id, key));
     } else if (key === "ai") {

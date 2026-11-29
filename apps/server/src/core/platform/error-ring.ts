@@ -22,6 +22,8 @@ const seen = new WeakSet<object>();
  */
 export function redactSecrets(text: string): string {
   return text
+    // Credentials in a URL (smtp://user:pass@host, postgres://…): the password is masked.
+    .replace(/([a-z][a-z0-9+.-]*:\/\/[^\s:/@]*:)[^\s@/]+@/gi, "$1***@")
     .replace(/(bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, "$1***")
     .replace(/(authorization["']?\s*[:=]\s*["']?basic\s+)[A-Za-z0-9+/=]+/gi, "$1***")
     // SiteKeep secrets, current ("sitekeep_api_…") and legacy ("7dcde_api_…") prefix.

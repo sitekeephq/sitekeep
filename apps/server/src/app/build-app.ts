@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
+import { webStaticOptions } from "./web-static.js";
 import { and, eq, gt, isNull, or } from "drizzle-orm";
 import type { AuthUser } from "../core/security/access.js";
 import { hashToken } from "../core/security/auth.js";
@@ -17,23 +18,33 @@ import { clientInfo, setAuditPersonalKey, withAuditClient } from "../core/platfo
 import { devToolsEnabled } from "../dev/flag.js";
 import { devRoutes } from "../dev/routes.js";
 import { authRoutes } from "../auth/routes.js";
+import { profileRoutes } from "../auth/profile.js";
 import { invitationRoutes } from "../auth/invitation-routes.js";
 import { signInSecurityRoutes } from "../auth/security-routes.js";
 import { oidcRoutes } from "../auth/oidc-routes.js";
 import { adminRoutes } from "../admin/routes.js";
 import { projectRoutes } from "../projects/routes.js";
+import { adminProjectRoutes } from "../projects/admin-projects.js";
 import { documentRoutes } from "../modules/documents/routes.js";
+import { shareRoutes } from "../modules/documents/share-links.js";
+import { sharePublicRoutes } from "../modules/documents/share-public.js";
 import { namingRoutes } from "../modules/documents/naming-routes.js";
 import { issueRoutes } from "../coordination/routes/issues.js";
+import { issueFieldRoutes } from "../coordination/routes/issue-fields.js";
+import { photoRoutes } from "../coordination/routes/photos.js";
 import { bcfRoutes } from "../bcf/routes.js";
 import { workflowRoutes } from "../workflow/routes/workflow.js";
 import { reviewRoutes } from "../workflow/routes/reviews.js";
+import { autoReviewRoutes } from "../workflow/routes/auto-reviews.js";
 import { notificationRoutes } from "../workflow/routes/notifications.js";
 import { markupRoutes } from "../coordination/routes/markups.js";
 import { modelMarkupRoutes } from "../coordination/routes/model-markups.js";
 import { compareRoutes } from "../doccompare/routes/compare.js";
 import { modelRoutes } from "../model/routes.js";
 import { locationRoutes } from "../locations/routes.js";
+import { bridgeRoutes } from "../bridges/routes.js";
+import { assetRoutes } from "../assets/routes.js";
+import { basicAuthKey, odataRoutes } from "../odata/routes.js";
 import { roleRoutes } from "../access/routes.js";
 import { templateRoutes } from "../templates/routes.js";
 import { worksRoutes } from "../works/routes/works.js";
@@ -43,6 +54,7 @@ import { idsRoutes } from "../coordination/routes/ids.js";
 import { enforceTokenScope } from "../core/security/token-scope.js";
 import { enforcePasswordChange } from "../core/security/password-change.js";
 import { enforceProjectOpen } from "../closeout/closed.js";
+import { enforceMenuAccess, menuAccessRoutes } from "../projects/menu-access.js";
 import { closeoutRoutes } from "../closeout/routes.js";
 import { portabilityRoutes } from "../portability/routes.js";
 import { reportRoutes } from "../reports/routes.js";
@@ -53,6 +65,8 @@ import { previewRoutes } from "../previews/routes.js";
 import { Converters } from "../previews/converters.js";
 import { OfficeIntegration } from "../office/service.js";
 import { officeRoutes, officeSourceRoutes } from "../office/routes.js";
+import { MailerHolder } from "../mail/mailer.js";
+import { smtpRoutes } from "../mail/routes.js";
 import { hubRoutes } from "../workflow/routes/hub.js";
 import { resolveOAuthOptions } from "../oauth/config.js";
 import { FailureLimiter } from "../oauth/rate-limit.js";
@@ -63,6 +77,7 @@ import { oauthApiRoutes } from "../oauth/api-routes.js";
 import { documentsApiRoutes } from "../opencde/documents.js";
 import { opencdePageRoutes } from "../opencde/pages.js";
 import { newCspNonce, registerSecurityHeaders, withNonce } from "../privacy/headers.js";
+import { registerIdempotency } from "../core/platform/idempotency.js";
 import { configureNotificationMail, settleNotificationMail } from "../workflow/notification-mail.js";
 import { configureOutbound, withOutboundContext } from "../privacy/outbound.js";
 import { privacyRoutes } from "../privacy/routes.js";
@@ -108,8 +123,13 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
   const devTools = (input.devTools ?? devToolsEnabled()) && process.env.NODE_ENV !== "production";
   const webUrl = input.webUrl ?? process.env.CDE_WEB_URL ?? "http://localhost:5173";
   const oauth = resolveOAuthOptions(input.oauth);
+  // One mailer for everything that sends e-mail; read at send time (deps.mailer is a getter), replaced on save.
+  const mailerHolder =
+    input.mailerHolder ?? new MailerHolder({ db: input.db, secretKey, fixed: input.mailer, log: (m, e) => console.error(m, e) });
+  await mailerHolder.reload();
   const deps: ResolvedDeps = {
     ...input,
+    mailerHolder,
     oauth,
     oauthLimiter: new FailureLimiter(oauth.tokenFailureLimit, oauth.tokenFailureWindowMs),
     signInSecurity: input.signInSecurity ?? new SignInSecurity(input.db),
@@ -120,6 +140,7 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
     devTools,
     webUrl,
   };
+  Object.defineProperty(deps, "mailer", { get: () => mailerHolder.current(), enumerable: true, configurable: true });
   worksCapabilities();
   // The installation id and the licence (license/state.ts), before any request.
   await initLicense(deps.db);
@@ -158,7 +179,7 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
   // user, project and route, security headers on every response.
   configureOutbound({ db: deps.db });
   // Workflow e-mail (workflow/notification-mail.ts): links in the mail point at the public address, else the web address.
-  configureNotificationMail({ db: deps.db, mailer: deps.mailer ?? null, baseUrl: oauth.publicUrl ?? webUrl });
+  configureNotificationMail({ db: deps.db, mailer: () => mailerHolder.current(), baseUrl: oauth.publicUrl ?? webUrl });
   app.addHook("onClose", async () => settleNotificationMail());
   await loadPrivacyState(deps.db);
   app.addHook("preHandler", (req, _reply, done) => {
@@ -180,7 +201,11 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
         enforceTokenScope(req);
         // A closed project (close-out archive, ISO 19650-2 §5.8.1) refuses uploads and edits.
         await enforceProjectOpen(deps.db, req);
+        // Proje Ayarları → Modüller: entries hidden or read-only for the caller's project roles (#207).
+        await enforceMenuAccess(deps.db, req);
       });
+      // Idempotency-Key on writes (offline queue replays): one answer per user and key.
+      registerIdempotency(api, deps.db);
       api.get("/health", { config: { public: true } }, async () => ({ ok: true }));
       // Installed SiteKeep modules (signed-in only): the stdio MCP server offers only their tools
       api.get("/modules", async () => ({ modules: moduleIds(), edition: editionName() }));
@@ -194,23 +219,34 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
       }));
       await aboutRoutes(api);
       await authRoutes(api, deps);
+      await profileRoutes(api, deps);
       await signInSecurityRoutes(api, deps);
       await oidcRoutes(api, deps);
       await invitationRoutes(api, deps);
       await adminRoutes(api, deps);
       await projectRoutes(api, deps);
+      await adminProjectRoutes(api, deps);
       await documentRoutes(api, deps);
+      await shareRoutes(api, deps);
+      await sharePublicRoutes(api, deps);
       await namingRoutes(api, deps);
       await issueRoutes(api, deps);
+      await issueFieldRoutes(api, deps);
+      await photoRoutes(api, deps);
       await bcfRoutes(api, deps);
       await workflowRoutes(api, deps);
       await reviewRoutes(api, deps);
+      await autoReviewRoutes(api, deps);
       await notificationRoutes(api, deps);
       await markupRoutes(api, deps);
       await modelMarkupRoutes(api, deps);
+      await menuAccessRoutes(api, deps);
       await compareRoutes(api, deps);
       await modelRoutes(api, deps);
       await locationRoutes(api, deps);
+      await bridgeRoutes(api, deps);
+      await assetRoutes(api, deps);
+      await odataRoutes(api, deps);
       await reportRoutes(api, deps);
       await roleRoutes(api, deps);
       await templateRoutes(api, deps);
@@ -229,6 +265,7 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
       await docCompareRoutes(api, deps);
       await previewRoutes(api, deps);
       await officeRoutes(api, deps);
+      await smtpRoutes(api, deps, mailerHolder);
       await hubRoutes(api, deps);
       await oauthApiRoutes(api, deps);
       await opencdePageRoutes(api, deps);
@@ -274,7 +311,7 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
     // index.html is served below with a fresh CSP nonce on its script tags (the report iframe's
     // inline scripts carry it); the static plugin serves every other file.
     const indexHtml = existsSync(indexFile) ? readFileSync(indexFile, "utf8") : null;
-    await app.register(fastifyStatic, { root, wildcard: false, ...(indexHtml !== null && { index: false, globIgnore: ["index.html"] }) });
+    await app.register(fastifyStatic, webStaticOptions(root, indexHtml !== null));
     const sendIndex = (reply: FastifyReply) => {
       if (indexHtml === null) return reply.sendFile("index.html");
       const nonce = newCspNonce();
@@ -313,7 +350,9 @@ export function redactUrl(url: string): string {
 
 async function authenticate(db: Db, security: SignInSecurity, req: FastifyRequest): Promise<AuthUser | null> {
   const header = req.headers.authorization;
-  const token = header?.startsWith("Bearer ") ? header.slice(7).trim() : req.cookies?.[SESSION_COOKIE];
+  // The OData feed also takes an API key as the Basic auth password (BI tools); only API keys, never sessions.
+  const basicKey = basicAuthKey(req);
+  const token = basicKey ?? (header?.startsWith("Bearer ") ? header.slice(7).trim() : req.cookies?.[SESSION_COOKIE]);
   if (!token) return null;
   const now = new Date();
   const [row] = await db
@@ -341,6 +380,7 @@ async function authenticate(db: Db, security: SignInSecurity, req: FastifyReques
     .leftJoin(oauthClients, eq(oauthClients.id, tokens.oauthClientId))
     .where(and(eq(tokens.tokenHash, hashToken(token)), or(isNull(tokens.expiresAt), gt(tokens.expiresAt, now))));
   if (!row || row.disabled) return null;
+  if (basicKey && row.kind !== "api") return null;
   // Browser sessions end after the administrator's absolute and idle limits (G-4); the ended row goes now.
   if (row.kind === "session" && !(await security.sessionAlive(row.createdAt, row.lastUsedAt))) {
     await db.delete(tokens).where(eq(tokens.id, row.tokenId));

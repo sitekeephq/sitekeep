@@ -33,7 +33,18 @@ type Leaves<T, P extends string = ""> = {
 /** "works:errors.closed": a key of an English file, with its namespace. */
 export type MsgKey = { [N in ServerNamespace]: `${N}:${Leaves<ServerResources[N]>}` }[ServerNamespace];
 
-export type MsgParam = string | number | boolean | null | undefined | Msg;
+/** A calendar day or moment, shown as a short date (dd.mm.yyyy / dd/mm/yyyy) in the reader's language: `dateParam()`. */
+export interface MsgDate {
+  $date: string;
+}
+
+/** An enum label of @sitekeep/shared (`labelFor(lang, table, key)`), in the reader's language: `labelParam()`. */
+export interface MsgLabel {
+  $label: string;
+  table: string;
+}
+
+export type MsgParam = string | number | boolean | null | undefined | Msg | MsgDate | MsgLabel;
 
 /** A text to be rendered later, in the reader's language. Plain JSON: storable in the database. */
 export interface Msg {
@@ -47,6 +58,32 @@ export function msg(key: MsgKey, params?: Record<string, MsgParam>): Msg {
 
 export function isMsg(v: unknown): v is Msg {
   return !!v && typeof v === "object" && typeof (v as Msg).key === "string" && (v as Msg).key.includes(":");
+}
+
+/** A date parameter rendered per reader ("2026-12-01" stays that calendar day; a Date in the server's zone). */
+export function dateParam(d: Date | string): MsgDate {
+  return { $date: typeof d === "string" ? d : d.toISOString() };
+}
+
+/** An enum label parameter rendered per reader, e.g. `labelParam("outcome", "approved")`. */
+export function labelParam(table: string, key: string): MsgLabel {
+  return { $label: key, table };
+}
+
+function isMsgDate(v: unknown): v is MsgDate {
+  return !!v && typeof v === "object" && typeof (v as MsgDate).$date === "string";
+}
+
+function isMsgLabel(v: unknown): v is MsgLabel {
+  return !!v && typeof v === "object" && typeof (v as MsgLabel).$label === "string" && typeof (v as MsgLabel).table === "string";
+}
+
+/** dd.mm.yyyy (tr), dd/mm/yyyy (en-GB): a date-only value is that calendar day, never shifted by the time zone. */
+export function shortDate(lang: string, value: string): string {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const d = day ? new Date(`${value}T12:00:00Z`) : new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString(intlLocale(lang), { day: "2-digit", month: "2-digit", year: "numeric", ...(day ? { timeZone: "UTC" } : {}) });
 }
 
 // ---- Languages and texts -----------------------------------------------------------------------
@@ -245,7 +282,8 @@ export function profileLanguage(prefs: { language?: string | null } | null | und
 function renderParams(lang: string, params: Record<string, MsgParam> | undefined): Record<string, unknown> | undefined {
   if (!params) return undefined;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(params)) out[k] = isMsg(v) ? render(lang, v) : v;
+  for (const [k, v] of Object.entries(params))
+    out[k] = isMsg(v) ? render(lang, v) : isMsgDate(v) ? shortDate(lang, v.$date) : isMsgLabel(v) ? labelFor(lang, v.table, v.$label) : v;
   return out;
 }
 
@@ -254,6 +292,18 @@ export function render(lang: string, m: Msg | string): string {
   if (typeof m === "string") return m;
   const t = i18n.getFixedT(supportedLanguage(lang) ?? DEFAULT_LANGUAGE);
   return t(m.key, { ...renderParams(lang, m.params), nsSeparator: ":" }) as string;
+}
+
+/**
+ * A stored Msg (notification rows) in a language, or `fallback` (the text stored with it) when its
+ * key is unknown now, e.g. the module that wrote it is no longer installed.
+ */
+export function renderStored(lang: string, m: Msg | null | undefined, fallback: string): string {
+  if (!m || !isMsg(m)) return fallback;
+  const [ns, key] = [m.key.slice(0, m.key.indexOf(":")), m.key.slice(m.key.indexOf(":") + 1)];
+  const count = typeof m.params?.count === "number" ? { count: m.params.count } : {};
+  if (!i18n.exists(key, { ns, lng: supportedLanguage(lang) ?? DEFAULT_LANGUAGE, ...count })) return fallback;
+  return render(lang, m);
 }
 
 /** t() bound to a language, for code that builds many texts at once (exports, e-mails). */

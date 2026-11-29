@@ -26,7 +26,8 @@ in `packages/shared/src/platform/sign-in-security.ts`; table `user_two_factor` (
 ## Failed sign-ins (G-1)
 
 Failures are counted in a sliding window, per account e-mail address and per client IP address
-(behind a reverse proxy set `CDE_TRUST_PROXY`, otherwise every request comes from the proxy). When
+(the client IP from a trusted proxy's `X-Forwarded-For`, `CDE_TRUST_PROXY`, [reverse proxy](../onprem/reverse-proxy.md);
+an untrusted client cannot choose its address). When
 either reaches its limit, the next attempts answer **`429 too_many_attempts`** with a `Retry-After`
 header (seconds) until the oldest failure leaves the window, even with the right password. The IP
 limit is higher because a whole office may share one address.

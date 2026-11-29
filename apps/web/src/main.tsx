@@ -2,10 +2,10 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./app/App";
-import { AuthProvider } from "./app/context/auth";
+import { AuthProvider, startSessionCheck } from "./app/context/auth";
 import { QueryProvider } from "./app/providers/QueryProvider";
 import { AskProvider } from "./shared/ui/Ask";
-import { initI18n } from "./i18n";
+import { initI18n, preloadRememberedLanguage } from "./i18n";
 import { loadEnabledModules } from "./app/modules";
 import "@fontsource-variable/inter";
 import "./styles.css";
@@ -13,21 +13,34 @@ import "./theme.css";
 // 4D / 5D panels (Planning, Cost modules) style with these classes.
 import "./sim.css";
 
-// The modules the server runs, then the texts (with theirs): the remembered language is loaded before the
-// first paint, so nothing flashes in English.
-await loadEnabledModules();
-await initI18n();
+// The session check starts now, beside the module list and the texts (#206 "Load time"): they used to
+// run one after the other before the first paint.
+startSessionCheck();
+preloadRememberedLanguage();
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <QueryProvider>
-      <BrowserRouter>
-        <AuthProvider>
-          <AskProvider>
-            <App />
-          </AskProvider>
-        </AuthProvider>
-      </BrowserRouter>
-    </QueryProvider>
-  </React.StrictMode>,
-);
+/**
+ * The modules the server runs, then the texts (with theirs): the remembered language is loaded before
+ * the first render, so nothing flashes in English. Until then index.html's skeleton shows.
+ * Not a top-level await: this module shares its chunk with the app (vite.config.ts), and a dynamic
+ * import of a module in that chunk (the shared package's Turkish texts) would wait for this module
+ * to finish evaluating, which would wait for the import: the page would never start.
+ */
+async function start() {
+  await loadEnabledModules();
+  await initI18n();
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <QueryProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <AskProvider>
+              <App />
+            </AskProvider>
+          </AuthProvider>
+        </BrowserRouter>
+      </QueryProvider>
+    </React.StrictMode>,
+  );
+}
+
+void start();

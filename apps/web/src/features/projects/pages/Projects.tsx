@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
+import { projectAvatar } from "../../../shared/lib/project-avatar";
 import { Trans, useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { foldTr, type ProjectDto } from "@sitekeep/shared";
 import { api, formatDate } from "../../../shared/api/api";
 import { useAuth } from "../../../app/context/auth";
@@ -16,7 +17,9 @@ export function ProjectsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { data: projects, error, reload } = useLoad(() => api.projects(), []);
-  const [creating, setCreating] = useState(false);
+  const [params, setParams] = useSearchParams();
+  // ?newProject=1: back from a sign-in a module's wizard step started (SDK 0.23.0): the wizard opens again with its draft.
+  const [creating, setCreating] = useState(() => params.get("newProject") === "1" && !!user?.isAdmin);
   const [restoring, setRestoring] = useState(false);
   const [deleting, setDeleting] = useState<ProjectDto | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -123,8 +126,8 @@ export function ProjectsPage() {
               >
                 <td className="pc-title">
                   <div className="project-cell">
-                    <span className="project-avatar" aria-hidden="true">
-                      {p.code.slice(0, 2)}
+                    <span className="project-avatar" aria-hidden="true" style={projectAvatar(p.code).style}>
+                      {projectAvatar(p.code).text}
                     </span>
                     <div className="project-cell-text">
                       <div className="project-name-line">
@@ -203,7 +206,19 @@ export function ProjectsPage() {
           </tbody>
         </table>
       </section>
-      {creating && <NewProjectWizard onClose={() => setCreating(false)} onCreated={reload} />}
+      {creating && (
+        <NewProjectWizard
+          onClose={() => {
+            setCreating(false);
+            if (params.has("newProject")) {
+              const next = new URLSearchParams(params);
+              next.delete("newProject");
+              setParams(next, { replace: true });
+            }
+          }}
+          onCreated={reload}
+        />
+      )}
       {restoring && <RestoreProjectDialog onClose={() => setRestoring(false)} onRestored={reload} />}
       {deleting && (
         <Dialog title={t("delete.title")} onClose={() => !deleteBusy && setDeleting(null)}>

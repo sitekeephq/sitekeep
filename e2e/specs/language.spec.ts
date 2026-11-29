@@ -34,7 +34,9 @@ test("English by default, switches to Turkish from the top bar and remembers it"
 
   // Sign out and in again: the profile keeps the choice (QA 1.0.1). Requests of the files page that are
   // still in flight when the session ends answer 401; that is the sign-out, not an error.
-  allowApiFailure(401, new RegExp(`^/api/v1/projects/${project.id}/`));
+  // (Pages load on demand since #206, so the project and the shell's status may still be in flight too.)
+  allowApiFailure(401, new RegExp(`^/api/v1/projects/${project.id}(/|$)`));
+  allowApiFailure(401, "/api/v1/admin/privacy/status");
   await page.locator("button.topbar-account").click();
   await page.getByRole("menuitem", { name: "Sign Out" }).click();
   await expect(page.getByRole("heading", { name: "Sign In to Your Account" })).toBeVisible();

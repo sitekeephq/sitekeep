@@ -17,7 +17,13 @@
     "roleNotInTemplate": "Role \"{{key}}\" is not in the Template.",
     "companyNotFound": "One of the selected companies was not found.",
     "companyNotInProject": "The company is not on this Project. A project administrator adds companies to the Project.",
-    "companyInUse": "The company is still used in this Project (members, roles, permissions or records)."
+    "companyInUse": "The company is still used in this Project (members, roles, permissions or records).",
+    "adminOnly": "You must be a system administrator.",
+    "templateNameTaken": "A template named \"{{name}}\" already exists in the library.",
+    "menuHidden": "This section is turned off for your role in this project. Ask a project administrator for access.",
+    "menuReadOnly": "Your role can only view this section. Ask a project administrator to make changes.",
+    "menuAlwaysOn": "Today, Documents, Locations and the settings cannot be hidden or restricted.",
+    "menuUnknownRole": "A role in the permission table is not in this project. Reload the page and try again."
   },
   "warnings": {
     "rolesWithoutCompany": "Roles without a company: {{roles}}. Folder permissions and workflow steps of these roles are skipped; they can be added manually later.",

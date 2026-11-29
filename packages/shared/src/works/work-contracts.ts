@@ -9,7 +9,7 @@ import type { WorkFieldValues } from "./work-fields.js";
 
 // ---- Links, delivery, DTOs ------------------------------------------------------------------
 
-export const WORK_LINK_KINDS = ["file_version", "review", "issue", "work"] as const;
+export const WORK_LINK_KINDS = ["file_version", "review", "issue", "work", "markup"] as const;
 export type WorkLinkKind = (typeof WORK_LINK_KINDS)[number];
 
 /** ilgi = reference (a reply is an "ilgi" with meta.reply), ek = attachment, kaynak = origin (e.g. review), kapak = cover PDF. */

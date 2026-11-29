@@ -38,11 +38,46 @@ export interface RunResult {
   stderr: string;
   /** Lines with "ERROR" over the whole stderr (stderr itself is kept only up to 20 000 characters). */
   errorLines?: number;
+  /** Of those, the lines that name a drawing entity type (see isEntityErrorLine). */
+  entityErrorLines?: number;
 }
 
 /** "ERROR" lines in a text (LibreDWG writes one per object it cannot read). */
 export function countErrorLines(s: string): number {
   return s.match(/^.*ERROR.*$/gm)?.length ?? 0;
+}
+
+/**
+ * Drawing entity types (DXF names, and LibreDWG's variants such as DIMENSION_LINEAR or
+ * POLYLINE_2D). LibreDWG names the object it was reading in most error lines; errors on
+ * dictionaries, XRECORDs, dynamic-block parameters and other non-graphical records lose nothing
+ * that is drawn, so they do not make a conversion "partial" (#216: 382–2 798 such lines on
+ * rebar sheets whose drawn entities were all there).
+ */
+const ENTITY_TYPES = new Set([
+  "3DFACE", "3DSOLID", "ACAD_PROXY_ENTITY", "ACAD_TABLE", "ARC", "ARC_DIMENSION", "ATTDEF", "ATTRIB", "BODY", "CIRCLE",
+  "DIMENSION", "ELLIPSE", "HATCH", "HELIX", "IMAGE", "INSERT", "LARGE_RADIAL_DIMENSION", "LEADER", "LINE", "LWPOLYLINE",
+  "MESH", "MINSERT", "MLINE", "MPOLYGON", "MTEXT", "MULTILEADER", "MLEADER", "OLE2FRAME", "OLEFRAME", "POINT", "POLYLINE",
+  "RAY", "REGION", "SECTIONOBJECT", "SHAPE", "SOLID", "SPLINE", "SURFACE", "PLANESURFACE", "EXTRUDEDSURFACE",
+  "LOFTEDSURFACE", "REVOLVEDSURFACE", "SWEPTSURFACE", "NURBSURFACE", "TABLE", "TEXT", "TOLERANCE", "TRACE",
+  "PDFUNDERLAY", "DWFUNDERLAY", "DGNUNDERLAY", "VERTEX", "VIEWPORT", "WIPEOUT", "XLINE",
+]);
+
+/** An error line about a drawing entity (it names one of ENTITY_TYPES, e.g. "Invalid MTEXT.text"). */
+export function isEntityErrorLine(line: string): boolean {
+  for (const m of line.matchAll(/\b([A-Z0-9][A-Z0-9_]*[A-Z][A-Z0-9_]*)\b/g)) {
+    const word = m[1]!;
+    if (ENTITY_TYPES.has(word)) return true;
+    // LibreDWG's subtypes: DIMENSION_LINEAR, POLYLINE_2D, VERTEX_PFACE_FACE …
+    const base = word.split("_")[0]!;
+    if ((base === "DIMENSION" || base === "POLYLINE" || base === "VERTEX") && word !== base) return true;
+  }
+  return false;
+}
+
+/** "ERROR" lines that name a drawing entity. */
+export function countEntityErrorLines(s: string): number {
+  return (s.match(/^.*ERROR.*$/gm) ?? []).filter(isEntityErrorLine).length;
 }
 
 /** Oldest LibreDWG whose DXF output is clean: 0.13 breaks MTEXT values over lines (repaired, see repairDxfFile). */
@@ -144,6 +179,7 @@ export const spawnRunner: ProcessRunner = (command, args, opts) =>
     let stdout = "";
     let stderr = "";
     let errorLines = 0;
+    let entityErrorLines = 0;
     let carry = "";
     child.stdout.on("data", (d: Buffer) => {
       if (stdout.length < 20_000) stdout += d.toString();
@@ -153,7 +189,11 @@ export const spawnRunner: ProcessRunner = (command, args, opts) =>
       if (stderr.length < 20_000) stderr += text;
       const lines = (carry + text).split(/\r?\n/);
       carry = lines.pop() ?? "";
-      for (const l of lines) if (l.includes("ERROR")) errorLines++;
+      for (const l of lines)
+        if (l.includes("ERROR")) {
+          errorLines++;
+          if (isEntityErrorLine(l)) entityErrorLines++;
+        }
     });
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -167,7 +207,10 @@ export const spawnRunner: ProcessRunner = (command, args, opts) =>
     child.on("close", (code) => {
       clearTimeout(timer);
       if (timedOut) reject(new ConverterTimeoutError(t("previews:converter.timeout")));
-      else resolve({ code, stdout, stderr, errorLines: errorLines + (carry.includes("ERROR") ? 1 : 0) });
+      else {
+        const last = carry.includes("ERROR");
+        resolve({ code, stdout, stderr, errorLines: errorLines + (last ? 1 : 0), entityErrorLines: entityErrorLines + (last && isEntityErrorLine(carry) ? 1 : 0) });
+      }
     });
   });
 
@@ -288,10 +331,10 @@ export class Converters {
 
   /**
    * Converts a DWG to DXF (LibreDWG keeps the drawing's DXF version). Returns the number of error
-   * lines dwg2dxf wrote: many errors mean objects it could not read (Civil 3D objects, see
-   * cadCheck in service.ts).
+   * lines dwg2dxf wrote and, of those, the ones about drawing entities: many of those mean
+   * entities it could not read (see cadCheck in service.ts).
    */
-  dwgToDxf(inputPath: string, outPath: string): Promise<{ errors: number }> {
+  dwgToDxf(inputPath: string, outPath: string): Promise<{ errors: number; entityErrors: number }> {
     const bin = this.dwg2dxf();
     if (!bin) return Promise.reject(new ConverterUnavailableError(DWG2DXF_HINT));
     return this.serial(() =>
@@ -306,7 +349,7 @@ export class Converters {
           throw new Error(t("previews:converter.dwgFailed", { code: r.code, detail: tail(r.stderr || r.stdout) }).trim());
         }
         await copyFile(out, outPath);
-        return { errors: r.errorLines ?? countErrorLines(r.stderr) };
+        return { errors: r.errorLines ?? countErrorLines(r.stderr), entityErrors: r.entityErrorLines ?? countEntityErrorLines(r.stderr) };
       }),
     );
   }

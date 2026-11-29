@@ -43,6 +43,9 @@ export interface WorkInput {
   parentWorkId?: string | null;
   /** "Bırak, kaydet": signed reference of the dropped original, stored as the work's "ek". */
   sourceUploadId?: string | null;
+  /** RFI / submittal: people who advise (co-reviewers) or follow (watchers) the work. */
+  coReviewerIds?: string[];
+  watcherIds?: string[];
 }
 export interface LinkInput {
   kind: WorkLinkKind;
@@ -62,6 +65,10 @@ export interface WorkFilter {
   view?: string;
   /** Leave cancelled works out (unless the status filter asks for them). */
   hideCancelled?: boolean;
+  /** Company whose turn it is ("Sıradaki taraf"). */
+  party?: string;
+  /** Responsible person: a user id or "me". */
+  assignee?: string;
 }
 /** Editable part of a letter (mailSentAt is set by the server). */
 export type LetterInput = Partial<Omit<LetterData, "mailSentAt" | "translations">> & {
@@ -75,6 +82,23 @@ export interface LetterTranslationSuggestion {
   signerTitle: string;
 }
 export type WorkTypeInput = Omit<WorkTypeDto, "id" | "projectId" | "statuses" | "builtIn" | "archived">;
+
+function filterQuery(f: WorkFilter): string {
+  const q = new URLSearchParams();
+  if (f.type) q.set("type", f.type);
+  if (f.status) q.set("status", f.status);
+  if (f.q) q.set("q", f.q);
+  if (f.open) q.set("open", "1");
+  if (f.due) q.set("due", f.due);
+  if (f.mine) q.set("mine", "1");
+  if (f.category) q.set("category", f.category);
+  if (f.parent) q.set("parent", f.parent);
+  if (f.view) q.set("view", f.view);
+  if (f.hideCancelled) q.set("cancelled", "hide");
+  if (f.party) q.set("party", f.party);
+  if (f.assignee) q.set("assignee", f.assignee);
+  return q.toString();
+}
 
 const P = (pid: string) => `/projects/${pid}`;
 
@@ -92,24 +116,23 @@ export const worksApi = {
   channels: () => request<DeliveryChannelDto[]>("GET", "/delivery-channels"),
 
   list: (pid: string, f: WorkFilter = {}) => {
-    const q = new URLSearchParams();
-    if (f.type) q.set("type", f.type);
-    if (f.status) q.set("status", f.status);
-    if (f.q) q.set("q", f.q);
-    if (f.open) q.set("open", "1");
-    if (f.due) q.set("due", f.due);
-    if (f.mine) q.set("mine", "1");
-    if (f.category) q.set("category", f.category);
-    if (f.parent) q.set("parent", f.parent);
-    if (f.view) q.set("view", f.view);
-    if (f.hideCancelled) q.set("cancelled", "hide");
-    const s = q.toString();
+    const s = filterQuery(f);
     return request<WorkSummaryDto[]>("GET", `${P(pid)}/works${s ? `?${s}` : ""}`);
   },
+  /** Excel (or CSV) export of the list with the same filters. */
+  exportUrl: (pid: string, f: WorkFilter = {}, format: "xlsx" | "csv" = "xlsx") => {
+    const q = new URLSearchParams(filterQuery(f));
+    q.set("format", format);
+    return `/api/v1${P(pid)}/works/export?${q.toString()}`;
+  },
+  bulk: (pid: string, b: { ids: string[]; assigneeUserId?: string | null; dueDate?: string | null }) =>
+    request<{ updated: string[]; skipped: string[] }>("POST", `${P(pid)}/works/bulk`, b),
   get: (pid: string, wid: string) => request<WorkDetailDto>("GET", `${P(pid)}/works/${wid}`),
   create: (pid: string, w: WorkInput) => request<WorkDetailDto>("POST", `${P(pid)}/works`, w),
   update: (pid: string, wid: string, w: Partial<WorkInput>) => request<WorkDetailDto>("PATCH", `${P(pid)}/works/${wid}`, w),
   comment: (pid: string, wid: string, body: string) => request<WorkDetailDto>("POST", `${P(pid)}/works/${wid}/comments`, { body }),
+  setPeople: (pid: string, wid: string, p: { coReviewerIds: string[]; watcherIds: string[] }) =>
+    request<{ id: string; coReviewerIds: string[]; watcherIds: string[] }>("PUT", `${P(pid)}/works/${wid}/people`, p),
   addLinks: (pid: string, wid: string, links: LinkInput[]) => request<WorkDetailDto>("POST", `${P(pid)}/works/${wid}/links`, { links }),
   setSigned: (pid: string, wid: string, lid: string, signed: boolean) =>
     request<WorkDetailDto>("PATCH", `${P(pid)}/works/${wid}/links/${lid}`, { signed }),
@@ -164,7 +187,9 @@ export const buildApi = {
   submit: (pid: string, wid: string, comment?: string) => request<{ id: string }>("POST", `${P(pid)}/works/${wid}/submit`, { comment: comment || null }),
   respond: (pid: string, wid: string, r: { outcome: string; comment?: string | null; response?: string | null; stepIndex?: number }) =>
     request<{ id: string }>("POST", `${P(pid)}/works/${wid}/respond`, r),
-  revise: (pid: string, wid: string) => request<{ id: string }>("POST", `${P(pid)}/works/${wid}/revise`, {}),
+  /** "Revize et"; `resubmit` sends Rev+1 straight back into the review (default: the type's setting). */
+  revise: (pid: string, wid: string, opts: { resubmit?: boolean } = {}) =>
+    request<{ id: string; resubmitted: boolean; resubmitError: string | null }>("POST", `${P(pid)}/works/${wid}/revise`, opts),
   cancel: (pid: string, wid: string, comment?: string) => request<{ id: string }>("POST", `${P(pid)}/works/${wid}/cancel`, { comment: comment || null }),
   addItems: (pid: string, wid: string, workIds: string[]) => request<{ id: string }>("POST", `${P(pid)}/works/${wid}/items`, { workIds }),
   removeItem: (pid: string, wid: string, iid: string) => request<{ id: string }>("DELETE", `${P(pid)}/works/${wid}/items/${iid}`),

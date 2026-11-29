@@ -137,7 +137,41 @@ async function fakeAutodesk(page: Page, projectId: string) {
         : [],
     ),
   );
-  return { posted, brought };
+  // Two-way (Connect 0.7.0): read-only until a project manager turns sending on.
+  const twoWay = { saved: [] as unknown[], settings: twoWaySettings({}) };
+  await page.route(`${base}/c-1/two-way`, (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      twoWay.saved.push(body);
+      twoWay.settings = twoWaySettings({ ...body, outboundEnabledAt: body.confirmOutbound ? "2026-11-28T10:00:00.000Z" : null });
+    }
+    return json(route, twoWay.settings);
+  });
+  await page.route(`${base}/c-1/two-way/preview`, (route) =>
+    json(route, { files: [], records: [{ kind: "issue", count: 4 }], fields: { issue: ["title", "description", "status", "dueDate", "comment.body"], rfi: ["title", "question"], file: ["name", "content"] }, hosts: ["developer.api.autodesk.com"] }),
+  );
+  await page.route(`${base}/c-1/conflicts`, (route) => json(route, []));
+  await page.route(`${base}/c-1/pushes`, (route) => json(route, []));
+  return { posted, brought, twoWay };
+}
+
+function twoWaySettings(over: Record<string, unknown>) {
+  return {
+    recordDirection: "in",
+    conflictRule: "latest",
+    deletionPolicy: "report",
+    pushKinds: ["issue"],
+    outboundEnabledAt: null,
+    outboundEnabledBy: null,
+    lastPushAt: null,
+    pushError: null,
+    writeScopes: true,
+    needsWriteReconnect: false,
+    outboundBlocked: null,
+    mappings: [],
+    openConflicts: 0,
+    ...over,
+  };
 }
 
 test("Forma Eşitleme says what is missing when the server has no Autodesk app", async ({ page }) => {
@@ -252,4 +286,40 @@ test("Yönetim → Forma Eşitleme shows the APS app, the setup steps and the re
   await expect(page.getByRole("textbox", { name: "Client ID", exact: true }).first()).toHaveValue("e2e-aps-client-0001");
   // Back to "not set up" for the other specs.
   expect((await page.request.delete("/api/v1/admin/forma-sync/settings")).ok()).toBe(true);
+});
+
+test("Çift Yönlü Eşitleme: the project manager turns SiteKeep → ACC on after seeing what is sent", async ({ page }) => {
+  const { project } = await runState();
+  const { twoWay } = await fakeAutodesk(page, project.id);
+  await page.goto(`/projects/${project.id}/forma-esitleme`);
+  const panel = page.getByTestId("forma-two-way");
+  await expect(panel.getByRole("heading", { name: "Çift Yönlü Eşitleme" })).toBeVisible();
+  await panel.getByTestId("forma-two-way-direction").selectOption("both");
+  // Nothing is saved before the confirmation that lists what leaves SiteKeep.
+  const confirm = page.getByTestId("forma-two-way-confirm");
+  await expect(confirm).toContainText("Sorunlar ve yorumlar: title, description, status, dueDate, comment.body");
+  await expect(confirm).toContainText("developer.api.autodesk.com");
+  expect(twoWay.saved).toEqual([]);
+  await page.getByTestId("forma-two-way-confirm-button").click();
+  await expect(confirm).toHaveCount(0);
+  expect(twoWay.saved).toEqual([{ recordDirection: "both", confirmOutbound: true }]);
+  await expect(panel.getByTestId("forma-two-way-direction")).toHaveValue("both");
+  await expect(panel.getByRole("button", { name: "Şimdi Gönder" })).toBeVisible();
+});
+
+test("Çift Yönlü Eşitleme asks for a write sign-in when a direction needs it", async ({ page }) => {
+  const { project } = await runState();
+  const { twoWay } = await fakeAutodesk(page, project.id);
+  twoWay.settings = twoWaySettings({ recordDirection: "both", writeScopes: false, needsWriteReconnect: true, outboundEnabledAt: "2026-11-28T10:00:00.000Z" });
+  const reconnect: unknown[] = [];
+  await page.route(`**/api/v1/projects/${project.id}/integrations/autodesk/c-1/reconnect`, (route) => {
+    reconnect.push(route.request().postDataJSON());
+    return json(route, { authorizeUrl: `/projects/${project.id}/forma-esitleme?autodesk=reconnected` });
+  });
+  await page.goto(`/projects/${project.id}/forma-esitleme`);
+  const alert = page.getByTestId("forma-two-way-write");
+  await expect(alert).toContainText("yalnızca okuyabilir");
+  await alert.getByRole("button", { name: "Yeniden Bağlan (Yazma İzni Gerekiyor)" }).click();
+  await expect(page).toHaveURL(/autodesk=reconnected/);
+  expect(reconnect).toEqual([{ write: true }]);
 });

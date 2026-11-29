@@ -9,7 +9,7 @@ import { closeSync, openSync, readSync, writeFileSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
 import { IfcImporter } from "@thatopen/fragments";
 import * as WebIFC from "web-ifc";
-import { consistentWinding, elementColours, isUnstyledColour, type IfcLineReader } from "@sitekeep/shared";
+import { consistentWinding, elementColours, isUnstyledColour, measureMesh, polylineLength3d, type IfcLineReader, type MeshPiece } from "@sitekeep/shared";
 
 interface Input {
   inputPath: string;
@@ -111,7 +111,8 @@ async function buildIndex(path: string) {
   const fd = openSync(inputPath, "r");
   try {
     const read = reader(fd);
-    const modelId = api.OpenModelFromCallback((offset: number, size: number) => read(offset, size));
+    // The derivative's circle segments: a 12-sided pipe would measure ~4.5 % short of its volume.
+    const modelId = api.OpenModelFromCallback((offset: number, size: number) => read(offset, size), { CIRCLE_SEGMENTS: circleSegments ?? 12 });
 
     // Property definitions and types per element, from the relationship entities.
     const psetsOf = new Map<number, number[]>();
@@ -271,8 +272,8 @@ async function buildIndex(path: string) {
     // Shape fingerprint per element (FP-1 version comparison): the representation tree, references
     // replaced by the fingerprints of what they point at (express ids left out), memoised per entity.
     const geom: Record<string, string> = {};
-    /** Elements whose quantity sets have neither a volume nor an area: measured from their mesh below. */
-    const meshFor = new Map<number, string>();
+    /** Elements with a body, measured from their mesh below (`lacking`: their sets have neither a volume nor an area). */
+    const meshFor = new Map<number, { guid: string; shape: number; lacking: boolean }>();
     const shapeMemo = new Map<number, string>();
     const shapeOf = (id: number, depth = 0): string => {
       const hit = shapeMemo.get(id);
@@ -376,7 +377,7 @@ async function buildIndex(path: string) {
           else continue;
           if (fromType.has(k)) typeKv.push(keyId(k));
         }
-        if (shapeId !== null && lacksQuantities(props)) meshFor.set(eid, guid);
+        if (shapeId !== null) meshFor.set(eid, { guid, shape: shapeId, lacking: lacksQuantities(props) });
         const tGuid = typeId === undefined ? null : typeGuid(typeId);
         const tName = typeId === undefined ? null : typeName(typeId);
         const matId = materialOfObject.get(eid) ?? (typeId === undefined ? undefined : materialOfObject.get(typeId));
@@ -404,7 +405,7 @@ async function buildIndex(path: string) {
     }
     let meshQ: ReturnType<typeof meshQuantities> | undefined;
     try {
-      meshQ = meshQuantities(api, modelId, meshFor);
+      meshQ = meshQuantities(api, modelId, meshFor, units?.length ?? 1);
     } catch (err) {
       console.warn(`ifc-worker: mesh quantities skipped: ${(err as Error).message}`);
     }
@@ -422,7 +423,7 @@ async function buildIndex(path: string) {
         geom,
         ...(units && { units }),
         ...(openings && { openingsV: OPENINGS_FORMAT, openings }),
-        ...(meshQ && { meshQV: MESH_QUANTITIES_FORMAT, meshQ }),
+        ...(meshQ && { meshQV: MESH_QUANTITIES_FORMAT, meshQ: meshQ.meshQ, measure: meshQ.measure }),
       }),
     );
     return { elementCount };
@@ -436,7 +437,7 @@ const OPENINGS_FORMAT = 1;
 /** Same as GEOMETRY_FORMAT in version-index.ts. */
 const GEOMETRY_FORMAT = 1;
 /** Same as MESH_QUANTITIES_FORMAT in version-index.ts. */
-const MESH_QUANTITIES_FORMAT = 1;
+const MESH_QUANTITIES_FORMAT = 2;
 
 /** Base quantity sets and Revit's Dimensions set, as the quantity inventory reads them. */
 const QTO_SET = /^qto_|basequantities/i;
@@ -469,101 +470,191 @@ function lacksQuantities(props: Map<string, unknown>): boolean {
 /** Triangles measured for quantities at most (larger models leave the rest without computed values). */
 const MESH_QUANTITY_MAX_TRIANGLES = 20_000_000;
 
+/** Index entry of an element's geometry measures (IndexFile.measure in version-index.ts). */
+type MeasureEntry = [number | null, number | null, number, number, number, number | null, "sweep" | "axis" | null];
+
 /**
- * Volume (m³) and area (m²) of elements from their triangle meshes (web-ifc output is in metres,
- * openings already cut out), for elements whose quantity sets have neither:
- * - volume: signed tetrahedron sum (divergence theorem) per geometry, absolute; exact for closed meshes;
- * - area: the faces projected on the element's main direction (the dominant eigenvector of the area-weighted
- *   normal tensor), one side: a wall's side face, a slab's plan area; reveals of openings do not count.
- * Each geometry is measured with the linear part of its placement only (no translation), which keeps
- * float precision on georeferenced models and changes neither volume nor area.
+ * Quantities of every element with a body measured from its triangle mesh (web-ifc output scaled to
+ * metres, openings already cut out; measureMesh in @sitekeep/shared) and its axis length read from
+ * the IFC geometry:
+ * - `meshQ`: volume and one-side area of the elements in `lacking` (no volume or area in their sets),
+ *   read by modules built before `measure`;
+ * - `measure`: volume, area, the oriented bounding box (longest first) and the axis length with its
+ *   source for every element with a body. The inventory checks the model's own volumes against the
+ *   box and gives linear elements (pipes, ducts, trays, beams) a length when the model has none.
  */
-function meshQuantities(api: WebIFC.IfcAPI, modelId: number, elements: Map<number, string>): Record<string, [number | null, number | null]> {
-  const out: Record<string, [number | null, number | null]> = {};
+function meshQuantities(
+  api: WebIFC.IfcAPI,
+  modelId: number,
+  elements: Map<number, { guid: string; shape: number; lacking: boolean }>,
+  metres: number,
+): { meshQ: Record<string, [number | null, number | null]>; measure: Record<string, MeasureEntry> } {
+  const meshQ: Record<string, [number | null, number | null]> = {};
+  const measure: Record<string, MeasureEntry> = {};
   const ids = [...elements.keys()].sort((a, b) => a - b);
-  if (!ids.length) return out;
-  type Acc = { volume: number; closed: boolean; areas: number[] };
-  const acc = new Map<number, Acc>();
+  if (!ids.length) return { meshQ, measure };
   let triangles = 0;
+  // One mesh per element: measured as it streams, so only one element's vertices are held at a time.
   api.StreamMeshes(
     modelId,
     ids,
     (mesh) => {
       if (triangles > MESH_QUANTITY_MAX_TRIANGLES) return;
-      let a = acc.get(mesh.expressID);
-      if (!a) acc.set(mesh.expressID, (a = { volume: 0, closed: true, areas: [] }));
+      const el = elements.get(mesh.expressID);
+      if (!el) return;
+      const list: MeshPiece[] = [];
       const n = mesh.geometries.size();
       for (let i = 0; i < n; i++) {
         const pg = mesh.geometries.get(i);
         const geometry = api.GetGeometry(modelId, pg.geometryExpressID);
-        const v = api.GetVertexArray(geometry.GetVertexData(), geometry.GetVertexDataSize());
+        const vertices = api.GetVertexArray(geometry.GetVertexData(), geometry.GetVertexDataSize());
         const index = api.GetIndexArray(geometry.GetIndexData(), geometry.GetIndexDataSize());
-        const t = pg.flatTransformation;
-        const p = (k: number): [number, number, number] => {
-          const x = v[k * 6]!, y = v[k * 6 + 1]!, z = v[k * 6 + 2]!;
-          return [t[0]! * x + t[4]! * y + t[8]! * z, t[1]! * x + t[5]! * y + t[9]! * z, t[2]! * x + t[6]! * y + t[10]! * z];
-        };
-        let vol = 0;
-        // A closed surface's area vectors sum to zero (T-junctions from boolean cuts do not matter).
-        let sx = 0, sy = 0, sz = 0, total = 0;
-        for (let k = 0; k + 2 < index.length; k += 3) {
-          const [ax, ay, az] = p(index[k]!);
-          const [bx, by, bz] = p(index[k + 1]!);
-          const [cx, cy, cz] = p(index[k + 2]!);
-          vol += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
-          const ux = bx - ax, uy = by - ay, uz = bz - az, wx = cx - ax, wy = cy - ay, wz = cz - az;
-          const nx = (uy * wz - uz * wy) / 2, ny = (uz * wx - ux * wz) / 2, nz = (ux * wy - uy * wx) / 2;
-          a.areas.push(nx, ny, nz);
-          sx += nx; sy += ny; sz += nz;
-          total += Math.hypot(nx, ny, nz);
-        }
-        if (Math.hypot(sx, sy, sz) > total * 1e-3) a.closed = false;
-        a.volume += Math.abs(vol);
+        list.push({ vertices, index, matrix: Array.from(pg.flatTransformation) });
         triangles += Math.floor(index.length / 3);
         geometry.delete();
       }
+      const m = measureMesh(list);
+      if (!m.obb) return;
+      if (el.lacking) meshQ[el.guid] = [m.volume, m.area];
+      let axis: [number, "sweep" | "axis"] | null = null;
+      try {
+        axis = axisLength(api, modelId, el.shape, metres);
+      } catch {
+        /* an unreadable representation has no axis length */
+      }
+      measure[el.guid] = [m.volume, m.area, m.obb[0], m.obb[1], m.obb[2], axis ? axis[0] : null, axis ? axis[1] : null];
     },
     true,
   );
-  for (const [eid, a] of acc) {
-    const guid = elements.get(eid);
-    if (!guid || !a.areas.length) continue;
-    const area = projectedArea(a.areas);
-    out[guid] = [a.closed && a.volume > 0 ? round4(a.volume) : null, area > 0 ? round4(area) : null];
-  }
-  return out;
+  return { meshQ, measure };
 }
 
 const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
 
 /**
- * One-side area of a mesh along its main direction: d = dominant eigenvector of Σ |a| n nᵀ (area
- * vectors a = |a| n), area = Σ |a · d| / 2.
+ * Length of an element along its axis from its IFC geometry, in metres: the depth of the only
+ * extrusion, or the directrix of the only sweep, of its Body representation (through mapped items and
+ * boolean clippings); else the curve of its Axis representation. Null when neither gives one.
  */
-function projectedArea(areas: number[]): number {
-  let xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0; // Σ a aᵀ / |a|
-  for (let k = 0; k + 2 < areas.length; k += 3) {
-    const x = areas[k]!, y = areas[k + 1]!, z = areas[k + 2]!;
-    const len = Math.hypot(x, y, z);
-    if (!len) continue;
-    xx += (x * x) / len; xy += (x * y) / len; xz += (x * z) / len;
-    yy += (y * y) / len; yz += (y * z) / len; zz += (z * z) / len;
+function axisLength(api: WebIFC.IfcAPI, modelId: number, shapeId: number, metres: number): [number, "sweep" | "axis"] | null {
+  const reps = asArray(api.GetLine(modelId, shapeId)?.Representations)
+    .map(ref)
+    .filter((id): id is number => id !== null)
+    .map((id) => api.GetLine(modelId, id));
+  const ident = (r: { RepresentationIdentifier?: unknown } | null | undefined) => String(primitive(r?.RepresentationIdentifier) ?? "");
+  const items: [number, number][] = [];
+  let ok = true;
+  const collect = (id: number | null, scale: number, depth: number): void => {
+    if (id === null || depth > 8 || items.length > 1) {
+      ok = false;
+      return;
+    }
+    const type = api.GetLineType(modelId, id);
+    const line = api.GetLine(modelId, id);
+    if (type === WebIFC.IFCMAPPEDITEM) {
+      const target = api.GetLine(modelId, ref(line?.MappingTarget) ?? -1);
+      const s = primitive(target?.Scale);
+      const nonUniform = [primitive(target?.Scale2), primitive(target?.Scale3)].some((x) => typeof x === "number" && x !== (typeof s === "number" ? s : 1));
+      if (nonUniform) {
+        ok = false;
+        return;
+      }
+      const map = api.GetLine(modelId, ref(line?.MappingSource) ?? -1);
+      const rep = api.GetLine(modelId, ref(map?.MappedRepresentation) ?? -1);
+      for (const it of asArray(rep?.Items)) collect(ref(it), scale * (typeof s === "number" ? s : 1), depth + 1);
+      return;
+    }
+    if (type === WebIFC.IFCBOOLEANCLIPPINGRESULT || (type === WebIFC.IFCBOOLEANRESULT && primitive(line?.Operator) === "DIFFERENCE")) {
+      collect(ref(line?.FirstOperand), scale, depth + 1);
+      return;
+    }
+    items.push([id, scale]);
+  };
+  for (const r of reps.filter((r) => ident(r) === "Body")) for (const it of asArray(r?.Items)) collect(ref(it), 1, 0);
+  if (ok && items.length === 1) {
+    const [id, scale] = items[0]!;
+    const len = sweepLength(api, modelId, id);
+    if (len !== null && len > 0) return [round4(len * scale * metres), "sweep"];
   }
-  const m = [xx, xy, xz, yy, yz, zz];
-  // Power iteration from the column with the largest diagonal (the matrix is positive semi-definite).
-  const col = m[0]! >= m[3]! && m[0]! >= m[5]! ? 0 : m[3]! >= m[5]! ? 1 : 2;
-  let d = col === 0 ? [m[0]!, m[1]!, m[2]!] : col === 1 ? [m[1]!, m[3]!, m[4]!] : [m[2]!, m[4]!, m[5]!];
-  for (let it = 0; it < 50; it++) {
-    const nx = m[0]! * d[0]! + m[1]! * d[1]! + m[2]! * d[2]!;
-    const ny = m[1]! * d[0]! + m[3]! * d[1]! + m[4]! * d[2]!;
-    const nz = m[2]! * d[0]! + m[4]! * d[1]! + m[5]! * d[2]!;
-    const len = Math.hypot(nx, ny, nz);
-    if (!len) return 0;
-    d = [nx / len, ny / len, nz / len];
-  }
+  const axis = reps.find((r) => ident(r) === "Axis");
   let sum = 0;
-  for (let k = 0; k + 2 < areas.length; k += 3) sum += Math.abs(areas[k]! * d[0]! + areas[k + 1]! * d[1]! + areas[k + 2]! * d[2]!);
-  return sum / 2;
+  for (const it of asArray(axis?.Items)) {
+    const len = curveLength(api, modelId, ref(it));
+    if (len === null) return null;
+    sum += len;
+  }
+  return sum > 0 ? [round4(sum * metres), "axis"] : null;
+}
+
+/** Extrusion depth or directrix length of a swept solid (model units); null for other solids. */
+function sweepLength(api: WebIFC.IfcAPI, modelId: number, id: number): number | null {
+  const type = api.GetLineType(modelId, id);
+  const line = api.GetLine(modelId, id);
+  if (type === WebIFC.IFCEXTRUDEDAREASOLID || type === WebIFC.IFCEXTRUDEDAREASOLIDTAPERED) {
+    const d = primitive(line?.Depth);
+    return typeof d === "number" ? d : null;
+  }
+  const directrixSweeps = [
+    WebIFC.IFCSWEPTDISKSOLID,
+    WebIFC.IFCSWEPTDISKSOLIDPOLYGONAL,
+    WebIFC.IFCSURFACECURVESWEPTAREASOLID,
+    WebIFC.IFCFIXEDREFERENCESWEPTAREASOLID,
+    (WebIFC as unknown as Record<string, number>).IFCDIRECTRIXCURVESWEPTAREASOLID,
+  ];
+  if (directrixSweeps.includes(type)) {
+    // A sweep over part of its directrix: the parameters are curve-specific, left to the mesh.
+    if (primitive(line?.StartParam) !== null || primitive(line?.EndParam) !== null) return null;
+    return curveLength(api, modelId, ref(line?.Directrix));
+  }
+  return null;
+}
+
+/** Length of a polyline, an indexed poly curve (arcs as chords) or a composite of them (model units). */
+function curveLength(api: WebIFC.IfcAPI, modelId: number, id: number | null, depth = 0): number | null {
+  if (id === null || depth > 8) return null;
+  const type = api.GetLineType(modelId, id);
+  const line = api.GetLine(modelId, id);
+  const coords = (pointId: number | null): number[] | null => {
+    const p = api.GetLine(modelId, pointId ?? -1);
+    const c = asArray(p?.Coordinates).map(primitive);
+    return c.length && c.every((x) => typeof x === "number") ? (c as number[]) : null;
+  };
+  if (type === WebIFC.IFCPOLYLINE) {
+    const pts = asArray(line?.Points).map((p) => coords(ref(p)));
+    return pts.length > 1 && pts.every((p) => p) ? polylineLength3d(pts as number[][]) : null;
+  }
+  if (type === WebIFC.IFCINDEXEDPOLYCURVE) {
+    const list = api.GetLine(modelId, ref(line?.Points) ?? -1);
+    const pts = asArray(list?.CoordList).map((row) => asArray(row).map(primitive));
+    if (pts.length < 2 || !pts.every((p) => p.every((x) => typeof x === "number"))) return null;
+    const segments = asArray(line?.Segments);
+    if (!segments.length) return polylineLength3d(pts as number[][]);
+    let s = 0;
+    for (const seg of segments) {
+      const idx = asArray((seg as { value?: unknown })?.value ?? seg).map(primitive);
+      const run = idx.map((i) => (typeof i === "number" ? pts[i - 1] : undefined));
+      if (run.length < 2 || run.some((p) => !p)) return null;
+      s += polylineLength3d(run as number[][]);
+    }
+    return s;
+  }
+  if (type === WebIFC.IFCCOMPOSITECURVE) {
+    let s = 0;
+    for (const seg of asArray(line?.Segments)) {
+      const segLine = api.GetLine(modelId, ref(seg) ?? -1);
+      const len = curveLength(api, modelId, ref(segLine?.ParentCurve), depth + 1);
+      if (len === null) return null;
+      s += len;
+    }
+    return s > 0 ? s : null;
+  }
+  if (type === WebIFC.IFCTRIMMEDCURVE && api.GetLineType(modelId, ref(line?.BasisCurve) ?? -1) === WebIFC.IFCLINE) {
+    const point = (trim: unknown) => asArray(trim).map(ref).find((r) => r !== null) ?? null;
+    const a = coords(point(line?.Trim1));
+    const b = coords(point(line?.Trim2));
+    return a && b ? polylineLength3d([a, b]) : null;
+  }
+  return null;
 }
 
 const SI_PREFIX: Record<string, number> = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 1e2, DECA: 10, DECI: 0.1, CENTI: 0.01, MILLI: 1e-3, MICRO: 1e-6, NANO: 1e-9 };

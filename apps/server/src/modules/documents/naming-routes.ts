@@ -9,6 +9,7 @@ import type { Db } from "../../db/index.js";
 import { namingStandards } from "../../db/schema.js";
 import { badRequest, notFound } from "../../core/platform/http.js";
 import { msg, requestLanguage } from "../../i18n/index.js";
+import { invalidateNameFields } from "./name-fields.js";
 
 const valueSchema = z.object({
   code: z.string().trim().min(1),
@@ -96,6 +97,8 @@ export async function namingRoutes(api: FastifyInstance, { db }: AppDeps) {
       .where(and(eq(namingStandards.id, req.params.sid), eq(namingStandards.projectId, a.project.id)))
       .returning();
     if (!row) throw notFound(msg("documents:entities.namingStandard"));
+    // The fields read from the names follow the standard (#191 B7).
+    await invalidateNameFields(db, a.project.id);
     await audit(db, {
       projectId: a.project.id,
       userId: a.user.id,

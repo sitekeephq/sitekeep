@@ -38,6 +38,8 @@ const child = spawn(process.execPath, [serverEntry], {
     // The journeys are written against a Turkish installation (admin name, TRY contract defaults);
     // the English defaults are covered by the server tests (test/works/i18n-139.test.ts and the cost module tests).
     CDE_DEFAULT_LANGUAGE: "tr",
+    // Automatic review rules collect files for 60 s in production; a short window keeps the journey quick.
+    SITEKEEP_AUTO_REVIEW_BATCH_SECONDS: "2",
     ...process.env,
     DATA_DIR: dataDir,
     DATABASE_URL: "memory://",

@@ -71,7 +71,18 @@
   "list": {
     "columns": {
       "type": "Tip",
-      "party": "Gönderen → Alıcı"
+      "party": "Gönderen → Alıcı",
+      "ball": "Sıradaki taraf",
+      "assignee": "Sorumlu",
+      "choose": "Sütunlar",
+      "names": {
+        "type": "Tür",
+        "party": "Gönderen → Gereği",
+        "ball": "Sıradaki taraf",
+        "assignee": "Sorumlu",
+        "due": "Termin",
+        "date": "Tarih"
+      }
     },
     "badges": {
       "replyAwaited": "Cevap Bekleniyor"
@@ -92,7 +103,8 @@
       "allStatuses": "Tüm Durumlar",
       "allDueDates": "Tüm Terminler",
       "list": "Liste",
-      "showCancelled": "İptalleri Göster"
+      "showCancelled": "İptalleri Göster",
+      "me": "Ben"
     },
     "fields": {
       "quickFilter": "Hızlı Filtre",
@@ -109,7 +121,9 @@
     "chips": {
       "search": "Ara: \"{{query}}\"",
       "type": "Tip: {{type}}",
-      "status": "Durum: {{status}}"
+      "status": "Durum: {{status}}",
+      "party": "Sıradaki taraf: {{name}}",
+      "assignee": "Sorumlu: {{name}}"
     },
     "empty": {
       "filtered": "Filtrelere uyan kayıt yok.",
@@ -125,7 +139,17 @@
     "placeholder": "Ara: numara, konu, alan…",
     "specRegisterHint": "Şartname PDF'inden taslak teknik onay listesi çıkarın",
     "actions": {
-      "specRegister": "Şartnameden Teknik Onay Listesi"
+      "specRegister": "Şartnameden Teknik Onay Listesi",
+      "export": "Excel"
+    },
+    "bulk": {
+      "title": "Toplu düzenleme",
+      "selectAll": "Tümünü seç",
+      "select": "{{number}} seç",
+      "selected": "{{count}} seçili",
+      "apply": "Uygula",
+      "clear": "Temizle",
+      "done": "{{updated}} güncellendi, {{skipped}} atlandı (yetki yok ya da kapalı)."
     }
   },
   "hub": {
@@ -207,14 +231,18 @@
       "fromCompany": "Gönderen Firma",
       "toIncoming": "Muhatap (gereği) Firmalar",
       "to": "Gereği (alıcı firmalar)",
-      "cc": "Bilgi (dağıtım)"
+      "cc": "Bilgi (dağıtım)",
+      "coReviewers": "Ortak inceleyenler",
+      "watchers": "İzleyenler"
     },
     "options": {
       "replyRequired": "Cevap Gerekiyor"
     },
     "numberHint": "Numara kaydedilince verilir: <mono>{{pattern}}</mono>",
-    "attachmentsHint": "Ekler kayıttan sonra detay ekranından eklenir.",
-    "noCompanies": "Firma tanımlı değil."
+    "noCompanies": "Firma tanımlı değil.",
+    "coReviewersHint": "Ortak inceleyenler yorumla cevaplayan tarafa danışmanlık eder; resmi cevabı yalnızca sırası gelen firma verir. İzleyenler kaydı takip eder.",
+    "sheetPinned": "Bu kayda bir pafta işareti eklendi.",
+    "addAttachment": "Ek ekle"
   },
   "send": {
     "title": "{{number}} Gönder",
@@ -335,6 +363,12 @@
       "letter": "yazı metnini güncelledi",
       "letterPdf": "resmi yazı PDF'i üretildi: {{file}}",
       "mail": "e-posta gönderdi"
+    },
+    "people": {
+      "title": "Ortak inceleyenler ve izleyenler"
+    },
+    "externalSends": {
+      "title": "Dış Alıcılar"
     }
   },
   "letter": {
@@ -427,7 +461,8 @@
       "revise": "Yeni Revizyon (Rev {{rev}})",
       "cancel": "İptal Et",
       "cancelRfi": "Bilgi Talebini İptal Et",
-      "cancelSubmittal": "Teknik Onay Kalemini İptal Et"
+      "cancelSubmittal": "Teknik Onay Kalemini İptal Et",
+      "reviseResubmit": "Yeni Revizyon ve Tekrar Gönder (Rev {{rev}})"
     },
     "cancel": {
       "title": "İşi İptal Et",
@@ -459,7 +494,9 @@
         "respond": "Yanıtla"
       },
       "delegated": "{{name}} adına (vekâleten)"
-    }
+    },
+    "resubmitAtOnce": "Hemen Tekrar Onaya Gönder",
+    "resubmitFailed": "Revizyon açıldı ama onaya gönderilemedi: {{error}}"
   },
   "meeting": {
     "title": "Toplantı",

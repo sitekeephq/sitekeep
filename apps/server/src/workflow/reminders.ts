@@ -3,9 +3,9 @@
  * "termin geçti" once it has passed. Each is sent once per instance and step (workflow_reminders).
  * Runs from a timer in the server process (startDueReminders) or directly with a fake clock in tests.
  */
-import { and, eq, inArray, isNotNull, lte } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { DEFAULT_LANGUAGE, intlLocale, msg } from "../i18n/index.js";
+import { dateParam, msg } from "../i18n/index.js";
 import { reviewMarks, reviewFiles, reviews, workflowInstances, workflowReminders } from "../db/schema.js";
 import { notify, projectMemberRows, resolveAssigneeUsers } from "./service.js";
 import { currentStepDelegates, notifyDelegates } from "./delegation.js";
@@ -30,6 +30,8 @@ export async function runDueReminders(db: Db, now: Date = new Date()): Promise<R
       and(
         eq(workflowInstances.status, "running"),
         isNotNull(workflowInstances.stepDueAt),
+        // Imported reviews (#208) are steps taken elsewhere: nobody here is reminded of them.
+        isNull(reviews.external),
         lte(workflowInstances.stepDueAt, new Date(now.getTime() + DAY)),
       ),
     );
@@ -47,7 +49,7 @@ export async function runDueReminders(db: Db, now: Date = new Date()): Promise<R
     const members = await projectMemberRows(db, r.projectId);
     const answered = await answeredUsers(db, r.id, i.stepIndex);
     const pending = resolveAssigneeUsers(step.assignees, members, i.startedBy).filter((u) => !answered.has(u));
-    const date = due.toLocaleDateString(intlLocale(DEFAULT_LANGUAGE));
+    const date = dateParam(due);
     // Delegates of the people still to answer get the reminder too (#190).
     const delegates = currentStepDelegates(i).filter((d) => pending.includes(d.forUserId));
     if (kind === "due_soon") {

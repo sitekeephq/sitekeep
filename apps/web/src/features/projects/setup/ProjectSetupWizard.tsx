@@ -8,7 +8,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   applySetupOverrides,
+  expandProjectTemplate,
   localizeTemplate,
+  setupFolderStates,
   type CompanyDto,
   type ProjectSetupPreviewDto,
   type ProjectTemplate,
@@ -18,8 +20,10 @@ import {
 import { api } from "../../../shared/api/api";
 import { useAuth } from "../../../app/context/auth";
 import { Icon } from "../../../shared/ui/Icon";
-import { clearDraft, emptyDraft, loadDraft, saveDraft, toRequest, toSetup, withTemplate, type SetupDraft } from "./draft";
-import { SETUP_STEPS, stepProblems, type StepProblem } from "./steps";
+import { webModules } from "../../../app/modules";
+import type { ProjectSetupStep } from "../../../sdk/module";
+import { clearDraft, dimensionOverrides, emptyDraft, loadDraft, saveDraft, toRequest, toSetup, withTemplate, type SetupDraft } from "./draft";
+import { SETUP_STEPS, moduleStepKey, stepProblems, wizardSteps, type StepProblem } from "./steps";
 import { BasicsStep, LanguageStep, TemplateStep } from "./StartSteps";
 import { PartiesStep, PeopleStep } from "./PartySteps";
 import { CodesStep, FoldersStep, NamingStep } from "./StructureSteps";
@@ -40,6 +44,21 @@ export interface StepProps {
   parts: TemplatePartAvailabilityDto[] | null;
   preview: ProjectSetupPreviewDto | null;
   refreshPreview(): void;
+  /** The modules' steps offered in this wizard (SDK 0.23.0); the summary lists their choices. */
+  moduleSteps?: ProjectSetupStep[];
+}
+
+/** Module texts are outside the core's typed keys: a plain lookup for their keys. */
+export type LooseT = (key: string, options?: Record<string, unknown>) => string;
+
+/** Where an external sign-in of a module step returns to: the projects list opens the wizard again. */
+export const SETUP_RETURN_PATH = "/home?newProject=1";
+
+/** The module steps offered on this server: each module's own check, a failed one is left out. */
+async function offeredModuleSteps(): Promise<ProjectSetupStep[]> {
+  const all = webModules.flatMap((m) => m.projectSetupSteps ?? []);
+  const offered = await Promise.all(all.map((s) => (s.available ? s.available().catch(() => false) : Promise.resolve(true))));
+  return all.filter((_, i) => offered[i]);
 }
 
 export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; onCreated(project: { id: string }): void }) {
@@ -58,6 +77,8 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<CreatedProject | null>(null);
+  const [moduleSteps, setModuleSteps] = useState<ProjectSetupStep[] | null>(() => (webModules.some((m) => m.projectSetupSteps?.length) ? null : []));
+  const stepIds = useMemo(() => (moduleSteps ?? []).map((m) => m.id), [moduleSteps]);
   const heading = useRef<HTMLHeadingElement>(null);
 
   const update = useCallback<StepProps["update"]>((patch) => setDraft((d) => ({ ...d, ...(typeof patch === "function" ? patch(d) : patch) })), []);
@@ -69,6 +90,16 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
   useEffect(() => {
     api.companies().then(setCompanies, () => undefined);
     api.users().then(setUsers, () => undefined);
+    if (moduleSteps) return;
+    let live = true;
+    offeredModuleSteps().then(
+      (list) => live && setModuleSteps(list),
+      () => live && setModuleSteps([]),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // The chosen template in the project language.
@@ -96,15 +127,35 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
 
   const template = useMemo(() => (base ? applySetupOverrides(base, toSetup(draft, base), uiLanguage).template : null), [base, draft, uiLanguage]);
 
-  const step = SETUP_STEPS[draft.step] ?? "language";
-  const problems: StepProblem[] = useMemo(() => stepProblems(step, draft, base, uiLanguage), [step, draft, base, uiLanguage]);
+  const steps = useMemo(() => wizardSteps(stepIds), [stepIds]);
+  const step = steps[draft.step] ?? "language";
+  const tl = t as unknown as LooseT;
+  const moduleStep = (moduleSteps ?? []).find((m) => moduleStepKey(m.id) === step) ?? null;
+  const problems: StepProblem[] = useMemo(
+    () =>
+      moduleStep
+        ? (moduleStep.problems?.(draft.extensions?.[moduleStep.id], tl) ?? []).map((text) => ({ text }))
+        : stepProblems(step as (typeof SETUP_STEPS)[number], draft, base, uiLanguage),
+    [step, moduleStep, draft, base, uiLanguage, tl],
+  );
+  // What a module step sees of the project: its code, name, language and the folders it will get.
+  const stepContext = useMemo(() => {
+    if (!moduleStep) return null;
+    let folders: ReturnType<typeof setupFolderStates> = [];
+    try {
+      if (template && base) folders = setupFolderStates(expandProjectTemplate(template, dimensionOverrides(draft, base), uiLanguage).folders);
+    } catch {
+      folders = [];
+    }
+    return { language: draft.language, projectCode: draft.code, projectName: draft.name, folders, returnPath: SETUP_RETURN_PATH };
+  }, [moduleStep, template, base, draft, uiLanguage]);
 
   const refreshPreview = useCallback(() => {
     if (!base || !draft.template) return;
     setPreview(null);
-    const { name: _name, ...body } = toRequest(draft, base);
+    const { name: _name, ...body } = toRequest(draft, base, stepIds);
     api.setupPreview({ ...body, code: body.code || undefined }).then(setPreview, (e: Error) => setError(e.message));
-  }, [base, draft]);
+  }, [base, draft, stepIds]);
 
   // The dry run on entering the folder and summary steps.
   useEffect(() => {
@@ -118,7 +169,7 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
 
   const go = (index: number) => {
     setError(null);
-    update({ step: Math.max(0, Math.min(SETUP_STEPS.length - 1, index)) });
+    update({ step: Math.max(0, Math.min(steps.length - 1, index)) });
   };
 
   async function create() {
@@ -126,7 +177,7 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
     setBusy(true);
     setError(null);
     try {
-      const p = await api.createProjectFromTemplate(toRequest(draft, base));
+      const p = await api.createProjectFromTemplate(toRequest(draft, base, stepIds));
       clearDraft(userId);
       setCreated(p);
     } catch (e) {
@@ -143,10 +194,16 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
     setPreview(null);
   }
 
-  if (created) return <SetupReport project={created} onOpen={() => onCreated(created)} />;
+  if (created) return <SetupReport project={created} moduleSteps={moduleSteps ?? []} onOpen={() => onCreated(created)} />;
+  // The modules say which steps they offer before the steps are counted (a sign-in return lands on its step).
+  if (!moduleSteps) return <p className="muted">{t("common:status.loading")}</p>;
 
-  const props: StepProps = { draft, update, base, template, companies, setCompanies, users, parts, preview, refreshPreview };
-  const last = draft.step === SETUP_STEPS.length - 1;
+  const props: StepProps = { draft, update, base, template, companies, setCompanies, users, parts, preview, refreshPreview, moduleSteps };
+  const last = draft.step === steps.length - 1;
+  const stepName = (s: string) => {
+    const m = moduleSteps.find((x) => moduleStepKey(x.id) === s);
+    return m ? tl(m.titleKey) : tl(`projects:setup.steps.${s}`);
+  };
   const blocked = problems.length > 0;
 
   return (
@@ -161,7 +218,7 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
       )}
       <nav aria-label={t("setup.stepsLabel")}>
         <ol className="wizard-steps compact">
-          {SETUP_STEPS.map((s, i) => (
+          {steps.map((s, i) => (
             <li key={s} className={i === draft.step ? "active" : i < draft.step ? "done" : undefined}>
               <button
                 type="button"
@@ -169,10 +226,10 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
                 aria-current={i === draft.step ? "step" : undefined}
                 disabled={i > draft.step}
                 onClick={() => go(i)}
-                title={t(`setup.steps.${s}`)}
+                title={stepName(s)}
               >
                 <span className="wizard-step-dot">{i < draft.step ? <Icon name="tick" size={12} /> : i + 1}</span>
-                <span className="wizard-step-label">{t(`setup.steps.${s}`)}</span>
+                <span className="wizard-step-label">{stepName(s)}</span>
               </button>
             </li>
           ))}
@@ -181,9 +238,9 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
 
       <section className="setup-step" aria-labelledby="setup-step-heading">
         <h3 id="setup-step-heading" ref={heading} tabIndex={-1} className="setup-step-heading">
-          {t("setup.stepHeading", { current: draft.step + 1, total: SETUP_STEPS.length, name: t(`setup.steps.${step}`) })}
+          {t("setup.stepHeading", { current: draft.step + 1, total: steps.length, name: stepName(step) })}
         </h3>
-        <p className="wizard-lead">{t(`setup.leads.${step}`)}</p>
+        <p className="wizard-lead">{moduleStep ? (moduleStep.leadKey ? tl(moduleStep.leadKey) : "") : tl(`projects:setup.leads.${step}`)}</p>
         {step === "language" && <LanguageStep {...props} />}
         {step === "template" && (
           <TemplateStep
@@ -202,6 +259,15 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
         {step === "codes" && <CodesStep {...props} />}
         {step === "workflows" && <WorkflowsStep {...props} />}
         {step === "rules" && <RulesStep {...props} />}
+        {moduleStep && stepContext && (
+          <div data-testid={`setup-module-step-${moduleStep.id}`}>
+            <moduleStep.Component
+              value={draft.extensions?.[moduleStep.id]}
+              onChange={(value) => update((d) => ({ extensions: { ...(d.extensions ?? {}), [moduleStep.id]: value } }))}
+              context={stepContext}
+            />
+          </div>
+        )}
         {step === "summary" && <SummaryStep {...props} />}
       </section>
 
@@ -218,7 +284,7 @@ export function ProjectSetupWizard({ onCancel, onCreated }: { onCancel(): void; 
         </p>
       )}
       <div className="dialog-actions">
-        <span className="wizard-progress">{t("wizard.progress", { current: draft.step + 1, total: SETUP_STEPS.length })}</span>
+        <span className="wizard-progress">{t("wizard.progress", { current: draft.step + 1, total: steps.length })}</span>
         <button type="button" onClick={draft.step === 0 ? onCancel : () => go(draft.step - 1)}>
           {t("common:actions.back")}
         </button>

@@ -2,13 +2,14 @@
  * Invitation API (docs/features/INVITATIONS.md):
  *   project members screen   GET/POST /projects/:pid/invitations, POST …/:id/resend, DELETE …/:id
  *   accept page (public)     POST /invitations/lookup, /invitations/accept, /invitations/google
- *   system setting           GET/PUT /admin/invitations (project administrators may invite: default off)
+ *   system setting           GET/PUT /admin/invitations (project administrators may invite: default off;
+ *                            whom they may pick when adding members: default their own company)
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { requireProjectCompanies } from "../projects/companies.js";
-import { INVITATION_LANGUAGES, PROVISION_PASSWORD, isGroupAddress, type InvitationInfoDto, type InvitationListDto, type InviteResultDto } from "@sitekeep/shared";
+import { INVITATION_LANGUAGES, MEMBER_PICKER_SCOPES, PROVISION_PASSWORD, isGroupAddress, type InvitationInfoDto, type InvitationListDto, type InviteResultDto } from "@sitekeep/shared";
 import type { ResolvedDeps } from "../app/deps.js";
 import { invitations, projectRoles, users } from "../db/schema.js";
 import { audit } from "../core/platform/audit.js";
@@ -87,8 +88,18 @@ export async function invitationRoutes(api: FastifyInstance, deps: ResolvedDeps)
 
   api.put("/admin/invitations", async (req) => {
     if (!req.user!.isAdmin) throw forbidden();
-    const body = z.object({ projectAdminsMayInvite: z.boolean() }).parse(req.body);
-    const next = await putInvitationSettings(db, body, req.user!.id);
+    const body = z
+      .object({ projectAdminsMayInvite: z.boolean().optional(), memberPickerScope: z.enum(MEMBER_PICKER_SCOPES).optional() })
+      .parse(req.body);
+    const current = await getInvitationSettings(db);
+    const next = await putInvitationSettings(
+      db,
+      {
+        projectAdminsMayInvite: body.projectAdminsMayInvite ?? current.projectAdminsMayInvite,
+        memberPickerScope: body.memberPickerScope ?? current.memberPickerScope,
+      },
+      req.user!.id,
+    );
     await audit(db, { userId: req.user!.id, action: "invitation.settings", details: { ...next } });
     return next;
   });

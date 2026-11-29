@@ -13,7 +13,7 @@ import { ConfirmDialog, Dialog } from "../../../shared/ui/Dialog";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
 import { CapacityCard } from "./AdminCapacity";
 import { licenseApi, type AdminLicenseDto } from "../../../shared/api/api-license";
-import { UpdatesPanel } from "./AdminUpdates";
+import { UpdatesPanel, runningVersionLabel } from "./AdminUpdates";
 import { FailedJobsCard } from "./AdminFailedJobs";
 
 const LICENCE_TONE: Record<AdminLicenseDto["status"], string> = {
@@ -268,7 +268,9 @@ function StatusCards({
           <div style={{ flex: "1 1 280px" }}>
             <h2 style={{ margin: "0 0 4px" }}>{t("systemStatus.title")}</h2>
             <p className="muted small" style={{ margin: 0 }}>
-              {t("systemStatus.checked", { time: ago(data.checkedAt) })}
+              {t("systemStatus.checked", { time: ago(data.checkedAt) })}{" "}
+              {/* Same source as the Automatic Backup card below (#206). */}
+              {t(data.backup.scheduled ? "systemStatus.backup.summaryOn" : "systemStatus.backup.summaryOff")}
             </p>
           </div>
           <span className={`badge ${LEVEL_BADGE[data.level]}`}>{t(`systemStatus.badges.${data.level}`)}</span>
@@ -284,15 +286,13 @@ function StatusCards({
             <Row
               label={t("systemStatus.health.app")}
               ok={data.app.ok}
-              detail={t("systemStatus.health.appDetail", { version: data.app.version ?? t("common:dash"), node: data.app.node, uptime: uptime(data.app.uptimeSeconds) })}
+              detail={t("systemStatus.health.appDetail", { version: runningVersionLabel(data.app), node: data.app.node, uptime: uptime(data.app.uptimeSeconds) })}
             />
             <Row
               label={t("systemStatus.health.database")}
               ok={data.database.ok}
               detail={
-                data.database.ok
-                  ? t("systemStatus.health.databaseDetail", { kind: data.database.kind, size: `${formatNumber(2.4)} GB` })
-                  : t("systemStatus.health.databaseDown")
+                data.database.ok ? data.database.kind : t("systemStatus.health.databaseDown")
               }
             />
             <LicenceRow />

@@ -1,0 +1,11 @@
+{
+  "entities": {
+    "feed": "Data connector",
+    "set": "Entity set"
+  },
+  "errors": {
+    "filter": "The filter was not understood. Example: ProjectId eq '…' and Status eq 'open'.",
+    "unknownProperty": "There is no property named {{name}}.",
+    "paging": "$top and $skip must be zero or positive whole numbers."
+  }
+}

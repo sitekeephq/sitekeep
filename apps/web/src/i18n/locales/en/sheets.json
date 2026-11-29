@@ -123,7 +123,9 @@
     },
     "ocr": "Read Scanned Drawings with OCR",
     "ocrHint": "Pages without text are read on this server (English and Turkish), only in the title block. Nothing is sent anywhere. Values read by OCR are marked for checking.",
-    "ocrInstanceOff": "OCR is switched off for the installation (Administration → Privacy)."
+    "ocrInstanceOff": "OCR is switched off for the installation (Administration → Privacy).",
+    "confirmAfterReading": "Check Sheets Read Before They Are Listed",
+    "confirmAfterReadingHint": "When on, sheets read from new drawings stay out of the list and the sets until their numbers and names are checked and confirmed."
   },
   "ocr": {
     "badge": "Read by OCR – check ({{percent}} %)",
@@ -165,6 +167,7 @@
     "labelFor": "Label keyword of {{field}}",
     "fields": {
       "number": "Sheet Number",
+      "shortNumber": "Short No",
       "title": "Title",
       "revision": "Revision",
       "discipline": "Discipline",
@@ -172,6 +175,7 @@
     },
     "labelExamples": {
       "number": "e.g. Sheet No",
+      "shortNumber": "e.g. Short No",
       "title": "e.g. Drawing Title",
       "revision": "e.g. Rev",
       "discipline": "e.g. Discipline",
@@ -186,5 +190,55 @@
     "saved": "Title-block template saved. Use Read Again to apply it to the drawings already uploaded.",
     "savedReading_one": "Title-block template saved; {{count}} drawing is being read again.",
     "savedReading_other": "Title-block template saved; {{count}} drawings are being read again."
+  },
+  "thumb": {
+    "unavailable": "Preview unavailable"
+  },
+  "suitabilityEmpty": "No suitability code is set for this version",
+  "check": {
+    "banner_one": "{{count}} sheet waits to be checked",
+    "banner_other": "{{count}} sheets wait to be checked",
+    "bannerHint": "Sheets join the list once their numbers and names are confirmed.",
+    "open": "Check",
+    "title": "Check the Sheets Read",
+    "hint": "Check the numbers, short numbers and names read from the title blocks; correct them and confirm. Confirmed sheets appear in the list, in sets and in issues.",
+    "page": "Page",
+    "number": "Sheet No",
+    "shortNumber": "Short No",
+    "name": "Sheet Name",
+    "numberOf": "Sheet number of page {{page}}",
+    "shortNumberOf": "Short number of page {{page}}",
+    "nameOf": "Sheet name of page {{page}}",
+    "confirm_one": "Confirm {{count}} Sheet",
+    "confirm_other": "Confirm {{count}} Sheets",
+    "noRight": "You have no edit right on this folder; a person who has it confirms.",
+    "allDone": "No sheet is waiting."
+  },
+  "merge": {
+    "action": "Merge PDF",
+    "working_one": "Merging {{count}} page…",
+    "working_other": "Merging {{count}} pages…",
+    "download_one": "Download Merged PDF ({{count}} page)",
+    "download_other": "Download Merged PDF ({{count}} pages)",
+    "failed": "Could not merge: {{error}}"
+  },
+  "compare": {
+    "openDialog": "Compare Sets",
+    "title": "Compare Sets",
+    "from": "Earlier",
+    "to": "Later",
+    "run": "Compare",
+    "current": "{{name}} (now)",
+    "issue": "{{name}} · Issue {{no}}",
+    "onlyChanges": "Changes Only",
+    "none": "No differences.",
+    "changeColumn": "Change",
+    "open": "Compare versions",
+    "change": {
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed",
+      "same": "Same"
+    }
   }
 }

@@ -19,6 +19,7 @@ import {
 } from "../projects/project-templates.js";
 import { toFolderDto } from "../modules/documents/public.js";
 import { toProjectDto } from "../projects/dto.js";
+import { libraryTemplate, librarySummaries, resolveLibraryTemplate } from "../projects/admin-projects.js";
 
 const languageQuery = z.string().regex(/^[a-z]{2}$/);
 
@@ -34,17 +35,25 @@ export async function templateRoutes(api: FastifyInstance, deps: ResolvedDeps) {
    * Built-in project templates with slots, editable dimensions, counts and v2 parts; per-language
    * names in `?language=` (the project language), else the requester's language.
    */
-  api.get<{ Querystring: { language?: string } }>("/templates", async (req) => templateSummaries(templateLanguage(req)));
+  api.get<{ Querystring: { language?: string } }>("/templates", async (req) => {
+    const list = templateSummaries(templateLanguage(req));
+    // The company library (administrators create projects; anyone else sees the built-in ones only).
+    return req.user?.isAdmin ? [...list, ...(await librarySummaries(db))] : list;
+  });
 
   /** The template JSON itself, per-language values resolved as for the list. */
   api.get<{ Params: { id: string }; Querystring: { language?: string } }>("/templates/:id", async (req) => {
+    if (req.params.id.startsWith("lib:")) {
+      if (!req.user?.isAdmin) throw forbidden(msg("templates:errors.adminRequired"));
+      return (await libraryTemplate(db, req.params.id))!.row.template;
+    }
     const t = builtInTemplates(templateLanguage(req)).get(req.params.id);
     if (!t) throw notFound(msg("templates:entities.template"));
     return t;
   });
 
   /** Validates a template (built-in id or JSON) with an optional slot mapping; returns counts and the tree. */
-  api.post("/templates/preview", async (req) => previewProjectTemplate(db, req.body, requestLanguage(req)));
+  api.post("/templates/preview", async (req) => previewProjectTemplate(db, await resolveLibraryTemplate(db, req.body), requestLanguage(req)));
 
   /**
    * The set-up wizard's dry run (docs/features/PROJECT_SETUP_WIZARD.md): the preview with the wizard's
@@ -53,7 +62,7 @@ export async function templateRoutes(api: FastifyInstance, deps: ResolvedDeps) {
    */
   api.post("/projects/setup/preview", async (req) => {
     if (!req.user!.isAdmin) throw forbidden(msg("templates:errors.adminRequired"));
-    return dryRunProjectSetup(db, req.body, requestLanguage(req));
+    return dryRunProjectSetup(db, await resolveLibraryTemplate(db, req.body), requestLanguage(req), req.user!);
   });
 
   /**
@@ -85,11 +94,12 @@ export async function templateRoutes(api: FastifyInstance, deps: ResolvedDeps) {
    */
   api.post("/projects/from-template", async (req) => {
     if (!req.user!.isAdmin) throw forbidden(msg("templates:errors.adminRequired"));
-    const r = await createProjectFromTemplate(db, req.user!, req.body, requestLanguage(req), {
+    const r = await createProjectFromTemplate(db, req.user!, await resolveLibraryTemplate(db, req.body), requestLanguage(req), {
       mailer: deps.mailer,
       baseUrl: publicBaseUrl(deps.oauth, req),
+      deps,
     });
-    return { ...toProjectDto(r.project, true), warnings: r.warnings, counts: r.counts, parts: r.parts, people: r.people };
+    return { ...toProjectDto(r.project, true), warnings: r.warnings, counts: r.counts, parts: r.parts, people: r.people, extensions: r.extensions };
   });
 
   /** The project's structure as a template JSON (no files, records or people). */

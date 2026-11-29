@@ -47,7 +47,11 @@
     "modelNotReady": "The model is not ready for viewing yet ({{status}}).",
     "ifcNotKept": "No converted IFC is kept for this version yet. A project administrator can convert it again.",
     "notConvertible": "This file is not converted to a model by a module.",
-    "conversionBusy": "The model of this version is being converted already."
+    "conversionBusy": "The model of this version is being converted already.",
+    "promoteCurrent": "This version is already the current one.",
+    "elementSearchQuery": "The property search was not understood. Example: Pset_DoorCommon.FireRating = EI60 or FireRating ~ EI.",
+    "namingStandardRequired": "Choose a naming standard for this folder.",
+    "namingStandardWithMode": "A naming standard cannot be set together with the \"{{mode}}\" naming mode."
   },
   "messages": {
     "copiedFrom": "Copied from \"{{name}}\"."
@@ -57,5 +61,26 @@
     "noDownload": "Files you do not have permission to download:",
     "notFound": "Records not found or not accessible to you (id):",
     "missingContent": "Files whose content was not found in storage:"
+  },
+  "promote": {
+    "comment": "V{{version}} made current again"
+  },
+  "share": {
+    "entity": "Share link",
+    "disabled": "External links are switched off by the administrator.",
+    "unavailable": "This link is not valid or has expired.",
+    "tooMany": "Too many attempts. Try again in {{seconds}} seconds.",
+    "wrongPassword": "The password is wrong.",
+    "mail": {
+      "subject": "{{sender}} shared documents with you: {{title}}",
+      "body": "Hello {{name}},\n\n{{sender}} shared documents of the project {{project}} with you: {{title}}\n\n{{message}}\n\nOpen them here (valid until {{expires}}):\n{{url}}\n{{password}}\n",
+      "passwordNote": "The link is protected by a password. The sender will give it to you separately."
+    },
+    "workNeedsRecipients": "A transmittal record is linked only when sending to external recipients.",
+    "workNotTransmittal": "The chosen record is not a transmittal record."
+  },
+  "upload": {
+    "folderNotAllowed": "You cannot upload into the folder \"{{name}}\".",
+    "tooManyFolders": "A folder upload can create at most {{max}} new folders at a time."
   }
 }

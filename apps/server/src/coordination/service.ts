@@ -11,6 +11,7 @@ import {
   type IdsSpecResult,
   type ModelSetItem,
 } from "@sitekeep/shared";
+export { noPreviewReason } from "../files/model-formats.js";
 import type { Db } from "../db/index.js";
 import {
   fileVersions,

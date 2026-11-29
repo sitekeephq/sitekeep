@@ -6,5 +6,8 @@
     "adminRequired": "Proje oluşturmak için sistem yöneticisi olmalısınız.",
     "peopleFileUnreadable": "Dosya Excel çalışma kitabı (.xlsx) olarak okunamadı.",
     "peopleFileType": "Kişileri .csv ya da .xlsx dosyasından içe aktarın."
+  },
+  "setup": {
+    "extensionUnavailable": "Kurulu modüllerde {{id}} kurulum adımı yok; atlandı."
   }
 }

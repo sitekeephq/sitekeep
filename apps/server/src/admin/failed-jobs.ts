@@ -14,7 +14,8 @@ import type {
   FailedJobSelector,
 } from "@sitekeep/shared";
 import type { JobQueue } from "../jobs/queue.js";
-import { RETRYABLE_JOB_KINDS } from "../jobs/errors.js";
+import { isRetryableKind } from "../jobs/errors.js";
+import { readableJobError } from "../jobs/readable-error.js";
 import { modelFormatFor } from "../files/model-formats.js";
 import { queueVersionConversion } from "../files/model-backfill.js";
 
@@ -36,9 +37,10 @@ export async function failedJobGroups(db: Db): Promise<FailedJobGroupDto[]> {
   return rows.map((r) => ({
     kind: r.kind,
     error: r.error,
+    message: readableJobError(r.error),
     count: Number(r.n),
     lastFinishedAt: r.last ? new Date(r.last).toISOString() : null,
-    retryable: RETRYABLE_JOB_KINDS.has(r.kind),
+    retryable: isRetryableKind(r.kind),
   }));
 }
 
@@ -99,12 +101,13 @@ export async function failedJobPage(db: Db, q: { kind?: string; error?: string; 
       id: j.id,
       kind: j.kind,
       error: j.error ?? "",
+      message: readableJobError(j.error ?? ""),
       attempts: j.attempts,
       createdAt: j.createdAt.toISOString(),
       finishedAt: j.finishedAt?.toISOString() ?? null,
       project: projectOf.get(j.id) ?? null,
       file: v ? { id: v.fileId, name: v.name, versionId: v.versionId, version: v.version } : null,
-      retryable: RETRYABLE_JOB_KINDS.has(j.kind),
+      retryable: isRetryableKind(j.kind),
     };
   });
   return { total: Number(n), page: q.page, pageSize: q.pageSize, items };
@@ -143,7 +146,7 @@ async function activeFor(db: Db, kinds: string[], key: "versionId" | "connection
 }
 
 async function retryOne(db: Db, queue: JobQueue, j: typeof jobs.$inferSelect): Promise<boolean> {
-  if (!RETRYABLE_JOB_KINDS.has(j.kind)) return false;
+  if (!isRetryableKind(j.kind)) return false;
   if (j.kind === "autodesk_sync") {
     const conn = String(j.payload.connectionId ?? "");
     if (!UUID.test(conn) || (await activeFor(db, ["autodesk_sync"], "connectionId", conn))) return false;

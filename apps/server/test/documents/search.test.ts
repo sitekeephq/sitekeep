@@ -440,7 +440,7 @@ describe("Document search", () => {
 
     expect((await murat.get(`${P()}/saved-searches`)).body.map((s: any) => s.name)).toEqual(["İstasyon PDF"]);
     expect((await semih.get(`${P()}/saved-searches`)).body).toEqual([]);
-    // Others cannot read, change or share it; Murat cannot share at all (not a project administrator).
+    // Others cannot read, change or share it; Murat cannot share it with the whole project (administrators only).
     expect((await semih.patch(`${P()}/saved-searches/${mine.body.id}`, { name: "x" })).status).toBe(404);
     expect((await semih.del(`${P()}/saved-searches/${mine.body.id}`)).status).toBe(404);
     expect((await murat.put(`${P()}/saved-searches/${mine.body.id}/shares`, { shares: [{ subjectType: "project", subjectId: pid }] })).status).toBe(403);
@@ -480,6 +480,25 @@ describe("Document search", () => {
     expect((await semih.get(`${P()}/saved-searches`)).body).toEqual([]);
     expect((await murat.del(`${P()}/saved-searches/${mine.body.id}`)).status).toBe(200);
     expect((await murat.get(`${P()}/saved-searches`)).body).toEqual([]);
+  });
+
+  it("lets the owner of a search share it with people; firms and the whole project stay with administrators", async () => {
+    const own = await murat.post(`${P()}/saved-searches`, { name: "Murat'ın araması", params: { q: "kolon" } });
+    expect(own.status).toBe(200);
+    // Firms and the project: administrators only.
+    expect((await murat.put(`${P()}/saved-searches/${own.body.id}/shares`, { shares: [{ subjectType: "company", subjectId: kuzey }] })).status).toBe(403);
+    const toSemih = await murat.put(`${P()}/saved-searches/${own.body.id}/shares`, { shares: [{ subjectType: "user", subjectId: semihId }] });
+    expect(toSemih.status, JSON.stringify(toSemih.body)).toBe(200);
+    expect(toSemih.body.shares).toEqual([expect.objectContaining({ subjectType: "user", subjectId: semihId })]);
+    expect((await semih.get(`${P()}/saved-searches`)).body).toEqual([expect.objectContaining({ name: "Murat'ın araması", mine: false })]);
+    // Semih may not reshare a search that is not his.
+    expect((await semih.put(`${P()}/saved-searches/${own.body.id}/shares`, { shares: [] })).status).toBe(403);
+    // A company share an administrator added stays when the owner changes the people.
+    await pm.put(`${P()}/saved-searches/${own.body.id}/shares`, { shares: [{ subjectType: "user", subjectId: semihId }, { subjectType: "company", subjectId: poyraz }] });
+    const kept = await murat.put(`${P()}/saved-searches/${own.body.id}/shares`, { shares: [] });
+    expect(kept.body.shares.map((x: any) => x.subjectType)).toEqual(["company"]);
+    expect((await semih.get(`${P()}/saved-searches`)).body).toEqual([]);
+    await murat.del(`${P()}/saved-searches/${own.body.id}`);
   });
 
   it("offers the search with filters as the cde_documents_search tool (MCP), under the caller's permissions", async () => {

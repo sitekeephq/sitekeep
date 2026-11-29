@@ -12,6 +12,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { and, eq } from "drizzle-orm";
 import {
+  DXF_NORMALIZE_VERSION,
   PREVIEW_KINDS,
   can,
   splitExtension,
@@ -26,6 +27,7 @@ import type { ResolvedDeps } from "../app/deps.js";
 import { versionPreviews, versionTexts } from "../db/schema.js";
 import { HttpError, badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
 import { officePdfAvailable, previewsOf, queuePreview, registerPreviewJobs, sceneWanted } from "../previews/service.js";
+import { registerSearchOcrJobs } from "./search-ocr.js";
 import { SCENE_VERSION } from "../previews/scene-worker.js";
 import { loadVersion, requireView } from "../modules/documents/files.js";
 import { clientInfo, recordView } from "../cde/events.js";
@@ -69,8 +71,13 @@ function inlineHeaders(reply: FastifyReply, name: string, type: string) {
 
 /** Storage keys stay on the server. */
 function publicMeta(meta: PreviewMeta): PreviewMeta {
-  const { sceneModelKey: _key, ...rest } = meta;
+  const { sceneModelKey: _key, thumbs: _thumbs, ...rest } = meta;
   return rest;
+}
+
+/** Sheet thumbnails ("thumbs") are stored with the previews but served by the sheets API. */
+function isViewerPreview<T extends { kind: string }>(r: T): r is T & { kind: PreviewKind } {
+  return (PREVIEW_KINDS as readonly string[]).includes(r.kind);
 }
 
 function parseKind(raw: string): PreviewKind {
@@ -81,6 +88,8 @@ function parseKind(raw: string): PreviewKind {
 export async function previewRoutes(api: FastifyInstance, deps: ResolvedDeps) {
   const { db, storage, jobs, converters, office } = deps;
   registerPreviewJobs(jobs, { db, storage, converters, office, log: (m, e) => api.log.warn({ e }, m) });
+  // OCR of scanned PDFs for search (#191 B8), bulk lane.
+  registerSearchOcrJobs(jobs, { db, storage, log: (m, e) => api.log.warn({ e }, m) });
 
   async function dto(pid: string, vid: string, user: NonNullable<import("fastify").FastifyRequest["user"]>, lang: string): Promise<VersionPreviewDto> {
     const { a, file, version, tree } = await loadVersion(db, pid, vid, user);
@@ -95,12 +104,15 @@ export async function previewRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     // Scenes of an older format are built again (format 2 added frozen layers and layer states).
     const scene = rows.find((r) => r.kind === "scene");
     if (dxf?.status === "ready" && scene?.status === "ready" && scene.meta.scene && scene.meta.scene.format !== SCENE_VERSION && !missing.includes("scene")) missing.push("scene");
+    // DXF previews made before the viewer rewrite (leaders, wipeouts, layouts; #216) are made again;
+    // the scene follows. Only drawings that show something.
+    if (dxf?.status === "ready" && dxf.meta.cad && sceneWanted(dxf.meta) && dxf.meta.cad.normalize?.version !== DXF_NORMALIZE_VERSION && !missing.includes("dxf")) missing.push("dxf");
     if (missing.length) {
       for (const k of missing) await queuePreview(db, jobs, version.id, k);
       rows = await previewsOf(db, version.id);
     }
     const perm = tree.permission(a.principal, file.folderId);
-    const previews: PreviewDto[] = rows.map((r) => ({
+    const previews: PreviewDto[] = rows.filter(isViewerPreview).map((r) => ({
       kind: r.kind,
       status: r.status,
       error: r.status === "unavailable" ? null : r.error,

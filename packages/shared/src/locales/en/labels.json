@@ -552,10 +552,16 @@
         "disiplin": "Discipline",
         "aciklama": "Description",
         "sayfa": "Spec Page",
-        "alinti": "Spec Excerpt"
+        "alinti": "Spec Excerpt",
+        "sahada_gerekli": "Required on Site",
+        "temin_suresi": "Lead Time (Days)",
+        "faaliyet": "Schedule Activity"
       },
       "help": {
-        "bolum_kodu": "Specification section, e.g. 05 12 00"
+        "bolum_kodu": "Specification section, e.g. 05 12 00",
+        "sahada_gerekli": "Day the material must be on site; if empty, the start of the linked activity",
+        "temin_suresi": "Days needed for manufacture and delivery after approval",
+        "faaliyet": "Activity code in the schedule (Planning module)"
       },
       "statuses": {
         "taslak": "Draft",

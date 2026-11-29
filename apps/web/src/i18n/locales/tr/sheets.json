@@ -123,7 +123,9 @@
     },
     "ocr": "Taranmış Çizimleri OCR ile Oku",
     "ocrHint": "Metni olmayan sayfalar bu sunucuda (İngilizce ve Türkçe), yalnız antet bölgesinde okunur. Hiçbir yere bir şey gönderilmez. OCR ile okunan değerler kontrol için işaretlenir.",
-    "ocrInstanceOff": "OCR kurulum genelinde kapalı (Yönetim → Gizlilik)."
+    "ocrInstanceOff": "OCR kurulum genelinde kapalı (Yönetim → Gizlilik).",
+    "confirmAfterReading": "Okunan Paftaları Listeden Önce Kontrol Et",
+    "confirmAfterReadingHint": "Açıkken yeni çizimlerden okunan paftalar, numara ve adları kontrol edilip onaylanana kadar listede ve setlerde görünmez."
   },
   "ocr": {
     "badge": "OCR ile okundu – kontrol edin (%{{percent}})",
@@ -165,6 +167,7 @@
     "labelFor": "{{field}} etiketi",
     "fields": {
       "number": "Pafta No",
+      "shortNumber": "Kısa No",
       "title": "Pafta Adı",
       "revision": "Revizyon",
       "discipline": "Disiplin",
@@ -172,6 +175,7 @@
     },
     "labelExamples": {
       "number": "örn. Pafta No",
+      "shortNumber": "örn. Kısa No",
       "title": "örn. Pafta Adı",
       "revision": "örn. Rev",
       "discipline": "örn. Disiplin",
@@ -186,5 +190,55 @@
     "saved": "Antet şablonu kaydedildi. Yüklenmiş çizimlere uygulamak için Yeniden Oku'yu kullanın.",
     "savedReading_one": "Antet şablonu kaydedildi; {{count}} çizim yeniden okunuyor.",
     "savedReading_other": "Antet şablonu kaydedildi; {{count}} çizim yeniden okunuyor."
+  },
+  "thumb": {
+    "unavailable": "Önizleme açılamadı"
+  },
+  "suitabilityEmpty": "Uygunluk kodu bu sürüm için girilmemiş",
+  "check": {
+    "banner_one": "{{count}} paftanın kontrolü bekleniyor",
+    "banner_other": "{{count}} paftanın kontrolü bekleniyor",
+    "bannerHint": "Okunan numara ve adları onaylayınca paftalar listeye girer.",
+    "open": "Kontrol Et",
+    "title": "Okunan Paftaları Kontrol Et",
+    "hint": "Antetten okunan numaraları, kısa numaraları ve adları kontrol edin; düzeltip onaylayın. Onaylanan paftalar listede, setlerde ve yayınlarda görünür.",
+    "page": "Sayfa",
+    "number": "Pafta No",
+    "shortNumber": "Kısa No",
+    "name": "Pafta Adı",
+    "numberOf": "{{page}}. sayfanın pafta numarası",
+    "shortNumberOf": "{{page}}. sayfanın kısa numarası",
+    "nameOf": "{{page}}. sayfanın pafta adı",
+    "confirm_one": "{{count}} Paftayı Onayla",
+    "confirm_other": "{{count}} Paftayı Onayla",
+    "noRight": "Bu klasörde düzenleme yetkiniz yok; onaylamayı yetkili bir kişi yapar.",
+    "allDone": "Bekleyen pafta kalmadı."
+  },
+  "merge": {
+    "action": "PDF Birleştir",
+    "working_one": "{{count}} sayfa birleştiriliyor…",
+    "working_other": "{{count}} sayfa birleştiriliyor…",
+    "download_one": "Birleşik PDF'i İndir ({{count}} sayfa)",
+    "download_other": "Birleşik PDF'i İndir ({{count}} sayfa)",
+    "failed": "Birleştirilemedi: {{error}}"
+  },
+  "compare": {
+    "openDialog": "Setleri Karşılaştır",
+    "title": "Setleri Karşılaştır",
+    "from": "Önceki",
+    "to": "Sonraki",
+    "run": "Karşılaştır",
+    "current": "{{name}} (şu an)",
+    "issue": "{{name}} · Yayın {{no}}",
+    "onlyChanges": "Yalnız Değişenler",
+    "none": "Fark yok.",
+    "changeColumn": "Değişiklik",
+    "open": "Versiyonları karşılaştır",
+    "change": {
+      "added": "Eklendi",
+      "removed": "Çıkarıldı",
+      "changed": "Değişti",
+      "same": "Aynı"
+    }
   }
 }

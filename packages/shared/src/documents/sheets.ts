@@ -39,7 +39,7 @@ export interface RelBox {
 }
 
 /** Fields a title-block template maps. */
-export const TITLE_BLOCK_FIELDS = ["number", "title", "revision", "discipline", "date"] as const;
+export const TITLE_BLOCK_FIELDS = ["number", "shortNumber", "title", "revision", "discipline", "date"] as const;
 export type TitleBlockFieldKey = (typeof TITLE_BLOCK_FIELDS)[number];
 
 /**
@@ -121,6 +121,60 @@ export function normalizeTitleBlockTemplate(t: TitleBlockTemplate | null | undef
   return { landscape, portrait, sample: t.sample ?? null };
 }
 
+/**
+ * Short sheet number (#207 P2): the one written in the title block's short-number field when the
+ * template maps it, else the tail of a long coded number ("PRJ-ABC-ZZ-01-DR-A-0101" → "A-0101").
+ * Numbers with three segments or fewer are already short and stay as they are.
+ */
+export function shortSheetNumber(number: string, fromTitleBlock?: string | null): string {
+  const read = fromTitleBlock?.replace(/\s+/g, " ").trim();
+  if (read) return read.slice(0, 40);
+  const parts = number.trim().split(/[-_.\s]+/).filter(Boolean);
+  if (parts.length <= 3) return number.trim();
+  return parts.slice(-2).join("-");
+}
+
+/** Pages one merged PDF may hold (bulk "PDF birleştir"). */
+export const SHEET_MERGE_MAX_PAGES = 1000;
+
+export type SheetMergeStatus = "pending" | "processing" | "ready" | "failed";
+
+export interface SheetMergeDto {
+  id: string;
+  status: SheetMergeStatus;
+  name: string;
+  pageCount: number;
+  error: string | null;
+  createdAt: string;
+}
+
+/** One row of a comparison of two sheet sets (or issues): by sheet number. */
+export interface SheetSetCompareRow {
+  key: string;
+  number: string;
+  change: "added" | "removed" | "changed" | "same";
+  a: { title: string | null; revision: string | null; version: number; versionId: string; page: number } | null;
+  b: { title: string | null; revision: string | null; version: number; versionId: string; page: number } | null;
+}
+
+export interface SheetSetCompareDto {
+  a: { setId: string; name: string; issue: number | null };
+  b: { setId: string; name: string; issue: number | null };
+  rows: SheetSetCompareRow[];
+  counts: Record<SheetSetCompareRow["change"], number>;
+}
+
+/** Pages of one version waiting for the check after reading (sheet settings `confirmAfterReading`). */
+export interface PendingSheetGroupDto {
+  versionId: string;
+  fileId: string;
+  fileName: string;
+  version: number;
+  folderPath: string;
+  canEdit: boolean;
+  sheets: DrawingSheetDto[];
+}
+
 export interface DrawingSheetDto {
   id: string;
   fileId: string;
@@ -133,6 +187,8 @@ export interface DrawingSheetDto {
   page: number;
   pageCount: number;
   number: string;
+  /** Short number for cards and lists (shortSheetNumber). */
+  shortNumber: string;
   numberSource: SheetNumberSource;
   title: string | null;
   discipline: string | null;
@@ -148,6 +204,8 @@ export interface DrawingSheetDto {
   ocrConfidence: number | null;
   /** Values came from the project's title-block template. */
   fromTemplate: boolean;
+  /** Read but not checked yet (sheet settings `confirmAfterReading`): hidden from lists and sets. */
+  pending: boolean;
   fileName: string;
   folderId: string;
   folderPath: string;
@@ -156,6 +214,8 @@ export interface DrawingSheetDto {
   /** "pdf", "dwg" or "dxf". */
   format: string;
   uploadedAt: string;
+  /** The server made a thumbnail of this page (GET /sheets/:sid/thumbnail); else the browser renders it. */
+  thumbnail: boolean;
 }
 
 export interface DrawingSheetListDto {
@@ -247,6 +307,8 @@ export interface SheetSettingsDto {
   titleBlock: TitleBlockTemplate | null;
   /** OCR of scanned pages in this project (default on). */
   ocr: boolean;
+  /** New sheets wait for a person to check their numbers and names before they are listed (default off). */
+  confirmAfterReading: boolean;
   /** OCR is switched on for the installation (Administration → Privacy). */
   ocrInstance: boolean;
   canEdit: boolean;
@@ -257,11 +319,13 @@ export interface SheetSettingsInput {
   folderIds?: string[];
   titleBlock?: TitleBlockTemplate | null;
   ocr?: boolean;
+  confirmAfterReading?: boolean;
 }
 
 /** What a title-block template reads on one sheet (the editor's "Test on This Sheet"). */
 export interface SheetTemplatePreviewDto {
   number: string;
+  shortNumber: string | null;
   numberSource: SheetNumberSource;
   title: string | null;
   discipline: string | null;

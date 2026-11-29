@@ -72,6 +72,8 @@ import { applyTemplateCde } from "../cde/settings.js";
 import { assignWipOwnerTeams, ensureCompanyTeams, type TeamSeedCompany } from "../cde/teams.js";
 import { applyTemplateDeliveryPlan } from "../cde/delivery-plan.js";
 import { applyTemplateParts, insertTemplateRoles, templatePartAvailabilityOf } from "./template-parts.js";
+import { applySetupExtensions, checkSetupExtensions, setupFolderList } from "./setup-extensions.js";
+import type { ResolvedDeps } from "../app/deps.js";
 import {
   createRequestSchema,
   previewRequestSchema,
@@ -368,10 +370,19 @@ async function resolvePeople(db: Db, req: Pick<PreviewRequest, "people" | "invit
  * The set-up wizard's dry run: the template preview with the wizard's choices, plus what only the
  * server knows (the project code is free, the accounts of the people). Nothing is written.
  */
-export async function dryRunProjectSetup(db: Db, body: unknown, lang: string = DEFAULT_LANGUAGE): Promise<ProjectSetupPreviewDto> {
+export async function dryRunProjectSetup(db: Db, body: unknown, lang: string = DEFAULT_LANGUAGE, user?: AuthUser): Promise<ProjectSetupPreviewDto> {
   const req = previewRequestSchema.parse(body);
   const preview = await previewProjectTemplate(db, req, lang);
   const errors = [...preview.errors];
+  const moduleWarnings: string[] = [];
+  // Module steps (SDK 0.23.0): their own checks against the template's folders.
+  if (req.extensions && user) {
+    const { template, errors: setupErrors } = requestTemplate(req, req.language ?? lang, lang);
+    const folders = setupErrorsFree(setupErrors) ? setupFolderList(expandProjectTemplate(template, req.dimensions, lang).folders) : [];
+    const r = await checkSetupExtensions({ db, user, lang, language: req.language ?? lang, folders, values: req.extensions });
+    errors.push(...r.errors);
+    moduleWarnings.push(...r.warnings);
+  }
   if (req.code) {
     const [taken] = await db
       .select({ id: projects.id })
@@ -384,9 +395,13 @@ export async function dryRunProjectSetup(db: Db, body: unknown, lang: string = D
     ...preview,
     ok: errors.length === 0,
     errors,
-    warnings: [...new Set([...preview.warnings, ...people.warnings])],
+    warnings: [...new Set([...preview.warnings, ...people.warnings, ...moduleWarnings])],
     people: people.report,
   };
+}
+
+function setupErrorsFree(errors: string[]): boolean {
+  return errors.length === 0;
 }
 
 function chunks<T>(list: T[], size = 500): T[][] {
@@ -415,7 +430,7 @@ export async function createProjectFromTemplate(
   body: unknown,
   lang: string = DEFAULT_LANGUAGE,
   /** Invitations of the wizard: the SMTP sender and the web address of the links. */
-  opts: { mailer?: LetterMailer | null; baseUrl?: string } = {},
+  opts: { mailer?: LetterMailer | null; baseUrl?: string; deps?: ResolvedDeps | null } = {},
 ) {
   const req: CreateRequest = createRequestSchema.parse(body);
   const language = req.language ?? lang;
@@ -464,6 +479,7 @@ export async function createProjectFromTemplate(
     if (folder.state) spec.state = folder.state;
     if (folder.stateLabel) spec.stateLabel = folder.stateLabel;
     if (folder.naming) spec.namingStandardId = namingIds.get(folder.naming)!;
+    else if (folder.noNaming) spec.namingMode = "none";
     if (folder.attributes?.length) spec.attributeDefinitionIds = [...new Set(folder.attributes)].map((name) => attributeIds.get(name)!);
     const grants = resolveGrants(folder.grants);
     if (grants.length) spec.grants = grants;
@@ -490,6 +506,7 @@ export async function createProjectFromTemplate(
         state: folder.state ?? null,
         stateLabel: folder.stateLabel ?? null,
         namingStandardId: folder.naming ? namingIds.get(folder.naming)! : null,
+        namingMode: folder.naming ? "standard" : folder.noNaming ? "none" : "inherit",
         createdBy: user.id,
       });
       applySettings(id, folder);
@@ -497,7 +514,10 @@ export async function createProjectFromTemplate(
     }
     if (virtual.length) virtualRows.push({ folderId: parentId, children: virtual });
   };
-  if (template.root?.naming) folderRows[0]!.namingStandardId = namingIds.get(template.root.naming)!;
+  if (template.root?.naming) {
+    folderRows[0]!.namingStandardId = namingIds.get(template.root.naming)!;
+    folderRows[0]!.namingMode = "standard";
+  } else if (template.root?.noNaming) folderRows[0]!.namingMode = "none";
   applySettings(rootId, template.root);
   walk(prepared.folders, rootId);
 
@@ -659,6 +679,20 @@ export async function createProjectFromTemplate(
     folderIds: realPaths,
   });
   await syncProjectCompanies(db, projectId);
+  // Module steps of the wizard (SDK 0.23.0), each reported on its own; a failure keeps the project.
+  const extensions = req.extensions
+    ? await applySetupExtensions({
+        db,
+        deps: opts.deps ?? null,
+        user,
+        lang,
+        language,
+        folders: setupFolderList(prepared.folders, realPaths),
+        values: req.extensions,
+        projectId,
+        projectCode: req.code,
+      })
+    : [];
   for (const e of invitationAudits) await audit(db, e);
   // Invitations after the project exists: e-mailed when SMTP is configured and allowed, else the link.
   for (const issued of issuedInvitations) {
@@ -687,6 +721,7 @@ export async function createProjectFromTemplate(
       ...(req.setup ? { setup: req.setup } : {}),
       ...(people.report.length ? { people: people.report.map((p) => ({ email: p.email, status: p.status })) } : {}),
       parts: parts.map((p) => ({ part: p.part, status: p.status, ...(p.reason ? { reason: p.reason } : {}) })),
+      ...(extensions.length ? { extensions: extensions.map((e) => ({ id: e.id, module: e.module, status: e.status })) } : {}),
     },
   });
   return {
@@ -695,5 +730,6 @@ export async function createProjectFromTemplate(
     counts: prepared.counts,
     parts,
     people: people.report,
+    extensions,
   };
 }

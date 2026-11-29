@@ -93,5 +93,26 @@
     "generated": "AI-generated",
     "title": "Written by an AI model. Check it before you rely on it.",
     "titleModel": "Written by an AI model ({{model}}). Check it before you rely on it."
+  },
+  "csvImport": {
+    "chooseFile": "Choose a CSV file",
+    "line": "Line",
+    "result": "Result",
+    "ready": "Ready",
+    "done": "Done",
+    "failed": "Failed",
+    "file": {
+      "empty": "The file is empty or has no rows.",
+      "noEmailColumn": "There is no e-mail column. The first row must name the columns.",
+      "tooManyRows": "Only the first 500 rows are read."
+    },
+    "errors": {
+      "emailMissing": "No e-mail address",
+      "emailInvalid": "Invalid e-mail address: {{value}}",
+      "emailDuplicate": "Listed twice: {{value}}",
+      "companyUnknown": "Unknown firm: {{value}}",
+      "roleUnknown": "Unknown role: {{value}}",
+      "passwordMissing": "No password"
+    }
   }
 }

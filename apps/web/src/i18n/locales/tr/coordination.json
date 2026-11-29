@@ -158,7 +158,10 @@
       "newInModel": "Modelde Yeni Sorun",
       "report": "Rapor",
       "exportBcfCount": "BCF Olarak Dışa Aktar ({{n}})",
-      "new": "+ Yeni Sorun"
+      "new": "+ Yeni Sorun",
+      "bulkEdit": "Seçilenleri düzenle ({{count}})",
+      "exportExcel": "Excel",
+      "exportExcelCount": "Excel ({{count}})"
     },
     "empty": "Henüz sorun yok. \"+ Yeni\" ile ya da Model → Görüntüleyici'de \"📍 Noktadan Sorun\" ile oluşturun.",
     "columns": {
@@ -168,7 +171,11 @@
       "priority": "Öncelik",
       "assignee": "Atanan",
       "due": "Termin",
-      "updated": "Güncelleme"
+      "updated": "Güncelleme",
+      "nextParty": "Sıradaki taraf",
+      "responsible": "Sorumlu",
+      "responsibleFirm": "Sorumlu firma",
+      "type": "Tür"
     },
     "selectIssue": "Sorunu Seç",
     "form": {
@@ -176,6 +183,25 @@
       "addDocument": "Doküman Bağla",
       "removeDocument": "{{name}} kaldır",
       "hint": "Bakış açısı veya iğne için sorunu model görüntüleyicide açın."
+    },
+    "filters": {
+      "search": "Sorunlarda ara…",
+      "nextParty": "Sıradaki taraf",
+      "responsible": "Sorumlu",
+      "all": "Tümü",
+      "clear": "Temizle",
+      "chipNextParty": "Sıradaki taraf: {{name}}",
+      "chipResponsible": "Sorumlu: {{name}}",
+      "chipStatus": "Durum: {{name}}"
+    },
+    "noMatch": "Arama ve filtrelere uyan sorun yok.",
+    "assignee": {
+      "people": "Kişiler",
+      "companies": "Firmalar",
+      "company": "{{name}} (firma)",
+      "imported": "{{email}} (BCF, eşleşmedi)",
+      "formerMember": "Projede olmayan kişi",
+      "notMember": "{{name}} (projede değil)"
     }
   },
   "issue": {
@@ -256,9 +282,9 @@
     "newTitle": "Yeni Model Seti",
     "namePlaceholder": "ör. Blok A — tüm disiplinler",
     "fields": {
-      "ifcFiles": "IFC Dosyaları"
+      "ifcFiles": "Modeller"
     },
-    "noIfc": "Projede IFC dosyası yok.",
+    "noIfc": "Projede model dosyası yok.",
     "options": {
       "latest": "Son Versiyon (V{{version}})",
       "pinned": "V{{version}} Sabit · {{date}}"
@@ -385,5 +411,104 @@
     "pinAdded": "Pin konumu eklendi.",
     "sectionsSaved": "Kesitler de kaydedilir.",
     "measurementsSaved": "{{n}} ölçü de kaydedilir."
+  },
+  "bulk": {
+    "title": "{{count}} sorunu düzenle",
+    "hint": "Yalnızca doldurduğunuz alanlar değişir.",
+    "unchanged": "— değişmesin —",
+    "apply": "{{count}} soruna uygula",
+    "done": "{{count}} sorun güncellendi.",
+    "skipped": "{{count}} sorun, düzenleme yetkiniz olmadığı için atlandı."
+  },
+  "issueFields": {
+    "firm": "Sorumlu firma",
+    "role": "Sorumlu rol",
+    "watchers": "İzleyiciler",
+    "addWatcher": "İzleyici ekle…",
+    "removeWatcher": "{{name}} kaldır",
+    "location": "Konum",
+    "rootCause": "Kök neden",
+    "photos": "Fotoğraflar",
+    "photo": "Fotoğraf",
+    "addPhoto": "📷 Fotoğraf ekle",
+    "removePhoto": "Fotoğrafı kaldır",
+    "photoFailed": "Fotoğraf okunamadı."
+  },
+  "sheetPreview": {
+    "alt": "{{file}} paftası, sayfa {{page}}, sorun işaretli",
+    "unavailable": "Pafta önizlemesi yüklenemedi."
+  },
+  "noPreview": {
+    "label": "Önizleme yok",
+    "reasons": {
+      "format": "Görüntüleyici bu dosya biçimini göstermiyor.",
+      "none": "Bu sürüm için henüz görüntüleme verisi üretilmedi.",
+      "pending": "Görüntüleme verisi hazırlanmayı bekliyor.",
+      "processing": "Görüntüleme verisi hazırlanıyor.",
+      "failed": "Görüntüleme verisi üretilemedi; model dönüştürülürken hata oluştu."
+    }
+  },
+  "folderBinding": {
+    "label": "Bağlı klasörler",
+    "help": "Bu klasörlerdeki (alt klasörler dahil) modeller sete otomatik eklenir; son sürüm kullanılır. Dosya klasörden çıkınca setten de çıkar. Yalnızca erişiminiz olan modeller görünür.",
+    "none": "Klasör bağlı değil.",
+    "add": "Klasör bağla…",
+    "remove": "Klasör bağlantısını kaldır: {{path}}",
+    "viaFolder": "klasörden"
+  },
+  "issueFieldSettings": {
+    "heading": "Sorun Alanları",
+    "hint": "Sorunlara eklenecek özel alanlar. Sıra, sorun formundaki sıradır. Sorunlarda değeri olan bir alan silinemez ve türü değişmez; kullanımdan kaldırmak için pasif yapın.",
+    "empty": "Henüz özel alan yok. İlk alanı ekleyin.",
+    "name": "Alan Adı",
+    "type": "Tür",
+    "options": "Seçenekler (her satıra bir seçenek)",
+    "required": "Zorunlu",
+    "active": "Etkin",
+    "inactive": "pasif",
+    "add": "Alan Ekle",
+    "saved": "Sorun alanları kaydedildi.",
+    "up": "{{name}} yukarı",
+    "down": "{{name}} aşağı",
+    "inUse_one": "{{count}} sorunda değeri var.",
+    "inUse_other": "{{count}} sorunda değeri var.",
+    "types": {
+      "text": "Metin",
+      "number": "Sayı",
+      "date": "Tarih",
+      "list": "Liste (seçim)",
+      "checkbox": "Onay Kutusu"
+    }
+  },
+  "photos": {
+    "title": "Fotoğraflar",
+    "intro": "Sorun fotoğrafları ve doküman alanındaki görsel dosyalar tek yerde; tarih, konum ve etiketle süzün.",
+    "source": "Kaynak",
+    "allSources": "Tüm kaynaklar",
+    "sources": {
+      "issue": "Sorun fotoğrafı",
+      "file": "Görsel dosya"
+    },
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "tag": "Etiket",
+    "allTags": "Tüm etiketler",
+    "location": "Konum",
+    "allLocations": "Tüm konumlar",
+    "empty": "Fotoğraf yok.",
+    "emptyHint": "Sorunlara fotoğraf ekleyin veya doküman alanına görsel yükleyin.",
+    "emptyFiltered": "Bu süzgeçlere uyan fotoğraf yok.",
+    "truncated": "İlk {{count}} fotoğraf gösteriliyor; süzgeçleri daraltın.",
+    "open": "Kaydı aç",
+    "tags": "Etiketler",
+    "tagsPlaceholder": "Virgülle ayırın",
+    "saveTags": "Etiketleri Kaydet",
+    "tagsSaved": "Etiketler kaydedildi.",
+    "close": "Kapat",
+    "previous": "Önceki",
+    "next": "Sonraki",
+    "count_one": "{{count}} fotoğraf",
+    "count_other": "{{count}} fotoğraf",
+    "noLocation": "Konum yok"
   }
 }

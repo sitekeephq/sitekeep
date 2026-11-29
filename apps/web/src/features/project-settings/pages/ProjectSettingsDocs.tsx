@@ -20,6 +20,19 @@ export function AttributeSettings() {
   const { data: defs, error, reload } = useLoad(() => documentsApi.attributeDefinitions(project.id), [project.id]);
   const [editing, setEditing] = useState<AttributeDefinitionDto | "new" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const { data: docSettings, setData: setDocSettings } = useLoad(() => documentsApi.documentSettings(project.id), [project.id]);
+
+  /** The switch moves at once; a refusal puts it back with the server's message. */
+  async function setFreeAttributes(on: boolean) {
+    setMsg(null);
+    setDocSettings({ freeAttributes: on });
+    try {
+      setDocSettings(await documentsApi.setDocumentSettings(project.id, { freeAttributes: on }));
+    } catch (e) {
+      setDocSettings({ freeAttributes: !on });
+      setMsg((e as Error).message);
+    }
+  }
 
   async function remove(d: AttributeDefinitionDto) {
     if (
@@ -53,6 +66,23 @@ export function AttributeSettings() {
       </div>
       {error && <p className="error">{error}</p>}
       {msg && <p className="error">{msg}</p>}
+      {docSettings && (
+        <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+          <input
+            type="checkbox"
+            style={{ width: "auto", marginTop: 3 }}
+            checked={docSettings.freeAttributes}
+            onChange={(e) => void setFreeAttributes(e.target.checked)}
+            data-testid="free-attributes-switch"
+          />
+          <span>
+            <strong>{t("attributes.freeAttributes.label")}</strong>
+            <span className="muted small" style={{ display: "block" }}>
+              {t("attributes.freeAttributes.hint")}
+            </span>
+          </span>
+        </label>
+      )}
       <div className="card" style={{ padding: 0 }}>
         <table className="phone-cards">
           <thead>

@@ -4,6 +4,12 @@ import { z } from "zod";
 import {
   ATTRIBUTE_TYPES,
   checkAttributeDefinition,
+  freeAttributesAllowed,
+  undefinedAttributeErrors,
+  type AttributeDefinition,
+  type AttributeError,
+  type ProjectDocumentSettings,
+  type ProjectSettings,
   type AttributeDefinitionDto,
   type EffectiveAttributeDto,
 } from "@sitekeep/shared";
@@ -11,7 +17,8 @@ import type { AppDeps } from "../../app/deps.js";
 import { FolderTree, isUuid, projectAccess, requireAction, requireProjectAdmin } from "../../core/security/access.js";
 import { audit } from "../../core/platform/audit.js";
 import type { Db } from "../../db/index.js";
-import { attributeDefinitions, files, folderAttributeBindings } from "../../db/schema.js";
+import { attributeDefinitions, files, folderAttributeBindings, projects } from "../../db/schema.js";
+import { legacyCodeInputs } from "../../cde/codes.js";
 import { badRequest, notFound } from "../../core/platform/http.js";
 import { msg, requestLanguage } from "../../i18n/index.js";
 
@@ -30,6 +37,30 @@ const definitionSchema = z.object({
 });
 
 export async function attributeRoutes(api: FastifyInstance, { db }: AppDeps) {
+  /** Documents switches of the project (free-form attributes). Every member may read them. */
+  api.get<{ Params: { pid: string } }>("/projects/:pid/document-settings", async (req) => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    return documentSettingsDto(a.project.settings);
+  });
+
+  /** Changes the documents switches. Project administrators only. */
+  api.put<{ Params: { pid: string } }>("/projects/:pid/document-settings", async (req) => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    requireProjectAdmin(a);
+    const body = z.object({ freeAttributes: z.boolean() }).partial().strict().parse(req.body);
+    const documents: ProjectDocumentSettings = { ...(a.project.settings?.documents ?? {}), ...body };
+    await db.update(projects).set({ settings: { ...(a.project.settings ?? {}), documents } }).where(eq(projects.id, a.project.id));
+    await audit(db, {
+      projectId: a.project.id,
+      userId: a.user.id,
+      action: "project.document_settings_updated",
+      targetType: "project",
+      targetId: a.project.id,
+      details: { documents },
+    });
+    return documentSettingsDto({ ...(a.project.settings ?? {}), documents });
+  });
+
   api.get<{ Params: { pid: string } }>("/projects/:pid/attribute-definitions", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
     const rows = await db
@@ -198,6 +229,33 @@ export async function attributeRoutes(api: FastifyInstance, { db }: AppDeps) {
       return effectiveDefinitions(db, tree, folder.id);
     },
   );
+}
+
+function documentSettingsDto(settings: ProjectSettings | null | undefined) {
+  return { freeAttributes: freeAttributesAllowed(settings) };
+}
+
+/** The legacy ISO 19650 code names ("Revizyon", "Uygunluk" …) older clients and imports send. */
+function isLegacyCodeKey(key: string): boolean {
+  return Object.keys(legacyCodeInputs({ [key]: "x" })).length > 0;
+}
+
+/**
+ * Keys without a definition that the project does not allow (free-form attributes off).
+ * Keys already on the file (`existing`) and the legacy code names stay accepted.
+ */
+export function freeAttributeErrors(
+  project: { settings?: ProjectSettings | null },
+  defs: readonly AttributeDefinition[],
+  values: Readonly<Record<string, string>>,
+  existing: Readonly<Record<string, string>> | null,
+  lang: string,
+): AttributeError[] {
+  if (freeAttributesAllowed(project.settings)) return [];
+  return undefinedAttributeErrors(defs, values, {
+    lang,
+    keep: (key) => (!!existing && Object.prototype.hasOwnProperty.call(existing, key)) || isLegacyCodeKey(key),
+  });
 }
 
 /**

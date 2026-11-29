@@ -7,10 +7,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { IssueDto, IssuePriority } from "@sitekeep/shared";
 import { api } from "../../../shared/api/api";
+import { isQueuedOffline } from "../../../offline/queue";
 import { useLoad, useProject } from "../../../app/context/project";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { useLabel } from "../../../i18n";
 import { FilePickerDialog } from "../../works/components/WorkDialogs";
+import { LocationSelect } from "../../../shared/ui/LocationSelect";
+import { AssignedParty, CustomFieldInputs, PhotoButton, WatcherPicker, type CustomValues } from "./IssueFields";
 
 /** Issue type values as stored on the issue (Turkish, like existing data); labels: `newIssue.types.<key>`. */
 export const ISSUE_TYPES: { value: string; key: "coordination" | "design" | "site" | "quality" | "ohs" | "other" }[] = [
@@ -70,6 +73,16 @@ export function NewIssueDialog({ onClose, onCreated }: { onClose(): void; onCrea
   const [priority, setPriority] = useState<IssuePriority>("normal");
   const [assignee, setAssignee] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const { data: companies } = useLoad(() => api.projectCompanies(project.id), [project.id]);
+  const { data: roles } = useLoad(() => api.roles(project.id).catch(() => []), [project.id]);
+  const { data: locations } = useLoad(() => api.locations(project.id).catch(() => []), [project.id]);
+  const [locationId, setLocationId] = useState<string | null>(null);
+  const [rootCause, setRootCause] = useState("");
+  const [companyId, setCompanyId] = useState("");
+  const [roleId, setRoleId] = useState("");
+  const [watchers, setWatchers] = useState<string[]>([]);
+  const [custom, setCustom] = useState<CustomValues>({});
+  const [photos, setPhotos] = useState<string[]>([]);
   const [docs, setDocs] = useState<PickedDoc[]>([]);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,10 +105,24 @@ export function NewIssueDialog({ onClose, onCreated }: { onClose(): void; onCrea
         priority,
         assigneeUserId: assignee || null,
         dueDate: dueDate || null,
+        rootCause: rootCause.trim() || null,
+        assigneeCompanyId: companyId || null,
+        assigneeRoleId: roleId || null,
+        watcherUserIds: watchers,
+        customFields: Object.fromEntries(Object.entries(custom).filter(([, v]) => v !== null && v !== "")),
       });
+      // The issue exists now: a failed extra (location, photo, document) is reported but the issue stays.
+      const failed: string[] = [];
+      if (locationId) await api.setLocationLink(project.id, "issue", issue.id, locationId).catch((e: Error) => failed.push(e.message));
+      for (const p of photos) await api.addIssuePhoto(project.id, issue.id, p).catch((e: Error) => failed.push(e.message));
       for (const d of docs) await api.linkIssue(project.id, issue.id, "version", d.versionId);
       onCreated(issue);
     } catch (e) {
+      // No connection: the issue waits in the offline queue (offline/queue.ts); the top bar shows it.
+      if (isQueuedOffline(e)) {
+        onClose();
+        return;
+      }
       setError((e as Error).message);
       setBusy(false);
     }
@@ -145,6 +172,31 @@ export function NewIssueDialog({ onClose, onCreated }: { onClose(): void; onCrea
             <label htmlFor="new-issue-due">{t("common:fields.dueDate")}</label>
             <input id="new-issue-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </div>
+        </div>
+        <AssignedParty companies={companies} roles={roles} companyId={companyId} roleId={roleId} onCompany={setCompanyId} onRole={setRoleId} />
+        {!!locations?.length && (
+          <>
+            <label htmlFor="new-issue-location">{t("issueFields.location")}</label>
+            <div id="new-issue-location">
+              <LocationSelect locations={locations} value={locationId} onChange={setLocationId} />
+            </div>
+          </>
+        )}
+        <label htmlFor="new-issue-root-cause">{t("issueFields.rootCause")}</label>
+        <input id="new-issue-root-cause" maxLength={2000} value={rootCause} onChange={(e) => setRootCause(e.target.value)} />
+        <WatcherPicker members={members} value={watchers} onChange={setWatchers} />
+        <CustomFieldInputs fields={project.issueFields ?? []} values={custom} onChange={setCustom} isNew />
+        <label>{t("issueFields.photos")}</label>
+        <div className="row wrap" style={{ gap: 6 }}>
+          {photos.map((p, n) => (
+            <span key={n} style={{ position: "relative" }} data-testid="new-issue-photo">
+              <img src={p} alt={t("issueFields.photo")} style={{ height: 56, borderRadius: 6 }} />
+              <button type="button" className="ghost small" aria-label={t("issueFields.removePhoto")} style={{ position: "absolute", top: 0, right: 0 }} onClick={() => setPhotos((c) => c.filter((_, i) => i !== n))}>
+                ✕
+              </button>
+            </span>
+          ))}
+          <PhotoButton onPick={(urls) => setPhotos((c) => [...c, ...urls])} />
         </div>
         <label>{t("issues.form.documents")}</label>
         <div className="row wrap" style={{ gap: 6 }}>

@@ -12,7 +12,8 @@ import { RecordCards, usePhoneWidth } from "../../../shared/ui/RecordCards";
 import { ReportShortcut, worksSectionModule } from "../../documents/components/ReportShortcut";
 import { MyItems } from "../components/MyItems";
 import { WorkDetail } from "../components/WorkDetail";
-import { WorksTable } from "../components/WorksList";
+import { WORK_COLUMNS, WorksTable, loadColumns, saveColumns, type WorkColumn } from "../components/WorksList";
+import { CreateWorkDialog, MemberSelect } from "../components/CreateWorkDialog";
 import { workCard } from "../record-cards";
 import { webCapability } from "../../../sdk/capabilities";
 
@@ -73,6 +74,8 @@ export function WorksPage() {
   const type = search.get("tip") ?? "";
   const status = search.get("durum") ?? "";
   const query = search.get("q") ?? "";
+  const party = search.get("taraf") ?? "";
+  const assigneeParam = search.get("sorumlu") ?? "";
   const dueParam = search.get("termin");
   const due: "" | "overdue" | "soon" = dueParam === "overdue" || dueParam === "soon" ? dueParam : "";
   const open = search.get("acik") === "1";
@@ -131,10 +134,59 @@ export function WorksPage() {
             category: section?.categories.join(","),
             view: q0?.letters,
             hideCancelled,
+            party: party || undefined,
+            assignee: assigneeParam || undefined,
           }),
-    [project.id, type, status, query, due, open, hideCancelled, q0?.letters, section?.key, mineView, embedded?.refreshKey],
+    [project.id, type, status, query, due, open, hideCancelled, party, assigneeParam, q0?.letters, section?.key, mineView, embedded?.refreshKey],
   );
   const { data: companies } = useLoad(() => api.projectCompanies(project.id), [project.id]);
+  const { data: memberList } = useLoad(() => api.members(project.id), [project.id]);
+  const mname = useMemo(() => new Map(memberList?.map((m) => [m.userId, m.name])), [memberList]);
+  const members = memberList;
+  const [columns, setColumns] = useState<Set<WorkColumn>>(loadColumns);
+  const [columnMenu, setColumnMenu] = useState(false);
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [bulkAssignee, setBulkAssignee] = useState("");
+  const [bulkDue, setBulkDue] = useState("");
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const toggleColumn = (c: WorkColumn, on: boolean) => {
+    const next = new Set(columns);
+    if (on) next.add(c);
+    else next.delete(c);
+    setColumns(next);
+    saveColumns(next);
+  };
+  const check = (ids: string[], on: boolean) =>
+    setChecked((cur) => {
+      const next = new Set(cur);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  async function applyBulk() {
+    setBulkMsg(null);
+    try {
+      const r = await worksApi.bulk(project.id, {
+        ids: [...checked],
+        ...(bulkAssignee ? { assigneeUserId: bulkAssignee } : {}),
+        ...(bulkDue ? { dueDate: bulkDue } : {}),
+      });
+      setBulkMsg(t("list.bulk.done", { updated: r.updated.length, skipped: r.skipped.length }));
+      setChecked(new Set());
+      setBulkAssignee("");
+      setBulkDue("");
+      reload();
+    } catch (e) {
+      setBulkMsg((e as Error).message);
+    }
+  }
+  // "Ask an RFI" from a sheet markup (?yeni=rfi&markup=<id>): the new RFI form opens with the pin attached.
+  const pinMarkup = search.get("yeni") === "rfi" ? search.get("markup") : null;
+  const { data: creatable } = useLoad(() => (pinMarkup ? worksApi.creatableTypes(project.id) : Promise.resolve([])), [project.id, pinMarkup]);
+  const pinType = creatable?.find((x) => x.category === "rfi");
+  const closePin = () => setSearch((p) => { p.delete("yeni"); p.delete("markup"); p.delete("baslik"); return p; }, { replace: true });
   const cname = useMemo(() => new Map(companies?.map((c) => [c.id, c.name])), [companies]);
   const statuses = useMemo(() => {
     const list = (type ? types?.filter((t) => t.key === type) : types) ?? [];
@@ -204,6 +256,10 @@ export function WorksPage() {
     ...(query ? [{ key: "q", label: t("list.chips.search", { query }), clear: () => setFilters({ q: "" }) }] : []),
     ...(type ? [{ key: "tip", label: t("list.chips.type", { type: typeName }), clear: () => setFilters({ tip: "", durum: "" }) }] : []),
     ...(status ? [{ key: "durum", label: t("list.chips.status", { status: statusName }), clear: () => setFilters({ durum: "" }) }] : []),
+    ...(party ? [{ key: "taraf", label: t("list.chips.party", { name: cname.get(party) ?? "?" }), clear: () => setFilters({ taraf: "" }) }] : []),
+    ...(assigneeParam
+      ? [{ key: "sorumlu", label: t("list.chips.assignee", { name: assigneeParam === "me" ? t("list.options.me") : (members?.find((m) => m.userId === assigneeParam)?.name ?? "?") }), clear: () => setFilters({ sorumlu: "" }) }]
+      : []),
     ...(due ? [{ key: "termin", label: t(DUE_LABELS[due]), clear: () => setFilters({ termin: "" }) }] : []),
     ...(open ? [{ key: "acik", label: t("list.options.openOnly"), clear: () => setFilters({ acik: "" }) }] : []),
     ...(showCancelled ? [{ key: "iptal", label: t("list.options.showCancelled"), clear: () => setFilters({ iptal: "" }) }] : []),
@@ -230,7 +286,7 @@ export function WorksPage() {
           chips={chips}
           onClearAll={() => {
             setQ("");
-            setFilters({ q: "", tip: "", durum: "", termin: "", acik: "", iptal: "", grup: "", hizli: "" });
+            setFilters({ q: "", tip: "", durum: "", taraf: "", sorumlu: "", termin: "", acik: "", iptal: "", grup: "", hizli: "" });
           }}
           popover={
             <>
@@ -253,6 +309,17 @@ export function WorksPage() {
                 {statuses.map(([k, label]) => (
                   <option key={k} value={k}>{label}</option>
                 ))}
+              </select>
+              <label>{t("list.columns.ball")}</label>
+              <select aria-label={t("list.columns.ball")} value={party} onChange={(e) => setFilters({ taraf: e.target.value })}>
+                <option value="">{t("common:status.all")}</option>
+                {companies?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <label>{t("list.columns.assignee")}</label>
+              <select aria-label={t("list.columns.assignee")} value={assigneeParam} onChange={(e) => setFilters({ sorumlu: e.target.value })}>
+                <option value="">{t("common:status.all")}</option>
+                <option value="me">{t("list.options.me")}</option>
+                {members?.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
               </select>
               <label>{t("common:fields.dueDate")}</label>
               <select aria-label={t("common:fields.dueDate")} value={due} onChange={(e) => setFilters({ termin: e.target.value })}>
@@ -300,6 +367,31 @@ export function WorksPage() {
                   {t("list.actions.specRegister")}
                 </Link>
               )}
+              {!phone && (
+                <div className="works-columns">
+                  <button className="btn" aria-expanded={columnMenu} onClick={() => setColumnMenu((v) => !v)}>{t("list.columns.choose")}</button>
+                  {columnMenu && (
+                    <div className="works-columns-menu" role="group" aria-label={t("list.columns.choose")}>
+                      {WORK_COLUMNS.map((c) => (
+                        <label key={c} className="check">
+                          <input type="checkbox" checked={columns.has(c)} onChange={(e) => toggleColumn(c, e.target.checked)} /> {t(`list.columns.names.${c}`)}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              <a
+                className="btn"
+                href={worksApi.exportUrl(
+                  project.id,
+                  { type: type || undefined, status: status || undefined, q: query || undefined, due: due || undefined, open, category: section?.categories.join(","), view: q0?.letters, hideCancelled, party: party || undefined, assignee: assigneeParam || undefined },
+                  "xlsx",
+                )}
+                download
+              >
+                {t("list.actions.export")}
+              </a>
               {modules.reports && <ReportShortcut module={worksSectionModule(section?.key)} />}
             </>
           }
@@ -309,6 +401,16 @@ export function WorksPage() {
         ) : (
           <>
             {error && <p className="error">{error}</p>}
+            {bulkMsg && <p className="muted small" role="status">{bulkMsg}</p>}
+            {checked.size > 0 && (
+              <div className="works-bulk" role="group" aria-label={t("list.bulk.title")}>
+                <strong>{t("list.bulk.selected", { count: checked.size })}</strong>
+                <MemberSelect members={members ?? []} value={bulkAssignee} onChange={setBulkAssignee} />
+                <input type="date" aria-label={t("common:fields.dueDate")} value={bulkDue} onChange={(e) => setBulkDue(e.target.value)} />
+                <button className="primary" disabled={!bulkAssignee && !bulkDue} onClick={() => void applyBulk()}>{t("list.bulk.apply")}</button>
+                <button onClick={() => setChecked(new Set())}>{t("list.bulk.clear")}</button>
+              </div>
+            )}
             {phone ? (
               <RecordCards groups={cardGroups} selectedId={wid} onOpen={open_} emptyText={works ? emptyText : null} label={ts("nav.items.isler")} />
             ) : (
@@ -317,14 +419,28 @@ export function WorksPage() {
                 works={works}
                 selectedId={wid}
                 companyNames={cname}
+                memberNames={mname}
                 emptyText={emptyText}
                 onOpen={open_}
+                columns={columns}
+                checked={checked}
+                onCheck={check}
               />
             )}
           </>
         )}
       </div>
       {wid && allTypes && <WorkDetail key={wid} workId={wid} types={allTypes} companies={companies ?? []} onChanged={reload} />}
+      {pinMarkup && pinType && companies && (
+        <CreateWorkDialog
+          types={[pinType]}
+          initialType={pinType}
+          companies={companies}
+          prefill={{ title: search.get("baslik") ?? "", links: [{ kind: "markup", targetId: pinMarkup }] }}
+          onClose={closePin}
+          onCreated={(w) => navigate(`/projects/${project.id}/works/${w.id}?bolum=bilgi-talepleri`)}
+        />
+      )}
     </div>
   );
 }

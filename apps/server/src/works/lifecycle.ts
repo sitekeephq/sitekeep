@@ -17,7 +17,7 @@ import type { ProjectAccess } from "../core/security/access.js";
 import { audit } from "../core/platform/audit.js";
 import { badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
 import type { Db } from "../db/index.js";
-import { DEFAULT_LANGUAGE, msg } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, dateParam, msg } from "../i18n/index.js";
 import {
   fileVersions,
   files,
@@ -322,8 +322,8 @@ export async function sendWork(
     {
       projectId: project.id,
       kind: "work.sent",
-      title: `${type.name}: ${work.number} "${work.title}"`,
-      body: work.replyRequired && work.dueDate ? msg("works:notifications.replyDue", { date: work.dueDate }) : null,
+      title: msg("works:notifications.sent", { type: type.name, number: work.number, title: work.title }),
+      body: work.replyRequired && work.dueDate ? msg("works:notifications.replyDue", { date: dateParam(work.dueDate) }) : null,
       link: workLink(project.id, work.id),
       due: work.replyRequired ? work.dueDate : null,
       actorId,

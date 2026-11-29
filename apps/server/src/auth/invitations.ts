@@ -14,6 +14,7 @@ import { and, asc, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import {
   INVITATION_DAYS,
   INVITATION_SETTINGS_DEFAULTS,
+  MEMBER_PICKER_SCOPES,
   type InvitationDeliveryDto,
   type InvitationDto,
   type InvitationSettings,
@@ -38,11 +39,21 @@ export const INVITATION_SETTINGS_KEY = "auth.invitations";
 
 export async function getInvitationSettings(db: Db): Promise<InvitationSettings> {
   const stored = await getSetting<Partial<InvitationSettings>>(db, INVITATION_SETTINGS_KEY, {});
-  return { projectAdminsMayInvite: stored.projectAdminsMayInvite === true || INVITATION_SETTINGS_DEFAULTS.projectAdminsMayInvite };
+  return {
+    projectAdminsMayInvite: stored.projectAdminsMayInvite === true || INVITATION_SETTINGS_DEFAULTS.projectAdminsMayInvite,
+    memberPickerScope: (MEMBER_PICKER_SCOPES as readonly string[]).includes(stored.memberPickerScope as string)
+      ? stored.memberPickerScope!
+      : INVITATION_SETTINGS_DEFAULTS.memberPickerScope,
+  };
 }
 
 export async function putInvitationSettings(db: Db, next: InvitationSettings, userId: string): Promise<InvitationSettings> {
-  const value: InvitationSettings = { projectAdminsMayInvite: !!next.projectAdminsMayInvite };
+  const value: InvitationSettings = {
+    projectAdminsMayInvite: !!next.projectAdminsMayInvite,
+    memberPickerScope: (MEMBER_PICKER_SCOPES as readonly string[]).includes(next.memberPickerScope)
+      ? next.memberPickerScope
+      : INVITATION_SETTINGS_DEFAULTS.memberPickerScope,
+  };
   await putSetting(db, INVITATION_SETTINGS_KEY, value, userId);
   return value;
 }
@@ -257,6 +268,7 @@ export async function deliverInvitation(
       () =>
         mailer.transport.sendMail({
           from: mailer.from,
+          ...(mailer.replyTo ? { replyTo: mailer.replyTo } : {}),
           to: input.email,
           subject,
           text,

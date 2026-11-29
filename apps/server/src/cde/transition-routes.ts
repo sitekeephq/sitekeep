@@ -19,6 +19,7 @@ import { msg, requestLanguage } from "../i18n/index.js";
 import { loadFile } from "../modules/documents/files.js";
 import { toFileDto } from "../modules/documents/mapper.js";
 import { standardForFolder } from "../modules/documents/naming-routes.js";
+import { queueAutoReviews } from "../workflow/auto-review.js";
 import { checkDocumentCode } from "./guards.js";
 import { clientInfo, recordTransition } from "./events.js";
 import { cdeStateOf } from "./state.js";
@@ -54,7 +55,7 @@ export async function transitionRoutes(api: FastifyInstance, deps: AppDeps) {
       if (!r.ok) throw badRequest(msg("documents:errors.nameNotStandard", { errors: r.errors.join("; ") }), r);
     }
     const guard = { projectId: a.project.id, access: a, tree, source: "move", lang } as const;
-    const { documentCode } = await checkDocumentCode(db, {
+    const { documentCode, nameFields } = await checkDocumentCode(db, {
       ...guard,
       folderId: body.toFolderId,
       name: file.name,
@@ -63,7 +64,7 @@ export async function transitionRoutes(api: FastifyInstance, deps: AppDeps) {
     });
     const [row] = await db
       .update(files)
-      .set({ folderId: body.toFolderId, documentCode: documentCode ?? file.documentCode })
+      .set({ folderId: body.toFolderId, documentCode: documentCode ?? file.documentCode, nameFields })
       .where(eq(files.id, file.id))
       .returning();
     const fromState = cdeStateOf(tree, file.folderId);
@@ -103,6 +104,8 @@ export async function transitionRoutes(api: FastifyInstance, deps: AppDeps) {
       .select()
       .from(fileVersions)
       .where(and(eq(fileVersions.fileId, file.id), eq(fileVersions.version, row!.currentVersion)));
+    // Automatic review rules of the target folder (#213): an override is a move too.
+    await queueAutoReviews(db, deps.jobs, { projectId: a.project.id, folderId: body.toFolderId, fileId: file.id, versionId: v!.id, event: "move", actorId: a.user.id }, (m, e) => req.log.error(e, m));
     return toFileDto(row!, v!, await userNames(db, [v!.uploadedBy]));
   });
 }

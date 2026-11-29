@@ -276,6 +276,11 @@ export interface DocSearchParams {
   ext?: string[];
   /** Attribute name → value (list/date/number exact, text by part). */
   attrs?: Record<string, string>;
+  /**
+   * Naming standard fields read from the file names (#191 B7): field name → codes, e.g.
+   * { Disiplin: ["01"], "Aşama": ["K"] }. Codes of one field are ORed, fields are ANDed.
+   */
+  codes?: Record<string, string[]>;
   /** ISO 19650 state of the folder the file is in. */
   states?: FolderState[];
   /** Suitability codes of the current version ("S2"). */
@@ -320,6 +325,7 @@ export function searchParamsToQuery(p: DocSearchParams): URLSearchParams {
   if (!p.folderId) set("folderIds", csv(p.folderIds));
   set("ext", csv(p.ext));
   for (const [k, v] of Object.entries(p.attrs ?? {})) if (v?.trim()) set(`attr.${k}`, v.trim());
+  for (const [k, v] of Object.entries(p.codes ?? {})) set(`code.${k}`, csv(v?.map((x) => x.trim()).filter(Boolean)));
   set("state", csv(p.states));
   set("suitability", csv(p.suitability));
   set("revision", p.revision?.trim());
@@ -362,6 +368,9 @@ export function searchParamsFromQuery(query: Record<string, string | string[] | 
   const attrs: Record<string, string> = {};
   for (const k of Object.keys(query)) if (k.startsWith("attr.") && k.length > 5 && one(k)) attrs[k.slice(5)] = one(k);
   if (Object.keys(attrs).length) p.attrs = attrs;
+  const codes: Record<string, string[]> = {};
+  for (const k of Object.keys(query)) if (k.startsWith("code.") && k.length > 5 && list(k).length) codes[k.slice(5)] = list(k).slice(0, 50);
+  if (Object.keys(codes).length) p.codes = codes;
   const states = list("state").filter((s): s is FolderState => (SEARCH_STATES as readonly string[]).includes(s));
   if (states.length) p.states = states;
   if (list("suitability").length) p.suitability = list("suitability");
@@ -387,6 +396,7 @@ export function searchFilterCount(p: DocSearchParams): number {
   return (
     (p.ext?.length ? 1 : 0) +
     Object.values(p.attrs ?? {}).filter((v) => v.trim()).length +
+    Object.values(p.codes ?? {}).filter((v) => v.length).length +
     (p.states?.length ? 1 : 0) +
     (p.suitability?.length ? 1 : 0) +
     (p.revision?.trim() ? 1 : 0) +
@@ -404,6 +414,32 @@ export function searchFilterCount(p: DocSearchParams): number {
 export function savedSearchParams(p: DocSearchParams): DocSearchParams {
   const { offset: _o, limit: _l, ...rest } = p;
   return rest;
+}
+
+// ---- Naming standard fields (#191 B7) ------------------------------------------------------
+
+/** One value of a naming field offered as a filter: the code and its label from the standard's list. */
+export interface SearchNameFieldValueDto {
+  code: string;
+  /** Description from the standard's code list ("Kaba İnşaat"); absent for free text / numbers. */
+  label?: string;
+}
+
+/**
+ * A naming standard field the search can filter by (`GET /projects/:pid/search/name-fields`):
+ * fields of the standards used in the project, merged by name. List fields offer the codes of
+ * their lists, text and number fields the values found in names the caller can see.
+ */
+export interface SearchNameFieldDto {
+  name: string;
+  type: "list" | "text" | "number";
+  values: SearchNameFieldValueDto[];
+}
+
+export interface SearchNameFieldsDto {
+  fields: SearchNameFieldDto[];
+  /** Files whose names are still waiting to be read into fields (the index job is running). */
+  pending: number;
 }
 
 // ---- Saved searches -----------------------------------------------------------------------

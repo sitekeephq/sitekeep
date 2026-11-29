@@ -3,16 +3,18 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   shownRoleName,
+  FOLDER_NAMING_MODES,
   PERMISSION_LEVELS,
   can,
   effectivePermission,
   isDowngrade,
   type FolderDto,
+  type FolderNamingMode,
   type GrantDto,
   type Principal,
 } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
-import { FolderTree, projectAccess, requireAction, userNames, type ProjectAccess } from "../../core/security/access.js";
+import { FolderTree, namingModeOf, projectAccess, requireAction, userNames, type ProjectAccess } from "../../core/security/access.js";
 import { audit } from "../../core/platform/audit.js";
 import type { Db } from "../../db/index.js";
 import { companies, fileVersions, files, folderGrants, folders, namingStandards, projectRoles } from "../../db/schema.js";
@@ -21,6 +23,7 @@ import { subjectInTeam } from "../../cde/teams.js";
 import { currentLanguage, msg } from "../../i18n/index.js";
 import { requireProjectCompanies } from "../../projects/companies.js";
 import { toFileDto } from "./mapper.js";
+import { invalidateNameFields } from "./name-fields.js";
 import { virtualFolderDtos } from "../../projects/project-templates.js";
 
 export const folderName = z
@@ -104,6 +107,8 @@ export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
         state: z.enum(["wip", "shared", "published", "archived"]).nullable().optional(),
         stateLabel: z.string().trim().max(80).nullable().optional(),
         namingStandardId: z.string().uuid().nullable().optional(),
+        // #213: inherit | none (no standard here and below, no container standard) | standard (own).
+        namingMode: z.enum(FOLDER_NAMING_MODES).optional(),
         parentId: z.string().uuid().optional(),
         description: z.string().trim().max(500).nullable().optional(),
       })
@@ -126,15 +131,19 @@ export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
         .where(and(eq(namingStandards.id, body.namingStandardId), eq(namingStandards.projectId, a.project.id)));
       if (!std) throw notFound(msg("documents:entities.namingStandard"));
     }
-    const { stateLabel, description, ...rest } = body;
+    const { stateLabel, description, namingMode, namingStandardId, ...rest } = body;
+    const naming = namingUpdate(folder, namingMode, namingStandardId);
     await db
       .update(folders)
       .set({
         ...rest,
+        ...naming,
         ...(stateLabel !== undefined ? { stateLabel: stateLabel || null } : {}),
         ...(description !== undefined ? { description: description || null } : {}),
       })
       .where(eq(folders.id, folder.id));
+    // Another standard applies to the files below (#191 B7): their names are read again.
+    if (Object.keys(body).some((k) => k === "namingStandardId" || k === "namingMode" || k === "parentId")) await invalidateNameFields(db, a.project.id);
     await audit(db, {
       projectId: a.project.id,
       userId: a.user.id,
@@ -143,6 +152,19 @@ export async function folderRoutes(api: FastifyInstance, { db }: AppDeps) {
       targetId: folder.id,
       details: body,
     });
+    if (naming.namingMode !== undefined && (naming.namingMode !== folder.namingMode || naming.namingStandardId !== folder.namingStandardId))
+      await audit(db, {
+        projectId: a.project.id,
+        userId: a.user.id,
+        action: "folder.naming_changed",
+        targetType: "folder",
+        targetId: folder.id,
+        details: {
+          name: folder.name,
+          from: { mode: folder.namingMode, standardId: folder.namingStandardId },
+          to: { mode: naming.namingMode, standardId: naming.namingStandardId ?? null },
+        },
+      });
     const fresh = await FolderTree.load(db, a.project.id);
     return toFolderDto(fresh, a.principal, folder.id);
   });
@@ -380,9 +402,36 @@ export function toFolderDto(tree: FolderTree, principal: Principal, id: string):
     state: f.state,
     stateLabel: f.stateLabel ?? null,
     namingStandardId: f.namingStandardId,
+    namingMode: namingModeOf(f),
     myLevel: perm.level,
     canUpload: perm.canUpload,
     hasChildren: (tree.children.get(id) ?? []).some((c) => tree.visible(principal, c.id)),
     ownerTeamId: f.ownerTeamId ?? null,
   };
+}
+
+type FolderNaming = Pick<typeof folders.$inferSelect, "namingMode" | "namingStandardId">;
+
+/**
+ * Columns for a naming change (#213). `namingMode` decides when given ("none" and "inherit" clear
+ * the folder's own standard, "standard" needs one); without it a standard id keeps the old
+ * meaning: an id = "standard", null = back to "inherit" (a "none" folder stays "none").
+ */
+export function namingUpdate(
+  current: FolderNaming,
+  mode: FolderNamingMode | undefined,
+  standardId: string | null | undefined,
+): Partial<FolderNaming> {
+  if (mode === undefined) {
+    if (standardId === undefined) return {};
+    if (standardId) return { namingMode: "standard", namingStandardId: standardId };
+    return { namingMode: current.namingMode === "none" ? "none" : "inherit", namingStandardId: null };
+  }
+  if (mode === "standard") {
+    const sid = standardId === undefined ? current.namingStandardId : standardId;
+    if (!sid) throw badRequest(msg("documents:errors.namingStandardRequired"));
+    return { namingMode: "standard", namingStandardId: sid };
+  }
+  if (standardId) throw badRequest(msg("documents:errors.namingStandardWithMode", { mode }));
+  return { namingMode: mode, namingStandardId: null };
 }

@@ -62,7 +62,7 @@ docker compose up -d
 ```
 
 `http://sunucunuz:8080` adresini açıp `.env`'deki yönetici hesabıyla girin. HTTPS için önüne bir ters vekil
-(Caddy, nginx, IIS ARR) koyun ve `SECURE_COOKIES=1`, `CDE_TRUST_PROXY=1` ayarlayın.
+(Caddy, nginx, IIS ARR) koyun ve `SECURE_COOKIES=1` ayarlayın ([vekil arkasında istemci IP'si](docs/onprem/reverse-proxy.md)).
 
 İki birimi birlikte yedekleyin: `pgdata` (veritabanı) ve `cdedata` (dosyalar ve model türevleri).
 

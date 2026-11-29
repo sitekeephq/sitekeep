@@ -61,6 +61,13 @@ export interface IndexFile {
    * elements whose quantity sets have neither a volume nor an area.
    */
   meshQ?: Record<string, [number | null, number | null]>;
+  /**
+   * GlobalId → geometry measures of every element with a body (format 2 of `meshQ`): [volume m³ (null:
+   * open mesh or larger than its box), one-side area m², oriented bounding box sides m (longest first) ×3,
+   * axis length m from the IFC geometry, its source ("sweep": extrusion depth / sweep directrix, "axis":
+   * the Axis representation)].
+   */
+  measure?: Record<string, [number | null, number | null, number, number, number, number | null, "sweep" | "axis" | null]>;
 }
 
 /** Index format that "Modele sor" and property-level comparison need. */
@@ -72,8 +79,12 @@ export const OPENINGS_FORMAT = 1;
 /** Shape fingerprint format the version comparison needs (jobs/ifc-worker.ts writes the same number). */
 export const GEOMETRY_FORMAT = 1;
 
-/** Quantities measured from the mesh, for the quantity inventory (jobs/ifc-worker.ts writes the same number). */
-export const MESH_QUANTITIES_FORMAT = 1;
+/**
+ * Quantities measured from the mesh, for the quantity inventory (jobs/ifc-worker.ts writes the same
+ * number). 2: winding repaired and volumes bounded by the oriented box; `measure` for every element.
+ * An index with a lower number is rebuilt once when the Metraj page opens it (ensureOpeningsIndex).
+ */
+export const MESH_QUANTITIES_FORMAT = 2;
 
 const cache = new Map<string, IndexFile>();
 const CACHE_SIZE = 8;

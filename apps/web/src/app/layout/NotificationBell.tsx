@@ -1,19 +1,34 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import type { NotificationDto } from "@sitekeep/shared";
+import type { NotificationDto, NotificationProjectCount } from "@sitekeep/shared";
 import { api, formatDate } from "../../shared/api/api";
 import { LoadingIndicator } from "../../shared/ui/LoadingIndicator";
 
 const POLL_MS = 30_000;
 
-/** Top-bar bell: unread count, polled; the dropdown lists recent notifications (unread first). */
+/** The project a notification belongs to (code, name on hover); nothing for notifications without one. */
+export function NotificationProjectBadge({ n }: { n: Pick<NotificationDto, "projectId" | "projectCode" | "projectName"> }) {
+  const { t } = useTranslation("shell");
+  if (!n.projectId) return null;
+  return (
+    <span className="badge info mono notification-project" title={n.projectName ?? undefined} data-testid="notification-project">
+      {n.projectCode ?? t("notifications.otherProject")}
+    </span>
+  );
+}
+
+/**
+ * Top-bar bell: unread count, polled; the dropdown lists recent notifications (unread first) with
+ * their project, and the projects with unread notifications (each opens the filtered list).
+ */
 export function NotificationBell() {
   const { t } = useTranslation("shell");
   const navigate = useNavigate();
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationDto[] | null>(null);
+  const [byProject, setByProject] = useState<NotificationProjectCount[]>([]);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -33,7 +48,14 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (!open) return;
-    api.notifications().then(setItems, () => setItems([]));
+    api.notifications({ limit: 20 }).then(setItems, () => setItems([]));
+    api.notificationCountByProject().then(
+      (r) => {
+        setUnread(r.unread);
+        setByProject(r.byProject);
+      },
+      () => undefined,
+    );
     const onDown = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
     };
@@ -53,6 +75,7 @@ export function NotificationBell() {
   async function readAll() {
     await api.readAllNotifications().catch(() => undefined);
     setUnread(0);
+    setByProject([]);
     setItems((list) => list?.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })) ?? null);
   }
 
@@ -75,6 +98,22 @@ export function NotificationBell() {
               </button>
             )}
           </div>
+          {byProject.length > 1 && (
+            <div className="bell-projects" data-testid="bell-projects">
+              {byProject.map((c) => (
+                <Link
+                  key={c.projectId ?? "none"}
+                  to={`/notifications?state=unread&project=${c.projectId ?? "none"}`}
+                  onClick={() => setOpen(false)}
+                  title={c.projectName ?? undefined}
+                >
+                  <span className="badge mono">
+                    {c.projectCode ?? t("notifications.filter.noProject")} · {c.unread}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
           {items === null && <LoadingIndicator compact />}
           {items?.length === 0 && <div className="muted small" style={{ padding: 12 }}>{t("notifications.empty")}</div>}
           {items?.map((n) => (
@@ -85,11 +124,23 @@ export function NotificationBell() {
               role="button"
               tabIndex={0}
             >
+              <div className="row wrap" style={{ gap: 6 }}>
+                <NotificationProjectBadge n={n} />
+                <span className="small muted">{formatDate(n.createdAt)}</span>
+              </div>
               <div className="small">{n.title}</div>
               {n.body && <div className="small muted">{n.body}</div>}
-              <div className="small muted">{formatDate(n.createdAt)}</div>
             </div>
           ))}
+          <div className="row" style={{ padding: "8px 12px" }}>
+            <Link to="/notifications" onClick={() => setOpen(false)}>
+              {t("notifications.actions.seeAll")}
+            </Link>
+            <div className="spacer" />
+            <Link to="/notifications?settings=1" onClick={() => setOpen(false)}>
+              {t("notifications.actions.settings")}
+            </Link>
+          </div>
         </div>
       )}
     </div>

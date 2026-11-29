@@ -27,6 +27,7 @@ const name200 = z.string().min(1).max(200);
 const grantSchema = z.object({ slot: z.string().trim().min(1).max(64), level: z.enum(PERMISSION_LEVELS) });
 const settingsShape = {
   naming: z.string().trim().min(1).max(200).optional(),
+  noNaming: z.boolean().optional(),
   attributes: z.array(z.string().trim().min(1).max(100)).max(200).optional(),
   grants: z.array(grantSchema).max(100).optional(),
   gate: z.boolean().optional(),
@@ -314,6 +315,14 @@ export const previewRequestSchema = z.object({
   people: z.array(personSchema).max(PROJECT_SETUP_MAX_PEOPLE).optional(),
   /** People without an account are invited (docs/features/INVITATIONS.md) instead of only reported. */
   invite: z.object({ language: z.enum(INVITATION_LANGUAGES).optional() }).optional(),
+  /**
+   * Values of the modules' set-up steps by step id (SDK 0.23.0, setup-extensions.ts); each module
+   * validates its own. A step of a module that is not on is skipped.
+   */
+  extensions: z
+    .record(z.string().regex(/^[a-z][a-z0-9_.-]{0,63}$/), z.unknown())
+    .refine((v) => Object.keys(v).length <= 20)
+    .optional(),
 });
 
 export const createRequestSchema = previewRequestSchema.extend({

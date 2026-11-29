@@ -31,6 +31,10 @@ const COST_TABLES = [
   "cost_items",
   "cost_rules",
   "poz_mappings",
+  // Cost 0.9.0: takeoff packages and types.
+  "takeoff_packages",
+  "takeoff_types",
+  "takeoff_model_lines",
 ];
 
 async function rows<T>(h: DbHandle, q: ReturnType<typeof sql>): Promise<T[]> {
@@ -45,7 +49,7 @@ describe("Cost migrations", () => {
     const tables = await rows<{ t: string }>(h, sql`select table_name as t from information_schema.tables where table_schema = 'public'`);
     expect(tables.map((r) => r.t)).toEqual(expect.arrayContaining(COST_TABLES));
     const journal = await rows<{ n: number }>(h, sql`select count(*)::int as n from drizzle.__drizzle_migrations_cost`);
-    expect(journal[0]!.n).toBe(7);
+    expect(journal[0]!.n).toBe(9); // Cost 0.10.0: migrations 0000–0008
     // Manage is part of this build: the variation → work key exists.
     const fk = await rows<{ n: number }>(h, sql`select count(*)::int as n from pg_constraint where conname = 'contract_variations_work_id_fkey'`);
     expect(fk[0]!.n).toBe(1);
@@ -65,7 +69,7 @@ describe("Cost migrations", () => {
     h = await openDb(dir);
     handles.push(h);
     const journal = await rows<{ n: number }>(h, sql`select count(*)::int as n from drizzle.__drizzle_migrations_cost`);
-    expect(journal[0]!.n).toBe(7);
+    expect(journal[0]!.n).toBe(9); // Cost 0.10.0: migrations 0000–0008
     const kept = await rows<{ n: number }>(h, sql`select count(*)::int as n from poz_mappings where poz_code = '15.1'`);
     expect(kept[0]!.n).toBe(1);
     const fk = await rows<{ n: number }>(h, sql`select count(*)::int as n from pg_constraint where conname = 'contract_variations_work_id_fkey'`);

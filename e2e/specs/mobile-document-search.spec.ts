@@ -35,6 +35,7 @@ test("iPhone search panel is full width and shows results as cards", async ({ pa
   const results = page.getByTestId("search-results");
   await expect(results.getByTestId("search-count")).toHaveText("1 dosya");
   await expect(results.getByText(`mobil-${tag}.txt`)).toBeVisible();
-  await expect(results.getByTestId("match-name")).toBeVisible();
+  // A name match is the highlight itself; no "Ad" badge makes the card taller.
+  await expect(results.getByTestId("match-name")).toHaveCount(0);
   await assertNoSidewaysScroll(page);
 });

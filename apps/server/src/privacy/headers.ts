@@ -8,6 +8,8 @@
  * HTML pages:     Content-Security-Policy (buildCsp) unless the route set its own (previews,
  *                 markup and compare reports carry stricter sandbox policies).
  *
+ * /sw.js and /manifest.webmanifest: cache-control no-cache (offline app, apps/web/src/offline).
+ *
  * JSON, files and workers get no CSP: the PDF viewer of the browser refuses documents with
  * object-src 'none', and worker scripts have their own policy. In development the Vite server
  * serves the pages (no CSP there); the proxied API answers carry only the common headers.
@@ -80,6 +82,9 @@ function isHttps(req: FastifyRequest, publicUrl: string | null | undefined): boo
   return String(Array.isArray(fwd) ? fwd[0] : (fwd ?? "")).split(",")[0]!.trim().toLowerCase() === "https";
 }
 
+/** Offline app files (apps/web/public): served from the root, never kept by the HTTP cache. */
+export const NO_CACHE_PATHS = new Set(["/sw.js", "/manifest.webmanifest"]);
+
 const isOAuthPath = (url: string) => /^\/(oauth2|oauth)(\/|\?|$)/.test(url);
 
 function setIfMissing(reply: FastifyReply, name: string, value: string) {
@@ -95,6 +100,8 @@ export function registerSecurityHeaders(app: FastifyInstance, opts: SecurityHead
     setIfMissing(reply, "permissions-policy", PERMISSIONS_POLICY);
     if (!isOAuthPath(req.url)) setIfMissing(reply, "cross-origin-opener-policy", "same-origin-allow-popups");
     if (isHttps(req, opts.publicUrl)) setIfMissing(reply, "strict-transport-security", HSTS);
+    // The service worker and the web manifest are checked on every visit (a new release replaces them).
+    if (NO_CACHE_PATHS.has(req.url.split("?")[0]!)) reply.header("cache-control", "no-cache");
     const type = String(reply.getHeader("content-type") ?? "");
     if (/^text\/html/i.test(type) && !reply.hasHeader("content-security-policy")) {
       let origins: string[] = [];

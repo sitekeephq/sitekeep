@@ -1,8 +1,8 @@
 /** Tables for Docs depth (Sprint B): typed attribute definitions and their folder bindings. */
 import { sql } from "drizzle-orm";
-import { boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { AttributeType, DocSearchParams, SavedSearchShareSubject } from "@sitekeep/shared";
-import { folders, projects, users } from "./schema.js";
+import { files, fileVersions, folders, projects, users, works } from "./schema.js";
 
 export const attributeDefinitions = pgTable(
   "attribute_definitions",
@@ -69,4 +69,80 @@ export const savedSearchShares = pgTable(
     subjectId: uuid("subject_id").notNull(),
   },
   (t) => [primaryKey({ columns: [t.searchId, t.subjectType, t.subjectId] }), index("saved_search_shares_subject_idx").on(t.subjectType, t.subjectId)],
+);
+
+/** A member's favourite files ("Favoriler" in Documents), personal. */
+export const fileFavourites = pgTable(
+  "file_favourites",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.fileId] }), index("file_favourites_project_idx").on(t.projectId, t.userId)],
+);
+
+/**
+ * External links to documents (docs/features/DOCUMENT_SHARING.md): a person without an account opens a page with
+ * the token in the address and downloads the listed versions. Only the SHA-256 of the token is stored (the token is
+ * shown once, when the link is made), the optional password is stored hashed, and the link stops working at
+ * `expires_at` or when it is revoked. An external transmittal is one link per recipient, all with the same
+ * `group_id`, so "seen" and "downloaded" are known per recipient.
+ */
+export const shareLinks = pgTable(
+  "share_links",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id"),
+    /** The Works transmittal record this external send belongs to (#207), when there is one. */
+    workId: uuid("work_id").references(() => works.id, { onDelete: "set null" }),
+    kind: text("kind").$type<"link" | "transmittal">().notNull().default("link"),
+    title: text("title").notNull(),
+    message: text("message"),
+    recipientName: text("recipient_name"),
+    recipientEmail: text("recipient_email"),
+    tokenHash: text("token_hash").notNull(),
+    passwordHash: text("password_hash"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedBy: uuid("revoked_by").references(() => users.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    mailedAt: timestamp("mailed_at", { withTimezone: true }),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    seenCount: integer("seen_count").notNull().default(0),
+    downloadCount: integer("download_count").notNull().default(0),
+    lastDownloadAt: timestamp("last_download_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("share_links_token_hash").on(t.tokenHash),
+    index("share_links_project_idx").on(t.projectId, t.createdAt),
+    index("share_links_group_idx").on(t.groupId),
+    index("share_links_work_idx").on(t.workId),
+  ],
+);
+
+/** The file versions a link opens (a link never lists anything else). */
+export const shareLinkItems = pgTable(
+  "share_link_items",
+  {
+    linkId: uuid("link_id")
+      .notNull()
+      .references(() => shareLinks.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => fileVersions.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.linkId, t.versionId] })],
 );

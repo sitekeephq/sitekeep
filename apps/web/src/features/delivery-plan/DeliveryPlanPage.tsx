@@ -22,6 +22,7 @@ import {
 } from "@sitekeep/shared";
 import { useLoad, useProject } from "../../app/context/project";
 import { api } from "../../shared/api/api";
+import { formatDay } from "../../shared/lib/format";
 import { useAsk } from "../../shared/ui/Ask";
 import { Dialog } from "../../shared/ui/Dialog";
 import { Icon } from "../../shared/ui/Icon";
@@ -168,7 +169,7 @@ function Milestones({ plan, reload, setMsg }: { plan: DeliveryPlanDto; reload():
         {plan.milestones.map((m) => (
           <li key={m.id}>
             <strong>{milestoneHeader(m)}</strong>
-            <span className="muted">{m.dueDate ?? t("deliveryPlan.milestones.noDate")}</span>
+            <span className="muted">{m.dueDate ? formatDay(m.dueDate.slice(0, 10)) : t("deliveryPlan.milestones.noDate")}</span>
             {plan.canManage && (
               <>
                 <button type="button" className="ghost" aria-label={t("deliveryPlan.milestones.edit")} onClick={() => setEditing(m)}>
@@ -372,7 +373,7 @@ function DeliverableTable({
                 <th>{t("deliveryPlan.columns.discipline")}</th>
                 <th>{t("deliveryPlan.columns.docType")}</th>
                 {plan.milestones.map((m) => (
-                  <th key={m.id} title={m.dueDate ?? undefined}>
+                  <th key={m.id} title={m.dueDate ? formatDay(m.dueDate.slice(0, 10)) : undefined}>
                     {m.code || m.name}
                   </th>
                 ))}
@@ -396,12 +397,12 @@ function DeliverableTable({
                       {formatPlanTarget(d.targets.find((x) => x.milestoneId === m.id))}
                     </td>
                   ))}
-                  <td className={d.late === "shared" ? "delivery-due-late" : undefined}>{d.dueShared}</td>
-                  <td className={d.late === "published" ? "delivery-due-late" : undefined}>{d.duePublished}</td>
+                  <td className={d.late === "shared" ? "delivery-due-late" : undefined}>{d.dueShared ? formatDay(d.dueShared.slice(0, 10)) : ""}</td>
+                  <td className={d.late === "published" ? "delivery-due-late" : undefined}>{d.duePublished ? formatDay(d.duePublished.slice(0, 10)) : ""}</td>
                   <td>
                     <span className={`badge ${STATUS_TONE[d.status]}`} data-testid="delivery-status">
                       {t(`deliveryPlan.statuses.${d.status}`)}
-                    </span>
+                    </span>{" "}
                     {d.late && (
                       <span className="badge danger delivery-late-badge" data-testid="delivery-late">
                         {t(`deliveryPlan.late.${d.late}`)}

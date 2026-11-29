@@ -48,6 +48,17 @@ export async function projectClosedAt(db: Db, projectId: string): Promise<Date |
   return row?.closedAt ?? null;
 }
 
+/** An archived project (Administration -> Projects) is read-only like a closed one. */
+async function projectReadOnly(db: Db, projectId: string): Promise<"closed" | "archived" | null> {
+  if (!isUuid(projectId)) return null;
+  const [row] = await db.select({ closedAt: projects.closedAt, archived: projects.archived }).from(projects).where(eq(projects.id, projectId));
+  return row?.closedAt ? "closed" : row?.archived ? "archived" : null;
+}
+
+export function projectArchivedError(): HttpError {
+  return new HttpError(403, "project_archived", msg("closeout:errors.projectArchived"));
+}
+
 /** Throws 403 `project_closed` when the project is closed. */
 export async function assertProjectOpen(db: Db, projectId: string): Promise<void> {
   if (await projectClosedAt(db, projectId)) throw projectClosedError();
@@ -60,8 +71,13 @@ export async function enforceProjectOpen(db: Db, req: FastifyRequest): Promise<v
   const pid = (req.params as { pid?: unknown } | undefined)?.pid;
   if (typeof pid !== "string") return;
   const route = req.routeOptions.url ?? "";
-  if (OPEN_WHEN_CLOSED.has(route) || MEMBERS.test(route) || (method === "POST" && READ_ONLY_POSTS.has(route))) return;
-  if (!(await projectClosedAt(db, pid))) return;
+  if (OPEN_WHEN_CLOSED.has(route) || (method === "POST" && READ_ONLY_POSTS.has(route))) return;
+  const state = await projectReadOnly(db, pid);
+  if (!state) return;
+  // A closed project's members and invitations stay editable; an archived project's do not.
+  if (state === "closed" && MEMBERS.test(route)) return;
+  // PATCH /projects/:pid stays open for an archived project: its handler allows only un-archiving.
+  if (state === "archived" && method === "PATCH" && route === "/api/v1/projects/:pid") return;
   // Someone outside the project gets the route's own answer (404): a closed project is not revealed.
   const user = req.user;
   if (!user) return;
@@ -72,5 +88,5 @@ export async function enforceProjectOpen(db: Db, req: FastifyRequest): Promise<v
       .where(and(eq(projectMembers.projectId, pid), eq(projectMembers.userId, user.id)));
     if (!member) return;
   }
-  throw projectClosedError();
+  throw state === "archived" ? projectArchivedError() : projectClosedError();
 }

@@ -22,6 +22,11 @@ searches with the panel's settings.
   (approved, approved with comments, reviewed, revise and resubmit, rejected, in review, not
   reviewed), locked for editing (Office Online lock), and attribute filters added with **+ Öznitelik
   ekle** (list, date and number attributes match exactly, text attributes by part).
+- **İsimlendirme alanları** (naming fields): one row per field of the project's naming standards
+  (Proje, Alan, Disiplin, Doküman Tipi, Aşama…), filled from the file names. List fields offer the
+  codes of the standard with their labels ("01 — Kaba İnşaat"), text and number fields the values
+  found in names the caller can see. Codes picked in one field are ORed, fields ANDed:
+  DİSİPLİN = 01 and AŞAMA = K. Hidden when the project has no naming standard.
 - **Aramayı Kaydet** saves the search under a name.
 
 ## Query language
@@ -83,6 +88,7 @@ The recycle bin scope needs a project administrator (403 otherwise), like the re
 | `folderIds=a,b` | selected folders |
 | `ext=pdf,dwg` | file types |
 | `attr.<name>=<value>` | attribute filter |
+| `code.<field>=01,02` | naming standard field (codes ORed; several fields ANDed) |
 | `state=wip,shared` | ISO 19650 state |
 | `suitability=S2,A1`, `revision=P01*` | codes of the current version |
 | `uploadedBy=<user ids>`, `company=<company ids>` | uploader, uploader's company |
@@ -99,8 +105,30 @@ Saved searches: `GET/POST /projects/:pid/saved-searches`, `PATCH/DELETE …/:id`
 (`{ shares: [{ subjectType: "user" | "company" | "project", subjectId }] }`, project administrators;
 audited as `saved_search.shared`).
 
+Naming fields: `GET /projects/:pid/search/name-fields` → `{ fields: [{ name, type, values: [{ code,
+label? }] }], pending }` (`pending`: visible files whose names are still being read).
+
 MCP / AI tools: **`cde_documents_search`** takes the query and the main filters (folder, content,
-types, attributes, states, suitability, revision, updated range, review result, sort, paging).
+types, attributes, naming fields (`codes`), states, suitability, revision, updated range, review
+result, sort, paging).
+
+## IFC properties
+
+Model elements can be found by a property value across the project's models:
+`GET /api/v1/projects/:pid/search/elements?q=Pset_DoorCommon.FireRating = EI60` (text form; `~` or
+`:` for "contains", e.g. `FireRating ~ EI`), or `?property=…&op==|contains&value=…`; `limit` ≤ 500
+(default 100). The property is the full `Pset.Name` key or the name alone (every set that has it);
+equality ignores case, spaces and dashes and compares numbers by value, like "Modele sor".
+
+- **Scope**: the current versions of the model files (IFC, and formats a module converts to IFC) the
+  caller can see, newest first, at most 50 models: the same folder permissions as the file search.
+- **Index availability**: only element indexes that exist are read. A model without one (still
+  being indexed, or never) is listed in `skipped` with reason `pending`; an index made before
+  properties were kept, with reason `old`. Search never queues indexing.
+- **Answer**: `results` (GlobalId, name, IFC class, storey, the matched property key and value, the
+  model file, folder path and version), `total` (all matches), `truncated`, `models` (searched) and
+  `skipped`.
+- **MCP**: `cde_model_elements_search` (`property`, `op`, `value`, `limit`).
 
 ## How it works
 
@@ -116,6 +144,43 @@ types, attributes, states, suitability, revision, updated range, review result, 
 - PDF text keeps a form feed between pages, which gives the page of a match. PDFs indexed before
   this change show no page until their text is read again.
 
+- Naming fields: `files.name_fields` (jsonb, GIN `jsonb_path_ops`, migration 0072) holds the fields
+  the name gives under the standard of its folder (the folder's own or inherited, else the
+  project's container standard; `{}` when the name follows none). Upload, rename, move, copy and
+  approved review copies write it with the document code. Any other change of the name or folder
+  clears it (trigger `files_name_fields_reset`), and so does a change of a naming standard, of a
+  folder's standard or parent, or of the container standard. The `name_fields_index` job (bulk lane,
+  retryable, idempotent, 500 files per batch) reads the names left; the server queues it at start
+  while any file is not read, which fills existing files. A filter is `name_fields @> {"Disiplin":"01"}`.
+
+## OCR
+
+Scanned PDFs are searchable: pages without a text layer are read with OCR, offline, by the engine of
+[drawing sheets OCR](SHEETS.md#ocr) (tesseract.js with the bundled English and Turkish "best_int"
+models; nothing is downloaded), here the whole page.
+
+- **When**: the text of a PDF version is read at upload (the "text" preview); when pages have no text
+  layer, the `pdf_ocr` job is queued in the bulk lane. Its text goes into the search text at its page,
+  so "s. N" and the excerpt work, and per page into `version_ocr` (migration 0073), so reading the PDF
+  again puts it back without OCR. Results whose excerpt comes from such a page show an **OCR** badge
+  (`ocr: true` in the API and `cde_documents_search`).
+- **Limits per file**: `SITEKEEP_SEARCH_OCR_MAX_PAGES` scanned pages (default 50),
+  `SITEKEEP_SEARCH_OCR_MAX_MB` (default 200; a larger file is skipped) and
+  `SITEKEEP_SEARCH_OCR_MAX_SECONDS` for the whole file (default 900). Pages read before a limit count.
+- **Status** per version (`version_ocr.status`): `queued`, `done`, `partial` (reason `page_limit`,
+  `time_limit` or `page_error`), `skipped` (`too_large`, `disabled`, `unreadable`: password or broken
+  PDF) or `failed` (the error; transient failures are retried by the job queue).
+- **Switches**: `SITEKEEP_SEARCH_OCR=off` on the server, and the installation's OCR switch
+  (Administration → Privacy; `SITEKEEP_SHEETS_OCR=off`). When off, versions are skipped as `disabled`.
+- **Idempotent**: a version already read (done, partial, skipped) is not read again; the job can be
+  retried safely.
+- **Existing PDFs** are not read by themselves. A project administrator starts it:
+  `POST /api/v1/projects/:pid/search/ocr` (audited as `search.ocr_backfill`; `GET` gives the counts
+  per status, the pages read, the switch and the limits), or on the server
+  `DATABASE_URL=… npm run search:ocr-backfill -w @sitekeep/server -- <project code> | --all`. The
+  backfill queues the current PDF versions without an OCR result whose text is missing or has an
+  empty page (at most 5 000 per run; run it again for more).
+
 ### Measured
 
 `npm run perf:search -w @sitekeep/server` (DATABASE_URL = an empty PostgreSQL database) seeds 50 000
@@ -126,10 +191,10 @@ three seconds.
 
 ## Not yet
 
-Fields of the naming standard as filters, OCR of scanned PDFs, one box searching issues, RFIs and
-correspondence, and IFC property search are follow-ups of issue #191.
+One box searching issues, RFIs and correspondence is a follow-up of issue #191. IFC property search
+is not yet in the Ctrl+K box (it joins the project search of #207 once that is merged).
 
 Tests: `apps/server/test/documents/search.test.ts` (also against PostgreSQL with
-`SEARCH_TEST_DATABASE_URL`), `apps/server/test/documents/docs-plus.test.ts`,
+`SEARCH_TEST_DATABASE_URL`), `apps/server/test/documents/search-name-fields.test.ts`, `apps/server/test/documents/element-search.test.ts`, `apps/server/test/documents/search-ocr.test.ts`, `apps/server/test/documents/docs-plus.test.ts`,
 `packages/shared/test/search.test.ts`, `e2e/specs/document-search.spec.ts`,
 `e2e/specs/mobile-document-search.spec.ts`.

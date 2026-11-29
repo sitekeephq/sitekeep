@@ -47,7 +47,8 @@ test("searches with the panel, saves and shares the search, runs it from the fol
   const hit = results.getByTestId("search-hit");
   await expect(hit).toHaveCount(1);
   await expect(hit).toContainText(`e2e-arama-${tag}-tunel.txt`);
-  await expect(hit.getByTestId("match-name")).toBeVisible();
+  // The name match is the highlight itself: only attribute and content matches get a badge.
+  await expect(hit.getByTestId("match-name")).toHaveCount(0);
   await expect(hit.getByTestId("match-content")).toBeVisible();
   await expect(hit.locator(".search-snippet mark").first()).toHaveText(tag);
   await expect(hit.locator(".search-snippet")).toContainText("Tünel kazı raporu");

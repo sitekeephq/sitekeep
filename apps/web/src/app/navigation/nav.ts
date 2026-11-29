@@ -68,7 +68,7 @@ export const WORK_QUICK_FILTERS: { key: string; labelKey: ShellKey; category?: s
 ];
 
 /** Page of a hub view: the works list, or an existing page rendered inside the hub. */
-export type HubPath = "works" | "issues" | "reviews" | "forms";
+export type HubPath = "works" | "issues" | "reviews" | "forms" | "photos";
 
 export interface HubView {
   key: HubViewKey;
@@ -94,6 +94,8 @@ export const HUB_VIEWS: HubView[] = [
   { key: "sorunlar", labelKey: "nav.hubViews.sorunlar", icon: "issues", path: "issues", module: "issues" },
   { key: "incelemeler", labelKey: "nav.hubViews.incelemeler", icon: "reviews", path: "reviews", module: "reviews" },
   { key: "formlar", labelKey: "nav.hubViews.formlar", icon: "forms", path: "forms", module: "forms", webModule: "field" },
+  // Issue photos and image files in one gallery (#207).
+  { key: "fotograflar", labelKey: "nav.hubViews.fotograflar", icon: "files", path: "photos" },
 ];
 
 /** Labels of the hub's own controls. */
@@ -119,7 +121,7 @@ export const MODEL_TABS: { key: "viewer" | "coordination" | "schedule" | "params
 
 export type SettingsTabKey =
   | "uyeler" | "roller" | "moduller" | "konumlar" | "sablon" | "yapay-zeka"
-  | "isimlendirme" | "is-akislari" | "is-tipleri" | "oznitelikler" | "cde" | "aktivite" | "kapanis" | "disa-aktarma" | "sistem-durumu";
+  | "isimlendirme" | "is-akislari" | "otomatik-inceleme" | "is-tipleri" | "sorun-alanlari" | "oznitelikler" | "cde" | "aktivite" | "kapanis" | "disa-aktarma" | "sistem-durumu";
 
 /**
  * Tabs of Proje Ayarları (?sekme=…). Advanced tabs show after "Gelişmiş Ayarları Göster";
@@ -134,7 +136,9 @@ export const SETTINGS_TABS: { key: SettingsTabKey; labelKey: ShellKey; advanced?
   { key: "yapay-zeka", labelKey: "nav.settingsTabs.yapayZeka", everyone: true },
   { key: "isimlendirme", labelKey: "nav.settingsTabs.isimlendirme", advanced: true },
   { key: "is-akislari", labelKey: "nav.settingsTabs.isAkislari", advanced: true },
+  { key: "otomatik-inceleme", labelKey: "nav.settingsTabs.otomatikInceleme", advanced: true },
   { key: "is-tipleri", labelKey: "nav.settingsTabs.isTipleri", advanced: true },
+  { key: "sorun-alanlari", labelKey: "nav.settingsTabs.sorunAlanlari" },
   { key: "oznitelikler", labelKey: "nav.settingsTabs.oznitelikler", advanced: true },
   { key: "cde", labelKey: "nav.settingsTabs.cde", advanced: true },
   { key: "aktivite", labelKey: "nav.settingsTabs.aktivite", advanced: true },

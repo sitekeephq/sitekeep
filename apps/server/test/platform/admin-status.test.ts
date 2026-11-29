@@ -76,6 +76,26 @@ describe("application version", () => {
   });
 });
 
+describe("one running-version presentation (#206)", () => {
+  it("a development build reports no release number but the commit, like Yönetim → Yeni Sürümler", async () => {
+    const before = { v: process.env.SITEKEEP_VERSION, c: process.env.SITEKEEP_SOURCE_COMMIT };
+    delete process.env.SITEKEEP_VERSION;
+    process.env.SITEKEEP_SOURCE_COMMIT = "75ED2A92abcdef";
+    try {
+      const admin = await login("admin@7d.test");
+      const status = (await app.inject({ method: "GET", url: "/api/v1/admin/status", headers: { cookie: admin } })).json();
+      const updates = (await app.inject({ method: "GET", url: "/api/v1/admin/updates", headers: { cookie: admin } })).json();
+      // Not the package.json "0.1.0" any more.
+      expect(status.app).toMatchObject({ version: null, commit: "75ed2a9" });
+      expect(updates.current).toEqual({ version: null, development: true, commit: "75ed2a9" });
+    } finally {
+      for (const [k, v] of [["SITEKEEP_VERSION", before.v], ["SITEKEEP_SOURCE_COMMIT", before.c]] as const)
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+    }
+  });
+});
+
 describe.skipIf(!hasConnect)("GET /admin/forma-sync", () => {
   it("is only for system administrators and shows the real connections (none here), not sample data", async () => {
     const member = await login("uye@7d.test");

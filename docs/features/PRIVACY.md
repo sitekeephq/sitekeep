@@ -19,7 +19,7 @@ In the default installation, the server makes no connections outside the network
 | AI provider (Ollama, vLLM, DeepSeek, Claude…) (`ai:<providerId>`) | When an AI feature is used | Prompt: the question, summaries of related records. Personal data is masked in prompts that leave the network (also for Ollama `:cloud` models on a local address, [below](#ollama-cloud-models-and-ai-gateways)); masked prompts remain personal data. | `yapay_zeka:<sağlayıcı>` |
 | Report model (`AI_BASE_URL`) (`ai:env`) | When the report builder is used | Dataset schema and the request | `yapay_zeka:rapor` |
 | Personal Claude API / Cursor (`ai:personal:anthropic`, `ai:personal:cursor`; AI module) | When a user runs an AI feature with their own key | As for an AI provider | `yapay_zeka:anthropic`, `yapay_zeka:cursor` |
-| Email server (SMTP) (`smtp`) | When an official letter is sent with "Send"; when a person without an account is [invited](INVITATIONS.md) (or the invitation is sent again); when a [security alert](SECURITY_LOG.md#e-mail) is raised and alert recipients are set; when a [workflow notification](WORKFLOW_EMAIL.md) is e-mailed (a step or work item assigned, due soon, overdue, a decision) | Letter text and PDF attachment, recipients; for an invitation: the invited address, the inviter's and the project's name and the single-use link; for a security alert: the alert's name, text and time to the configured addresses, no personal data; for a workflow notification: the title, project code, due date and link of the step or record to the person it concerns | `eposta` (invitations: detail `kind: invitation`; alerts: `kind: security_alert`; workflow: `kind: workflow_notification`, no address) |
+| Email server (SMTP) (`smtp`) | When an official letter is sent with "Send"; when a person without an account is [invited](INVITATIONS.md) (or the invitation is sent again); when a [security alert](SECURITY_LOG.md#e-mail) is raised and alert recipients are set; when documents are sent by link to external recipients with "send by e-mail" ([document sharing](DOCUMENT_SHARING.md)); when a [workflow notification](WORKFLOW_EMAIL.md) is e-mailed (a step or work item assigned, due soon, overdue, a decision) | Letter text and PDF attachment, recipients; for an invitation: the invited address, the inviter's and the project's name and the single-use link; for a security alert: the alert's name, text and time to the configured addresses, no personal data; for a shared-documents mail: the recipient's address, the sender's and the project's name, the title and the link (never the password); for a workflow notification: the title, project code, due date and link of the step or record to the person it concerns | `eposta` (invitations: detail `kind: invitation`; alerts: `kind: security_alert`; workflow: `kind: workflow_notification`, no address; sharing: `kind: share`) |
 | Office editor (ONLYOFFICE / Collabora) (`office:editor`) | Editor settings and opening a file | Server: only the discovery request. The editor fetches the file from the CDE itself over WOPI. | `ofis:onlyoffice`, `ofis:collabora` |
 | Office → PDF converter (ONLYOFFICE, Collabora, Gotenberg) (`office:converter`) | Office file preview | The file to convert | `ofis:<dönüştürücü>` |
 | Sign in with Google (`google`) | When a user chooses Google sign-in | OAuth code to `oauth2.googleapis.com`; the verified email information is then read from `openidconnect.googleapis.com` | `giris:google` — [Sign in with Google](GOOGLE_SIGN_IN.md) |
@@ -27,6 +27,7 @@ In the default installation, the server makes no connections outside the network
 | Licence activation (`license`) | When an administrator activates a licence key, presses "Check Now", and once a day while the licence was activated online | Activation key or licence id, installation id, a random nonce, version and build date, CPU count and RAM size, number of active users; no names, e-mail addresses or project data. Replies are signed; an unsigned reply changes nothing | `lisans` |
 | Update check (`updates`) | **Off until an administrator turns it on** (System Status, one click). Then once a day, and whenever an administrator presses "Check for updates" (that button works while the daily check is off, but never past the connection switch or the kill switch) | One plain `GET` to `api.github.com/repos/sitekeephq/sitekeep/releases/latest` (`SITEKEEP_UPDATE_URL` replaces the address, e.g. a mirror in a closed network). The only identifying text is `User-Agent: SiteKeep/<version>`. Nothing else: no installation id, no counts, no account data, no cookies. SiteKeep reads the release number, link and date; drafts and pre-releases are ignored. Enterprise installations with online licensing also learn the latest version from the licence reply, without this call | `guncelleme` |
 | Autodesk APS / ACC (`autodesk`; Connect module) | When a project administrator sets up the connection and when sync runs | OAuth code and read-only project API requests to `developer.api.autodesk.com`; file content is downloaded from the short-lived signed addresses Autodesk gives. ACC records are brought into the CDE | `entegrasyon:autodesk` |
+| Autodesk: sending from SiteKeep to ACC (`autodesk-push`; Connect module, from 0.7.0) | Only in projects whose project manager turned a SiteKeep → ACC direction on (audited), after each sync and on "Send Now" | New versions of files in the mapped folders whose ISO state the mapping sends (Shared / Published by default; never WIP unless chosen): content, name, revision, suitability, title; issues (title, description, status, due date) and their comments; new RFIs (title, question). To `developer.api.autodesk.com` and the signed S3 upload addresses (`*.amazonaws.com`). Turning it off stops what leaves SiteKeep; bringing from ACC goes on | `entegrasyon:autodesk-gonderim` — [Forma Sync → Two-way](FORMA_SYNC.md#two-way-sync-connect-070) |
 
 **File storage on a bucket** ([object storage](../onprem/object-storage.md): `CDE_STORAGE=s3` or `gcs`) is not in
 this table: a bucket the operator configures as the primary store is where SiteKeep keeps its files, like the
@@ -34,6 +35,11 @@ database server. It is not an external connection in this sense, is not in the E
 logged per request, and **Turn Off All External Connections** does not stop it. The provider (or the operator's own
 MinIO) is a processor to name in the privacy statement; the Privacy Centre summary shows the bucket as the place
 where files are kept. Files reach the browser only through SiteKeep's permission checks, never by a bucket link.
+
+The SMTP server itself is set in Administration → E-mail (SMTP) (or by `CDE_SMTP_URL` / `CDE_SMTP_FROM`, which win and lock
+the screen; see [Docker Compose](../onprem/docker-compose.md#e-mail-smtp)); the on/off switch stays here. A test e-mail from that
+screen goes through this connection too (`eposta`, detail `kind: smtp_test`), so it is refused while the connection is off.
+The SMTP password is stored encrypted and is not part of any log or audit entry.
 
 Switching **Email server (SMTP)** off in External Connections (or the kill switch, for a server outside
 the network) stops invitation e-mails too: the invitation is still created and the inviter gets the
@@ -45,6 +51,7 @@ Inbound connections (the server does not connect out; the client connects to the
 - **MCP server:** clients such as Claude and ChatGPT connect with an access key. They read as much data as the key permits. Access keys are suspended while **Turn Off All External Connections** is on.
 - **AI task queue:** a connected client picks up the prompt of a pending task. The client is an external AI.
 - **OAuth applications (OpenCDE):** an application the user has authorised receives data within the approved scope. OAuth access tokens are suspended while **Turn Off All External Connections** is on.
+- **External document links ([Document sharing](DOCUMENT_SHARING.md)):** a person without an account downloads the files of a link with a random key (stored only as a hash), before it expires. An administrator can switch the feature off; the kill switch suspends it as well. Every download is in the audit log.
 
 Browser side: pages are served with a strict content security policy (CSP). The browser loads no scripts, fonts or images from other sites. The only exception is the address of the configured office editor.
 
@@ -79,7 +86,7 @@ to one.
   disputes and security investigations.
 - **Who sees it:** project administrators (their project's log, CSV) and system administrators (the
   whole log). Other members see a file's history without IP address and user agent.
-- **Behind a reverse proxy** set `CDE_TRUST_PROXY` so the address of the client, not of the proxy, is stored.
+- **Behind a reverse proxy** the proxy must be trusted (`CDE_TRUST_PROXY`; a proxy on the same host is by default) so the address of the client, not of the proxy, is stored ([reverse proxy](../onprem/reverse-proxy.md)).
 - **Retention: 12 months by default.** Privacy Centre → Settings → **Audit Log Personal Data
   Retention (months)** (1 to 120). A daily job deletes the IP address, user agent and e-mail of rows
   older than that and records the count in the log (`audit.personal_expired`). The rows themselves
@@ -174,7 +181,7 @@ When the **Turn Off All External Connections** switch in the Privacy Centre is t
 - **API access keys** (MCP clients, scripts) and **OAuth access tokens** (OpenCDE applications) are
   suspended: requests that use them are refused with `403 access_suspended`. Nothing is deleted; they
   work again when the switch is turned off. Browser sign-ins are not affected.
-- Scheduled Autodesk sync stops.
+- Scheduled Autodesk sync stops, and nothing is sent from SiteKeep to ACC (two-way Forma Sync: file pushes wait as "stopped", record pushes are not made).
 - Administrators see a warning banner at the top of every page.
 
 What it does **not** cover: a local server or gateway that itself forwards requests to the internet

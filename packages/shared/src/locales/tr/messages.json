@@ -51,6 +51,7 @@
   },
   "attributes": {
     "required": "\"{{name}}\" zorunlu.",
+    "notDefined": "\"{{name}}\" bu klasör için tanımlı bir öznitelik değil. Proje yöneticisi serbest öznitelikleri kapattı.",
     "notAnOption": "\"{{name}}\" için \"{{value}}\" geçerli bir seçenek değil. İzinli değerler: {{options}}.",
     "date": "\"{{name}}\" geçerli bir tarih olmalı (YYYY-AA-GG), \"{{value}}\" değil.",
     "number": "\"{{name}}\" sayı olmalı, \"{{value}}\" değil.",
@@ -240,7 +241,7 @@
       "statusNote": "Durum: onaylanınca Kapalı; iade veya retle doldurana dönerse Taslak",
       "outcome": {
         "approved": "Onay",
-        "approved_with_comments": "Notlu Onay",
+        "approved_with_comments": "Şartlı Onay",
         "info": "Görüldü",
         "revise": "İade",
         "rejected": "Ret"
@@ -365,7 +366,7 @@
     "lost_other": "Önceki parametre değişikliği bu versiyonda yok: {{title}} ({{count}} eleman)"
   },
   "privacy": {
-    "statement": "Bu sunucu dışarıya kendiliğinden veri göndermez; telemetri yoktur."
+    "statement": "Bu sunucu kendiliğinden dışarıya veri göndermez ve ürün kullanım verisi (telemetri) toplamaz. Dış yapay zekâ sağlayıcısına veri yalnızca yöneticinin açıkça izin verdiği projelerde ve izin verildiği sürece gider."
   },
   "register": {
     "typeEmpty": "Tür boş.",

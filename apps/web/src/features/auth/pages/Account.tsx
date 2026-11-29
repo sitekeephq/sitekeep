@@ -15,6 +15,7 @@ import { useAsk } from "../../../shared/ui/Ask";
 import { useLabel } from "../../../i18n";
 import { SessionsCard, TwoFactorCard } from "../components/AccountSecurity";
 import { EmailNotificationsCard } from "../components/EmailNotificationsCard";
+import { ProfileCard } from "../components/ProfileCard";
 
 
 export function AccountPage() {
@@ -27,12 +28,7 @@ export function AccountPage() {
   return (
     <div className="page stack" style={{ maxWidth: 820 }}>
       <h1>{t("account.title")}</h1>
-      <div className="card">
-        <div>
-          <strong>{user?.name}</strong>
-        </div>
-        <div className="muted">{user?.email}</div>
-      </div>
+      <ProfileCard />
 
       <EmailNotificationsCard />
 
@@ -274,7 +270,9 @@ function TokensCard() {
         </div>
       )}
       {policy?.mcpEnabled && !!webCapability("ai.ui") /* MCP comes with the AI module */ && (
-        <>
+        <details style={{ marginTop: 16 }} data-testid="developer-commands">
+          <summary style={{ cursor: "pointer", fontWeight: 600 }}>{t("tokens.developers.heading")}</summary>
+          <p className="muted small">{t("tokens.developers.hint")}</p>
           <h3 style={{ marginTop: 16 }}>{t("tokens.connector.heading")}</h3>
           <p className="muted small" style={{ marginTop: 0 }}>
             {t("tokens.connector.description")}
@@ -286,7 +284,7 @@ function TokensCard() {
             {t("tokens.mcp.description")}
           </p>
           <Snippet text={`claude mcp add --transport http sitekeep ${mcpUrl()} --header "Authorization: Bearer <TOKEN>"`} />
-        </>
+        </details>
       )}
     </div>
   );

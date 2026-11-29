@@ -41,7 +41,7 @@ import { cleanFileName } from "../modules/documents/files.js";
 import { newVersionBlocker } from "../files/new-version.js";
 import { HttpError, badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
 import { withParams } from "../oauth/redirect.js";
-import { effectiveDefinitions } from "../modules/documents/attributes.js";
+import { effectiveDefinitions, freeAttributeErrors } from "../modules/documents/attributes.js";
 import { standardForFolder } from "../modules/documents/naming-routes.js";
 import { GATE_MESSAGE, folderGate } from "../workflow/service.js";
 import { checkUpload } from "../cde/guards.js";
@@ -325,6 +325,7 @@ export async function opencdePageRoutes(api: FastifyInstance, deps: ResolvedDeps
     const attrErrors = [
       ...validateAttributes(defs, attributes, { partial: true, lang: requestLanguage(req) }),
       ...(newFiles.length ? validateAttributes(defs.filter((d) => d.required), attributes, { lang: requestLanguage(req) }) : []),
+      ...(newFiles.length ? freeAttributeErrors(a.project, defs, attributes, null, requestLanguage(req)) : []),
     ];
     const uniqueAttrErrors = [...new Set(attrErrors.map((e) => e.message))];
 
@@ -342,7 +343,11 @@ export async function opencdePageRoutes(api: FastifyInstance, deps: ResolvedDeps
       const blocker = await newVersionBlocker(db, tree, a, f, requestLanguage(req));
       if (blocker) push(r.id, blocker);
       const fdefs = await effectiveDefinitions(db, tree, f.folderId);
-      for (const e of validateAttributes(fdefs, attributes, { partial: true, lang: requestLanguage(req) })) push(r.id, e.message);
+      for (const e of [
+        ...validateAttributes(fdefs, attributes, { partial: true, lang: requestLanguage(req) }),
+        ...freeAttributeErrors(a.project, fdefs, attributes, f.attributes, requestLanguage(req)),
+      ])
+        push(r.id, e.message);
       checkCodesIn(f.folderId, [r.id]);
       names.set(r.id, f.name);
       existingFolderId ??= f.folderId;

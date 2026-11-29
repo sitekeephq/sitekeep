@@ -60,6 +60,21 @@ export const RETRYABLE_JOB_KINDS: ReadonlySet<string> = new Set([
   "autodesk_sync",
 ]);
 
+/**
+ * Kinds a module declared retryable when it registered them (SDK 0.23.0: register(kind, handler,
+ * { retryable: true })): its handler is idempotent, so a transient failure is run again like the kinds above.
+ */
+const declaredRetryable = new Set<string>();
+
+export function declareRetryableKind(kind: string): void {
+  declaredRetryable.add(kind);
+}
+
+/** Whether a failed job of this kind may run again (the core's list or a module's declaration). */
+export function isRetryableKind(kind: string): boolean {
+  return RETRYABLE_JOB_KINDS.has(kind) || declaredRetryable.has(kind);
+}
+
 /** Total runs of a job including the first (so two automatic retries). */
 export const MAX_JOB_ATTEMPTS = 3;
 /** Wait before run 2 and run 3. */
@@ -101,7 +116,7 @@ export function classifyJobError(err: unknown): "transient" | "permanent" {
 
 /** After a failed run: run again after `delayMs`, or fail for good. `attempts` counts the run that just failed. */
 export function retryDecision(kind: string, attempts: number, err: unknown): { retry: true; delayMs: number } | { retry: false } {
-  if (!RETRYABLE_JOB_KINDS.has(kind) || attempts >= MAX_JOB_ATTEMPTS || classifyJobError(err) !== "transient") return { retry: false };
+  if (!isRetryableKind(kind) || attempts >= MAX_JOB_ATTEMPTS || classifyJobError(err) !== "transient") return { retry: false };
   const delayMs = JOB_RETRY_BACKOFF_MS[Math.min(attempts, JOB_RETRY_BACKOFF_MS.length) - 1] ?? JOB_RETRY_BACKOFF_MS[JOB_RETRY_BACKOFF_MS.length - 1]!;
   return { retry: true, delayMs };
 }

@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DxfViewer, type LayerInfo } from "dxf-viewer";
-import { layerHiddenByDefault, type CadLayerState } from "@sitekeep/shared";
+import { isLayoutLayer, layerHiddenByDefault, type CadLayerState } from "@sitekeep/shared";
 import { useTranslation } from "react-i18next";
 import * as THREE from "three";
 import notoLatin from "@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff?url";
@@ -27,10 +27,13 @@ import { usePhoneWidth } from "../shared/ui/RecordCards";
 import { robustBounds, type RobustBounds } from "./cad/bounds";
 import { cadMoreItems, type CadMoreKey } from "./cad/cad-phone";
 import { useCadMeasure } from "./cad/CadMeasure";
+import { CAD_MARKUP_TOOLS, useCadMarkup } from "./cad/CadMarkup";
+import { SHAPE_LABEL_KEYS } from "../pdf/shapes";
 import { TOOLS, toolLabel } from "./cad/measure";
 import { scenePoints, type SceneObjectLike } from "./cad/scene-geometry";
 import type { ViewerProps } from "./types";
 import { sceneUrl, sceneWorkerFactory, type CadSource } from "./cad/scene-loader";
+import { applyWipeoutOrder, layoutBounds, patchWipeouts, showLayout } from "./cad/layout-view";
 
 /** Canvas background presets (the only fixed colours of the viewers). */
 const BACKGROUNDS = { dark: "#1f2329", light: "#ffffff" } as const;
@@ -62,11 +65,13 @@ function prefersDark(): boolean {
 }
 
 export default function CadViewer({ projectId, info, source = "dxf", notice = null }: ViewerProps & { source?: CadSource; notice?: string | null }) {
-  const { t } = useTranslation("viewers");
+  const { t } = useTranslation(["viewers", "documents"]);
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<DxfViewer | null>(null);
   const [bg, setBg] = useState<Bg>(() => (prefersDark() ? "dark" : "light"));
   const [modelOnly, setModelOnly] = useState(false);
+  /** Model (-1) or the index of a paper-space layout (drawings rewritten for the viewer, #216). */
+  const [space, setSpace] = useState(-1);
   const [layers, setLayers] = useState<PanelLayer[]>([]);
   const [progress, setProgress] = useState<string | null>(() => t("cad.messages.loading"));
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +86,9 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
   // The prebuilt scene, or the DXF (the original, or the one converted from a DWG).
   const url = source === "scene" ? sceneUrl(projectId, info, modelOnly) : viewersApi.previewUrl(projectId, info.versionId, "dxf");
   const encoding = preview?.meta.encoding ?? "utf-8";
+  const normalized = preview?.meta.cad?.normalize;
+  const sheets = normalized?.layouts ?? [];
+  const sheet = space >= 0 ? (sheets[space] ?? null) : null;
 
   // Create the viewer and load the drawing (again when "model space only" changes).
   useEffect(() => {
@@ -112,6 +120,7 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
       if (d.level !== "info" && /missing fonts/i.test(d.message)) setWarning(t("cad.messages.missingGlyphs"));
     };
     v.Subscribe("viewChanged", onView);
+    patchWipeouts(v);
     v.Subscribe("message", onMessage);
     let states = new Map<string, Partial<CadLayerState>>();
     const factory = source === "scene" ? sceneWorkerFactory() : () => new Worker(new URL("./dxf.worker.ts", import.meta.url), { type: "module" });
@@ -136,12 +145,14 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
         const shown = (l: (typeof all)[number]) => (isolate ? l.name === only : !layerHiddenByDefault(l));
         let hidden = 0;
         for (const l of all)
-          if (!shown(l)) {
+          if (!shown(l) || isLayoutLayer(l.name)) {
             v.ShowLayer(l.name, false);
             hidden++;
           }
-        if (hidden) v.Render();
-        setLayers(all.map((l) => ({ ...l, visible: shown(l) })).sort((a, b) => a.displayName.localeCompare(b.displayName, dataLocale())));
+        if (normalized?.wipeoutBelow) applyWipeoutOrder(v, normalized.wipeoutBelow);
+        if (hidden || normalized) v.Render();
+        // Layout inserts are not drawing layers: the layout picker shows them.
+        setLayers(all.filter((l) => !isLayoutLayer(l.name)).map((l) => ({ ...l, visible: shown(l) })).sort((a, b) => a.displayName.localeCompare(b.displayName, dataLocale())));
       },
       (e: unknown) => {
         if (disposed) return;
@@ -180,6 +191,15 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
 
   const loaded = progress === null && !error && !!viewer.current;
 
+  // A layout takes over the drawing of the scene; back to the model when it changes or closes.
+  const loadedNow = loaded ? viewer.current : null;
+  useEffect(() => {
+    if (!loadedNow || !sheet) return;
+    return showLayout(loadedNow, sheet);
+  }, [loadedNow, sheet]);
+  // Measuring works in model coordinates only.
+  const measurable = loaded && !sheet;
+
   const hiddenLayers = useMemo(
     () =>
       layers
@@ -199,6 +219,8 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
   /** Tümünü Göster: the full extents, stray entities included. */
   const fitAll = () => {
     const v = viewer.current;
+    const lb = v && sheet ? layoutBounds(sheet, v.GetOrigin()) : null;
+    if (v && lb) return v.FitView(lb.minX, lb.maxX, lb.minY, lb.maxY);
     const b = v?.GetBounds();
     if (!v || !b) return;
     const o = v.GetOrigin();
@@ -207,6 +229,7 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
   /** Sığdır: the main body; far-away stray entities (e.g. one at 0,0 in a UTM drawing) are left out. */
   const fit = () => {
     const v = viewer.current;
+    if (sheet) return fitAll();
     const b = v && mainBounds(v);
     if (!v || !b) return fitAll();
     v.FitView(b.minX, b.maxX, b.minY, b.maxY);
@@ -240,7 +263,21 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
         : null,
     [takeoffState?.canEdit, projectId, info.versionId],
   );
-  const m = useCadMeasure({ viewer: viewer.current, host: host.current, loaded, bg, hiddenLayers, dxfUrl: viewersApi.previewUrl(projectId, info.versionId, "dxf"), units, fileName: info.fileName, takeoff });
+  const m = useCadMeasure({ viewer: viewer.current, host: host.current, loaded: measurable, bg, hiddenLayers, dxfUrl: viewersApi.previewUrl(projectId, info.versionId, "dxf"), units, fileName: info.fileName, takeoff });
+
+  // Markups and issue pins (model space; the shared markup store, like the PDF viewer).
+  const mk = useCadMarkup({ projectId, versionId: info.versionId, fileName: info.fileName, version: info.version, viewer: viewer.current, host: host.current, loaded: measurable });
+  const [showMarkups, setShowMarkups] = useState(false);
+  // One tool at a time: a markup tool ends measuring and the other way round.
+  useEffect(() => {
+    if (m.tool) mk.setTool(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m.tool]);
+  const pickMarkupTool = (id: (typeof CAD_MARKUP_TOOLS)[number]["id"]) => {
+    m.setTool(null);
+    mk.setTool(mk.tool === id ? null : id);
+    setShowMarkups(true);
+  };
 
   const setLayer = (name: string, visible: boolean) => {
     viewer.current?.ShowLayer(name, visible);
@@ -288,7 +325,7 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
                 key={tool.key}
                 className={`small${m.tool === tool.key ? " on" : ""}`}
                 aria-pressed={m.tool === tool.key}
-                disabled={!loaded}
+                disabled={!measurable}
                 onClick={() => m.setTool(m.tool === tool.key ? null : tool.key)}
               >
                 {tool.icon} {toolLabel(tool.key)}
@@ -306,21 +343,67 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
             <button className="small" onClick={toggleBg} title={t("cad.toolbar.backgroundHint")}>
               {bg === "dark" ? `☀ ${t("cad.toolbar.actions.lightBackground")}` : `☾ ${t("cad.toolbar.actions.darkBackground")}`}
             </button>
-            <button className={`small${modelOnly ? " on" : ""}`} onClick={() => setModelOnly((x) => !x)} title={t("cad.toolbar.modelOnlyHint")}>
-              {t("cad.toolbar.actions.modelSpaceOnly")}
-            </button>
+            {!normalized && (
+              <button className={`small${modelOnly ? " on" : ""}`} onClick={() => setModelOnly((x) => !x)} title={t("cad.toolbar.modelOnlyHint")}>
+                {t("cad.toolbar.actions.modelSpaceOnly")}
+              </button>
+            )}
           </>
         )}
+        {sheets.length > 0 && (
+          <select
+            className="small cad-space"
+            aria-label={t("cad.toolbar.space")}
+            title={t("cad.toolbar.spaceHint")}
+            value={space}
+            disabled={!loaded}
+            onChange={(e) => {
+              m.setTool(null);
+              setSpace(Number(e.target.value));
+            }}
+          >
+            <option value={-1}>{t("cad.toolbar.model")}</option>
+            {sheets.map((l, i) => (
+              <option key={l.layer} value={i}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {mk.canMarkup && (
+          <>
+            <span className="cad-tool-sep" aria-hidden="true" />
+            {CAD_MARKUP_TOOLS.map((tool) => (
+              <button
+                key={tool.id}
+                className={`small${mk.tool === tool.id ? " on" : ""}`}
+                aria-pressed={mk.tool === tool.id}
+                disabled={!measurable}
+                title={t(SHAPE_LABEL_KEYS[tool.id])}
+                aria-label={t(SHAPE_LABEL_KEYS[tool.id])}
+                onClick={() => pickMarkupTool(tool.id)}
+                data-testid={`cad-markup-${tool.id}`}
+              >
+                <span aria-hidden="true">{tool.icon}</span>
+                {!phone && <> {t(SHAPE_LABEL_KEYS[tool.id])}</>}
+              </button>
+            ))}
+          </>
+        )}
+        <button className={`small${showMarkups ? " on" : ""}`} onClick={() => setShowMarkups((x) => !x)} data-testid="cad-markups-toggle">
+          {t("cad.toolbar.actions.markups", { count: mk.count })}
+        </button>
         <button className={`small${showLayers ? " on" : ""}`} onClick={() => setShowLayers((x) => !x)}>
           {t("cad.toolbar.actions.layers", { count: layers.length })}
         </button>
-        {phone && <MoreMenu items={cadMoreItems({ loaded, tool: m.tool, snap: m.snapOn, bg, modelOnly, count: m.items.length })} onSelect={onMore} />}
+        {phone && <MoreMenu items={cadMoreItems({ loaded: measurable, tool: m.tool, snap: m.snapOn, bg, modelOnly, normalized: !!normalized, count: m.items.length })} onSelect={onMore} />}
       </div>
-      <div className="cad" style={showLayers ? undefined : { gridTemplateColumns: "1fr", gridTemplateRows: "1fr" }}>
+      <div className="cad" style={showLayers || showMarkups ? undefined : { gridTemplateColumns: "1fr", gridTemplateRows: "1fr" }}>
         <div className={`cad-canvas${m.tool ? " measuring" : ""}`}>
           {/* dxf-viewer makes its container position: relative, so it is sized, not inset. */}
           <div ref={host} style={{ width: "100%", height: "100%" }} />
           {m.overlay}
+          {mk.overlay}
           {m.hint}
           {m.panel}
           {(progress || error || warning || notice) && (
@@ -330,8 +413,11 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
             </div>
           )}
         </div>
-        {showLayers && (
+        {(showLayers || showMarkups) && (
           <div className="cad-layers">
+            {showMarkups && mk.panel}
+            {showLayers && (
+            <>
             <input type="search" placeholder={t("cad.layers.placeholder")} value={layerFilter} onChange={(e) => setLayerFilter(e.target.value)} style={{ marginBottom: 6 }} />
             <div className="row" style={{ marginBottom: 6 }}>
               <button className="small" onClick={() => setAll(true)}>
@@ -363,6 +449,8 @@ export default function CadViewer({ projectId, info, source = "dxf", notice = nu
             ))}
             {!layers.length && !progress && <p className="muted small">{t("cad.layers.empty")}</p>}
             {layers.length > 0 && !visibleLayers.length && <p className="muted small">{t("cad.layers.noMatch")}</p>}
+            </>
+            )}
           </div>
         )}
       </div>

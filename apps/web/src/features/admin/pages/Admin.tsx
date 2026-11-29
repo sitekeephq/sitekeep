@@ -1,16 +1,32 @@
 import { useState } from "react";
-import { NO_PROJECT, companyProjectOptions, filterCompaniesByProject } from "../company-projects";
+import { NO_PROJECT, companyGaps, companyProjectOptions, filterCompaniesByProject } from "../company-projects";
+import { CompanyEditDialog } from "./CompanyEditDialog";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { companyCodeInput, usersFinding, type CompanyDto, type GoogleAuthSettings } from "@sitekeep/shared";
+import {
+  MEMBER_PICKER_SCOPES,
+  companyCodeInput,
+  toCsv,
+  usersFinding,
+  type CompanyDto,
+  type GoogleAuthSettings,
+  type InvitationSettings,
+  type MemberPickerScope,
+  type UserDto,
+} from "@sitekeep/shared";
 import { api } from "../../../shared/api/api";
 import { useAuth } from "../../../app/context/auth";
 import { useLoad } from "../../../app/context/project";
 import { useAsk } from "../../../shared/ui/Ask";
 import { Dialog } from "../../../shared/ui/Dialog";
+import { CsvImportDialog } from "../../../shared/ui/CsvImportDialog";
+import { downloadCsv } from "../../../shared/lib/csv-file";
+import { currentIntlLocale } from "../../../i18n";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
 import { webCapability } from "../../../sdk/capabilities";
 import { AdminOfficeSection } from "./AdminOffice";
+import { AdminProjectsSection } from "./AdminProjects";
+import { AdminSmtpSection } from "./AdminSmtp";
 import { AdminOAuthSection } from "./AdminOAuth";
 import { AdminPrivacySection } from "./AdminPrivacy";
 import { AdminStatusSection } from "./AdminStatus";
@@ -19,10 +35,11 @@ import { AdminSecuritySection } from "./AdminSecurity";
 import { AdminSecurityLogSection, SecurityAlertCards } from "./AdminSecurityLog";
 import { securityApi } from "../../../shared/api/api-security";
 import { invitationsApi } from "../../../shared/api/api-invitations";
+import { shareApi } from "../../../shared/api/api-share";
 import { PersonalDataDialog, isAnonymisedUser } from "./AdminDataSubject";
 
-type AdminTab = "users" | "security" | "securityLog" | "ai" | "office" | "oauth" | "privacy" | "status" | "license" | "forma";
-const ALL_ADMIN_TABS: AdminTab[] = ["users", "security", "securityLog", "ai", "office", "oauth", "privacy", "status", "license", "forma"];
+type AdminTab = "users" | "projects" | "security" | "securityLog" | "ai" | "office" | "smtp" | "oauth" | "privacy" | "status" | "license" | "forma";
+const ALL_ADMIN_TABS: AdminTab[] = ["users", "projects", "security", "securityLog", "ai", "office", "smtp", "oauth", "privacy", "status", "license", "forma"];
 /** What a read-only auditor sees (docs/features/SECURITY_LOG.md#auditor). */
 const AUDITOR_TABS: AdminTab[] = ["securityLog", "privacy"];
 
@@ -31,7 +48,7 @@ export function AdminPage() {
   const { user } = useAuth();
   const isAdmin = !!user?.isAdmin;
   // ?tab=privacy opens a tab directly (the "dış bağlantılar kapalı" banner links there).
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const wanted = params.get("tab") as AdminTab | null;
   // "Yapay Zekâ ve MCP" is the AI module's.
   const AdminAiSection = webCapability("ai.ui")?.AdminAiSection;
@@ -40,16 +57,25 @@ export function AdminPage() {
   const ADMIN_TABS = isAdmin
     ? ALL_ADMIN_TABS.filter((k) => (k !== "ai" || !!AdminAiSection) && (k !== "forma" || !!AdminFormaSyncSection))
     : AUDITOR_TABS;
-  const [tab, setTab] = useState<AdminTab>(wanted && ADMIN_TABS.includes(wanted) ? wanted : ADMIN_TABS[0]!);
+  // The tab lives in the URL (?tab=…): a reload, a link and the back button keep it.
+  const tab: AdminTab = wanted && ADMIN_TABS.includes(wanted) ? wanted : ADMIN_TABS[0]!;
+  const setTab = (k: AdminTab) =>
+    setParams(
+      (p) => {
+        if (k === ADMIN_TABS[0]) p.delete("tab");
+        else p.set("tab", k);
+        return p;
+      },
+      { replace: true },
+    );
   /** An alert's "Show Event": the security log filtered to the row that raised it. */
   const [focus, setFocus] = useState<number | null>(null);
   return (
     <div className="page stack">
-      <div className="row wrap">
-        <h1 style={{ margin: 0 }}>{t("title")}</h1>
-        <div className="spacer" />
+      <h1 style={{ margin: 0 }}>{t("title")}</h1>
+      <div className="row admin-tabs" style={{ gap: 6, overflowX: "auto", flexWrap: "nowrap", paddingBottom: 4 }}>
         {ADMIN_TABS.map((k) => (
-          <button key={k} className={tab === k ? "primary" : ""} onClick={() => setTab(k)}>
+          <button key={k} aria-pressed={tab === k} style={{ whiteSpace: "nowrap", flex: "0 0 auto" }} className={tab === k ? "primary" : ""} onClick={() => setTab(k)}>
             {t(`tabs.${k}`)}
           </button>
         ))}
@@ -63,6 +89,8 @@ export function AdminPage() {
       />
       {tab === "users" ? (
         <UsersAndCompanies />
+      ) : tab === "projects" ? (
+        <AdminProjectsSection />
       ) : tab === "security" ? (
         <AdminSecuritySection />
       ) : tab === "securityLog" ? (
@@ -71,6 +99,8 @@ export function AdminPage() {
         <AdminAiSection />
       ) : tab === "office" ? (
         <AdminOfficeSection />
+      ) : tab === "smtp" ? (
+        <AdminSmtpSection />
       ) : tab === "oauth" ? (
         <AdminOAuthSection />
       ) : tab === "privacy" ? (
@@ -86,6 +116,26 @@ export function AdminPage() {
   );
 }
 
+const USER_FILTERS = ["all", "admin", "auditor", "pending", "twoFactor", "neverSignedIn"] as const;
+type UserFilter = (typeof USER_FILTERS)[number];
+
+/** Search (name, e-mail) and filters of the user list; pure, so the list and the CSV export agree. */
+export function filterUsers(users: UserDto[], f: { search: string; filter: UserFilter; companyId: string }): UserDto[] {
+  const q = f.search.trim().toLocaleLowerCase();
+  return users.filter((u) => {
+    if (q && !`${u.name} ${u.email}`.toLocaleLowerCase().includes(q)) return false;
+    if (f.companyId && u.companyId !== f.companyId) return false;
+    switch (f.filter) {
+      case "admin": return u.isAdmin;
+      case "auditor": return !!u.isAuditor;
+      case "pending": return !!u.pending;
+      case "twoFactor": return !!u.twoFactor;
+      case "neverSignedIn": return !u.pending && !u.lastLoginAt;
+      default: return true;
+    }
+  });
+}
+
 function UsersAndCompanies() {
   const { t } = useTranslation(["admin", "common"]);
   const { prompt, confirm } = useAsk();
@@ -97,6 +147,25 @@ function UsersAndCompanies() {
   const companyProjects = companyProjectOptions(companies ?? []);
   const shownCompanies = companies && filterCompaniesByProject(companies, companyProject);
   const [newUser, setNewUser] = useState(false);
+  const [editCompany, setEditCompany] = useState<CompanyDto | null>(null);
+  const gaps = companies && users ? companyGaps(companies, users) : null;
+  const [csvImport, setCsvImport] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
+  const [userFilter, setUserFilter] = useState<UserFilter>("all");
+  const [userCompany, setUserCompany] = useState("");
+  const shownUsers = users && filterUsers(users, { search: userSearch, filter: userFilter, companyId: userCompany });
+  const lastLogin = (u: UserDto) =>
+    u.lastLoginAt ? new Intl.DateTimeFormat(currentIntlLocale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(u.lastLoginAt)) : t("users.neverSignedIn");
+  function exportUsers() {
+    const names = new Map((companies ?? []).map((c) => [c.id, c.name]));
+    downloadCsv(
+      "users.csv",
+      toCsv([
+        [t("common:fields.email"), t("common:fields.name"), t("common:fields.company"), t("users.columns.systemAdmin"), t("users.columns.lastLogin")],
+        ...(shownUsers ?? []).map((u) => [u.email, u.name, u.companyId ? (names.get(u.companyId) ?? "") : "", u.isAdmin ? "1" : "", u.lastLoginAt ?? ""]),
+      ]),
+    );
+  }
   const [personal, setPersonal] = useState<string | null>(null);
   const [company, setCompany] = useState("");
   const [companyCode, setCompanyCode] = useState("");
@@ -118,13 +187,41 @@ function UsersAndCompanies() {
       {msg && <p className="error">{msg}</p>}
       <GoogleDomainCard onError={setMsg} />
       <InvitationSettingsCard onError={setMsg} />
+      <SharingSettingsCard onError={setMsg} />
       <div className="card">
         <div className="row" style={{ marginBottom: 8 }}>
           <h2 style={{ margin: 0 }}>{t("users.title")}</h2>
           <div className="spacer" />
+          <button onClick={exportUsers}>{t("users.actions.exportCsv")}</button>
+          <button onClick={() => setCsvImport(true)}>{t("users.actions.importCsv")}</button>
           <button className="primary" onClick={() => setNewUser(true)}>
             {t("users.actions.add")}
           </button>
+        </div>
+        <div className="row wrap" style={{ marginBottom: 8 }}>
+          <input
+            type="search"
+            style={{ flex: 1, minWidth: 200 }}
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            placeholder={t("users.search")}
+            aria-label={t("users.search")}
+          />
+          <select value={userFilter} onChange={(e) => setUserFilter(e.target.value as UserFilter)} aria-label={t("users.filter.label")}>
+            {USER_FILTERS.map((f) => (
+              <option key={f} value={f}>
+                {t(`users.filter.${f}`)}
+              </option>
+            ))}
+          </select>
+          <select value={userCompany} onChange={(e) => setUserCompany(e.target.value)} aria-label={t("users.filter.company")}>
+            <option value="">{t("users.filter.company")}</option>
+            {companies?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
         </div>
         <table className="phone-cards">
           <thead>
@@ -133,11 +230,12 @@ function UsersAndCompanies() {
               <th>{t("common:fields.email")}</th>
               <th>{t("common:fields.company")}</th>
               <th style={{ width: 130 }}>{t("users.columns.systemAdmin")}</th>
+              <th style={{ width: 150 }}>{t("users.columns.lastLogin")}</th>
               <th style={{ width: 230 }} />
             </tr>
           </thead>
           <tbody>
-            {users?.map((u) => (
+            {shownUsers?.map((u) => (
               <tr key={u.id}>
                 <td className="pc-title">
                   {u.name}
@@ -155,8 +253,21 @@ function UsersAndCompanies() {
                 <td className="muted">{u.email}</td>
                 <td data-label={t("common:fields.company")}>
                   <select
+                    style={{ minWidth: 220 }}
                     value={u.companyId ?? ""}
-                    onChange={(e) => void act(() => api.updateUser(u.id, { companyId: e.target.value || null }))}
+                    aria-label={t("users.companyOf", { name: u.name })}
+                    onChange={(e) => {
+                      const next = e.target.value || null;
+                      const nextName = companies?.find((c) => c.id === next)?.name ?? t("common:dash");
+                      // A firm change moves what the person sees in every project: ask first (the select snaps back until confirmed).
+                      void confirm({
+                        title: t("users.companyChange.title"),
+                        message: t("users.companyChange.message", { name: u.name, company: nextName }),
+                        confirmLabel: t("common:actions.save"),
+                      }).then((ok) => {
+                        if (ok) void act(() => api.updateUser(u.id, { companyId: next }));
+                      });
+                    }}
                   >
                     <option value="">{t("common:dash")}</option>
                     {companies?.map((c) => (
@@ -178,6 +289,9 @@ function UsersAndCompanies() {
                       {t("users.twoFactorBadge")}
                     </span>
                   )}
+                </td>
+                <td className="muted small" data-label={t("users.columns.lastLogin")}>
+                  {lastLogin(u)}
                 </td>
                 <td className="row pc-actions">
                   {!isAnonymisedUser(u) && (
@@ -205,14 +319,20 @@ function UsersAndCompanies() {
                       {u.isAdmin ? t("users.actions.revokeAdmin") : t("users.actions.makeAdmin")}
                     </button>
                   )}
-                  {!u.pending && !isAnonymisedUser(u) && (
-                    <button className="small" onClick={() => void act(() => api.updateUser(u.id, { isAuditor: !u.isAuditor }))}>
+                  {!isAnonymisedUser(u) && (
+                    <button
+                      className="small"
+                      disabled={u.pending}
+                      title={u.pending ? t("users.pendingHint") : undefined}
+                      onClick={() => void act(() => api.updateUser(u.id, { isAuditor: !u.isAuditor }))}
+                    >
                       {u.isAuditor ? t("users.actions.revokeAuditor") : t("users.actions.makeAuditor")}
                     </button>
                   )}
-                  {!u.pending && (
                     <button
                       className="small"
+                      disabled={u.pending}
+                      title={u.pending ? t("users.pendingHint") : undefined}
                       onClick={() =>
                         void confirm({
                           title: t("users.actions.endSessions"),
@@ -226,7 +346,6 @@ function UsersAndCompanies() {
                     >
                       {t("users.actions.endSessions")}
                     </button>
-                  )}
                   {u.twoFactor && (
                     <button
                       className="small danger"
@@ -263,6 +382,16 @@ function UsersAndCompanies() {
         <p className="muted small" style={{ marginTop: 0 }}>
           {t("companies.help")}
         </p>
+        {gaps && (gaps.withoutCode.length > 0 || gaps.peopleWithoutCompany > 0) && (
+          <div className="notice" role="status" data-testid="company-gaps" style={{ marginBottom: 8 }}>
+            {gaps.withoutCode.length > 0 && (
+              <p style={{ margin: 0 }}>
+                {t("companies.gaps.withoutCode", { count: gaps.withoutCode.length, names: gaps.withoutCode.slice(0, 5).map((c) => c.name).join(", ") })}
+              </p>
+            )}
+            {gaps.peopleWithoutCompany > 0 && <p style={{ margin: 0 }}>{t("companies.gaps.peopleWithoutCompany", { count: gaps.peopleWithoutCompany })}</p>}
+          </div>
+        )}
         <label className="row" style={{ gap: 8, marginBottom: 8 }}>
           <span className="small">{t("companies.projectFilter.label")}</span>
           <select value={companyProject} onChange={(e) => setCompanyProject(e.target.value)} style={{ width: "auto" }}>
@@ -284,38 +413,32 @@ function UsersAndCompanies() {
               <th style={{ minWidth: 200 }}>{t("common:fields.email")}</th>
               <th style={{ width: 80 }}>{t("companies.columns.people")}</th>
               <th style={{ minWidth: 140 }}>{t("companies.columns.projects")}</th>
+              <th style={{ width: 90 }} aria-label={t("companies.columns.actions")} />
             </tr>
           </thead>
           <tbody>
             {shownCompanies?.map((c) => (
-              <tr key={c.id}>
+              <tr key={c.id} data-testid={`company-${c.name}`}>
                 <td className="pc-title">{c.name}</td>
                 <td data-label={t("companies.columns.shortCode")}>
-                  <CompanyCodeInput key={c.code ?? ""} company={c} onSave={(code) => act(() => api.updateCompany(c.id, { code }))} />
+                  {c.code ?? <span className="badge warn">{t("companies.gaps.noCodeBadge")}</span>}
                 </td>
-                <td data-label={t("companies.columns.address")}>
-                  <CompanyTextInput
-                    key={`a:${c.address ?? ""}`}
-                    value={c.address ?? ""}
-                    multiline
-                    label={t("companies.fields.addressOf", { name: c.name })}
-                    onSave={(address) => act(() => api.updateCompany(c.id, { address: address || null }))}
-                  />
+                <td className="small" data-label={t("companies.columns.address")} style={{ whiteSpace: "pre-line" }}>
+                  {c.address || <span className="muted">{t("common:dash")}</span>}
                 </td>
-                <td data-label={t("common:fields.email")}>
-                  <CompanyTextInput
-                    key={`e:${c.email ?? ""}`}
-                    value={c.email ?? ""}
-                    type="email"
-                    label={t("companies.fields.emailOf", { name: c.name })}
-                    onSave={(email) => act(() => api.updateCompany(c.id, { email: email || null }))}
-                  />
+                <td className="small" data-label={t("common:fields.email")}>
+                  {c.email || <span className="muted">{t("common:dash")}</span>}
                 </td>
                 <td className="pc-inline" data-label={t("companies.columns.people")}>
                   {users?.filter((u) => u.companyId === c.id).length ?? 0}
                 </td>
                 <td className="small" data-label={t("companies.columns.projects")} title={c.projects?.map((p) => `${p.code} · ${p.name}`).join("\n")}>
                   {c.projects?.length ? c.projects.map((p) => p.code).join(", ") : <span className="muted">{t("companies.projectFilter.none")}</span>}
+                </td>
+                <td className="pc-actions">
+                  <button className="small" onClick={() => setEditCompany(c)} aria-label={t("companies.edit.label", { name: c.name })}>
+                    {t("common:actions.edit")}
+                  </button>
                 </td>
               </tr>
             ))}
@@ -345,7 +468,68 @@ function UsersAndCompanies() {
           <button>{t("common:actions.add")}</button>
         </form>
       </div>
+      {csvImport && (
+        <CsvImportDialog
+          title={t("users.csv.title")}
+          hint={t("users.csv.hint")}
+          actionLabel={(n) => t("users.csv.action", { count: n })}
+          options={{ companies: companies ?? [], roles: [], requirePassword: true }}
+          onRun={async (row) => {
+            await api.createUser({ email: row.email, name: row.name || row.email.split("@")[0]!, password: row.password, companyId: row.companyId, isAdmin: false, mustChangePassword: true });
+            reload();
+          }}
+          onClose={() => setCsvImport(false)}
+        />
+      )}
       {newUser && <NewUserDialog companies={companies ?? []} onClose={() => setNewUser(false)} onCreated={reload} />}
+      {editCompany && (
+        <CompanyEditDialog
+          company={editCompany}
+          onClose={() => setEditCompany(null)}
+          onSaved={() => {
+            reloadCompanies();
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** External document links (docs/features/DOCUMENT_SHARING.md): the switch for the whole installation and the longest life of a link. */
+function SharingSettingsCard({ onError }: { onError(message: string | null): void }) {
+  const { t } = useTranslation(["admin", "common"]);
+  const { data, reload } = useLoad(() => shareApi.adminSettings(), []);
+  const [busy, setBusy] = useState(false);
+  if (!data) return null;
+  const save = (body: { externalLinksEnabled?: boolean; maxDays?: number }) => {
+    setBusy(true);
+    onError(null);
+    shareApi
+      .updateAdminSettings(body)
+      .then(reload, (err: Error) => onError(err.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="card" data-testid="sharing-settings">
+      <h2 style={{ margin: 0 }}>{t("sharing.title")}</h2>
+      <p className="muted small" style={{ margin: "6px 0 8px" }}>
+        {t("sharing.description")}
+      </p>
+      <label className="row" style={{ color: "var(--text)", fontSize: 13, margin: 0 }}>
+        <input type="checkbox" style={{ width: "auto" }} checked={data.externalLinksEnabled} disabled={busy} onChange={(e) => save({ externalLinksEnabled: e.target.checked })} />{" "}
+        {t("sharing.enabled")}
+      </label>
+      <label className="row" style={{ color: "var(--text)", fontSize: 13, margin: "8px 0 0" }}>
+        {t("sharing.maxDays")}
+        <select style={{ width: "auto" }} value={data.maxDays} disabled={busy} onChange={(e) => save({ maxDays: Number(e.target.value) })}>
+          {[7, 14, 30, 90, 180, 365].map((d) => (
+            <option key={d} value={d}>
+              {t("sharing.days", { count: d })}
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
   );
 }
@@ -356,6 +540,14 @@ function InvitationSettingsCard({ onError }: { onError(message: string | null): 
   const { data, reload } = useLoad(() => invitationsApi.settings(), []);
   const [busy, setBusy] = useState(false);
   if (!data) return null;
+  const save = (change: Partial<InvitationSettings>) => {
+    setBusy(true);
+    onError(null);
+    invitationsApi
+      .updateSettings(change)
+      .then(reload, (err: Error) => onError(err.message))
+      .finally(() => setBusy(false));
+  };
   return (
     <div className="card" data-testid="invitation-settings">
       <h2 style={{ margin: 0 }}>{t("invitations.title")}</h2>
@@ -368,94 +560,28 @@ function InvitationSettingsCard({ onError }: { onError(message: string | null): 
           style={{ width: "auto" }}
           checked={data.projectAdminsMayInvite}
           disabled={busy}
-          onChange={(e) => {
-            const next = { projectAdminsMayInvite: e.target.checked };
-            setBusy(true);
-            onError(null);
-            invitationsApi
-              .updateSettings(next)
-              .then(reload, (err: Error) => onError(err.message))
-              .finally(() => setBusy(false));
-          }}
+          onChange={(e) => save({ projectAdminsMayInvite: e.target.checked })}
         />{" "}
         {t("invitations.projectAdmins")}
       </label>
+      <h3 style={{ margin: "14px 0 0", fontSize: 14 }}>{t("invitations.pickerScope.title")}</h3>
+      <p className="muted small" style={{ margin: "4px 0 6px" }}>
+        {t("invitations.pickerScope.help")}
+      </p>
+      <select
+        data-testid="member-picker-scope"
+        value={data.memberPickerScope}
+        disabled={busy}
+        aria-label={t("invitations.pickerScope.title")}
+        onChange={(e) => save({ memberPickerScope: e.target.value as MemberPickerScope })}
+      >
+        {MEMBER_PICKER_SCOPES.map((scope) => (
+          <option key={scope} value={scope}>
+            {t(`invitations.pickerScope.options.${scope}`)}
+          </option>
+        ))}
+      </select>
     </div>
-  );
-}
-
-/** Inline code editor; saves on Enter or when leaving the field, Escape restores. */
-function CompanyCodeInput({ company, onSave }: { company: CompanyDto; onSave(code: string | null): Promise<void> }) {
-  const { t } = useTranslation(["admin", "common"]);
-  const [value, setValue] = useState(company.code ?? "");
-  const save = () => {
-    if (value !== (company.code ?? "")) void onSave(value || null);
-  };
-  return (
-    <input
-      value={value}
-      maxLength={8}
-      placeholder={t("common:dash")}
-      aria-label={t("companies.aria.shortCode", { name: company.name })}
-      onChange={(e) => setValue(companyCodeInput(e.target.value))}
-      onBlur={save}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          save();
-        }
-        if (e.key === "Escape") setValue(company.code ?? "");
-      }}
-    />
-  );
-}
-
-/** Inline address / e-mail editor; saves when leaving the field (Enter saves a single-line field), Escape restores. */
-function CompanyTextInput({
-  value: initial,
-  label,
-  multiline,
-  type = "text",
-  onSave,
-}: {
-  value: string;
-  label: string;
-  multiline?: boolean;
-  type?: string;
-  onSave(v: string): Promise<void>;
-}) {
-  const { t } = useTranslation("common");
-  const [value, setValue] = useState(initial);
-  const save = () => {
-    if (value.trim() !== initial) void onSave(value.trim());
-  };
-  const common = {
-    value,
-    placeholder: t("dash"),
-    "aria-label": label,
-    onBlur: save,
-  };
-  return multiline ? (
-    <textarea
-      {...common}
-      rows={1}
-      style={{ minHeight: 30, resize: "vertical" }}
-      onChange={(e) => setValue(e.target.value)}
-      onKeyDown={(e) => e.key === "Escape" && setValue(initial)}
-    />
-  ) : (
-    <input
-      {...common}
-      type={type}
-      onChange={(e) => setValue(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          save();
-        }
-        if (e.key === "Escape") setValue(initial);
-      }}
-    />
   );
 }
 

@@ -1,0 +1,34 @@
+{
+  "entities": {
+    "asset": "Varlık",
+    "location": "Konum",
+    "document": "Doküman"
+  },
+  "errors": {
+    "codeInUse": "Bu projede {{code}} kodlu bir varlık zaten var.",
+    "editRole": "Varlığı yalnız oluşturan kişi ve proje yöneticileri değiştirip silebilir.",
+    "warrantyBeforeInstall": "Garanti bitişi montaj tarihinden önce olamaz."
+  },
+  "status": {
+    "planned": "Planlandı",
+    "installed": "Monte Edildi",
+    "in_service": "Kullanımda",
+    "out_of_service": "Devre Dışı",
+    "removed": "Söküldü"
+  },
+  "csv": {
+    "code": "Kod",
+    "name": "Ad",
+    "category": "Kategori",
+    "status": "Durum",
+    "location": "Konum",
+    "modelGuid": "Model elemanı (GlobalId)",
+    "manufacturer": "Üretici",
+    "modelNo": "Model",
+    "serialNo": "Seri no",
+    "installedOn": "Montaj tarihi",
+    "warrantyUntil": "Garanti bitişi",
+    "documents": "Dokümanlar",
+    "notes": "Notlar"
+  }
+}

@@ -13,7 +13,9 @@ import { badRequest, conflict, forbidden, notFound } from "../core/platform/http
 import { companyUsedInProject, linkProjectCompanies, listProjectCompanies, projectCompanyIds, requireProjectCompanies } from "./companies.js";
 import { msg, tReq } from "../i18n/index.js";
 import { projectModules } from "./modules.js";
+import { MEMBER_CANDIDATES_MAX, memberCandidates } from "./member-candidates.js";
 import { toProjectDto } from "./dto.js";
+import { projectArchivedError } from "../closeout/closed.js";
 import { assertProjectCodeFree } from "./project-templates.js";
 import { ensureDefaultProjectRoles, ensureProjectAdminsHoldAdminRole } from "../core/security/default-roles.js";
 
@@ -97,7 +99,7 @@ export async function projectRoutes(api: FastifyInstance, { db }: AppDeps) {
 
   api.get<{ Params: { pid: string } }>("/projects/:pid", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
-    return toProjectDto(a.project, a.isProjectAdmin);
+    return toProjectDto(a.project, a.isProjectAdmin, a.principal.roleIds ?? []);
   });
 
   api.patch<{ Params: { pid: string } }>("/projects/:pid", async (req) => {
@@ -110,9 +112,16 @@ export async function projectRoutes(api: FastifyInstance, { db }: AppDeps) {
         archived: z.boolean().optional(),
       })
       .parse(req.body);
+    // An archived project is read-only: only un-archiving (Administration -> Projects) is accepted.
+    if (a.project.archived && Object.keys(body).some((k) => k !== "archived")) throw projectArchivedError();
     if (body.archived === false && a.project.archived) await assertProjectCodeFree(db, a.project.code, a.project.id);
     const [p] = await db.update(projects).set(body).where(eq(projects.id, a.project.id)).returning();
-    await audit(db, { projectId: a.project.id, userId: a.user.id, action: "project.updated", details: body });
+    await audit(db, {
+      projectId: a.project.id,
+      userId: a.user.id,
+      action: body.archived === undefined || Object.keys(body).length > 1 ? "project.updated" : body.archived ? "project.archived" : "project.unarchived",
+      details: body,
+    });
     return toProjectDto(p!, true);
   });
 
@@ -247,6 +256,20 @@ export async function projectRoutes(api: FastifyInstance, { db }: AppDeps) {
       .orderBy(asc(users.name));
     const links = await db.select().from(memberRoles).where(eq(memberRoles.projectId, a.project.id));
     return rows.map((r) => ({ ...r, roleIds: links.filter((l) => l.userId === r.userId).map((l) => l.roleId) }));
+  });
+
+  /**
+   * People the caller may pick when adding members (member-candidates.ts): project administrators
+   * only; the system setting decides the scope, system administrators see everyone. `q` searches
+   * name and e-mail within that scope, `limit` ≤ 200.
+   */
+  api.get<{ Params: { pid: string }; Querystring: { q?: string; limit?: string } }>("/projects/:pid/member-candidates", async (req) => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    requireProjectAdmin(a);
+    const query = z
+      .object({ q: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(MEMBER_CANDIDATES_MAX).optional() })
+      .parse(req.query);
+    return memberCandidates(db, a.user, a.project.id, query);
   });
 
   api.post<{ Params: { pid: string } }>("/projects/:pid/members", async (req) => {

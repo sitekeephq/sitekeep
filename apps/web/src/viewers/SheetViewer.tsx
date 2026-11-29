@@ -50,7 +50,7 @@ export default function SheetViewer({ projectId, info, onRequest }: ViewerProps)
     };
   }, [projectId, info.versionId]);
 
-  const pdfLink = `/projects/${projectId}/view/${info.versionId}`;
+  const pdfLink = `/projects/${projectId}/open/${info.versionId}?as=pdf`;
   const extra = data && (
     <>
       <SheetPrint sheets={data.sheets} index={index} fileName={info.fileName} pdfLink={officePdfAction(info) === "open" ? pdfLink : null} />

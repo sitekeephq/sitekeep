@@ -186,7 +186,7 @@ function DocumentBody({ projectId, info, onRequest }: ViewerProps) {
   };
 
   const pdfReady = officePdfAction(info) === "open";
-  const pdfLink = `/projects/${projectId}/view/${info.versionId}`;
+  const pdfLink = `/projects/${projectId}/open/${info.versionId}?as=pdf`;
   return (
     <>
       <div className="vw-tool">

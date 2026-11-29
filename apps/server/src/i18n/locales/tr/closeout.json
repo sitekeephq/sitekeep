@@ -13,7 +13,8 @@
     "archiveFirst": "Projeyi kapatmadan önce eksiksiz bir kapanış arşivi (eksik ya da değişmiş dosya olmadan) oluşturun.",
     "alreadyClosed": "Proje zaten kapalı.",
     "notClosed": "Proje kapalı değil.",
-    "reopenAdminOnly": "Kapalı bir projeyi yalnız sistem yöneticisi yeniden açabilir."
+    "reopenAdminOnly": "Kapalı bir projeyi yalnız sistem yöneticisi yeniden açabilir.",
+    "projectArchived": "Bu proje arşivlenmiş (salt okunur). Sistem yöneticisi Yönetim → Projeler bölümünden geri alabilir."
   },
   "manifestCsv": {
     "yes": "evet",

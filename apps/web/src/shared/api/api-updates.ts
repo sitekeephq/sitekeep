@@ -7,7 +7,7 @@ export interface UpdatesDto {
   /** The one-time "Check for new versions automatically?" card was answered. */
   promptDismissed: boolean;
   /** version null: a development build (no release number). */
-  current: { version: string | null; development: boolean };
+  current: { version: string | null; development: boolean; commit: string | null };
   latest: { version: string; url: string | null; publishedAt: string | null; source: "github" | "licence" } | null;
   updateAvailable: boolean;
   lastCheckAt: string | null;

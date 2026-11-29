@@ -83,7 +83,9 @@
     "aiBadTranslation": "The model did not return a valid translation.",
     "fileTooLarge": "The file is larger than the {{mb}} MB limit.",
     "invalidFileName": "Invalid file name.",
-    "invalidStatusFor": "\"{{status}}\" is not a status of the work type {{type}}. Valid statuses: {{allowed}}."
+    "invalidStatusFor": "\"{{status}}\" is not a status of the work type {{type}}. Valid statuses: {{allowed}}.",
+    "peopleOnlyRfiSubmittal": "Co-reviewers and watchers apply to RFIs and submittals only.",
+    "personNotMember": "Everyone named must be a member of the project."
   },
   "intake": {
     "wordUnreadable": "The Word file could not be read.",
@@ -117,12 +119,14 @@
     "link": "Link",
     "workType": "Work type",
     "file": "File",
-    "template": "Template"
+    "template": "Template",
+    "markup": "Markup"
   },
   "links": {
     "missing": "(not found)",
     "review": "Review #{{number}} {{name}}",
-    "issue": "Issue #{{number}} {{title}}"
+    "issue": "Issue #{{number}} {{title}}",
+    "markup": "Sheet pin: {{file}}, page {{page}}"
   },
   "notifications": {
     "transmittalDraftReady": "Transmittal draft ready: {{number}}",
@@ -133,7 +137,11 @@
     "stepAssigned": "{{number}} \"{{title}}\": the \"{{step}}\" step has been assigned to you",
     "due": "Due: {{date}}",
     "stepOverdue": "{{number}}: the \"{{step}}\" step is overdue",
-    "stepDueSoon": "{{number}}: the \"{{step}}\" step is due soon"
+    "stepDueSoon": "{{number}}: the \"{{step}}\" step is due soon",
+    "infoSubmitted": "{{number}} \"{{title}}\": submitted for an answer (copy)",
+    "infoDecided": "{{number}} \"{{title}}\": answered (copy)",
+    "decided": "{{number}} \"{{title}}\": {{outcome}}",
+    "sent": "{{type}}: {{number}} \"{{title}}\""
   },
   "coverPdf": {
     "subject": "Transmittal: {{title}}",
@@ -191,5 +199,21 @@
   "ai": {
     "valueNotInList": "The value suggested for \"{{field}}\" is not in the list: {{value}}",
     "fieldRequired": "\"{{field}}\" must be filled in."
+  },
+  "export": {
+    "fileName": "works",
+    "sheet": "Works",
+    "columns": {
+      "number": "Number",
+      "title": "Title",
+      "type": "Type",
+      "status": "Status",
+      "from": "From",
+      "to": "To",
+      "ball": "Next party",
+      "assignee": "Responsible",
+      "dueDate": "Due date",
+      "created": "Created"
+    }
   }
 }

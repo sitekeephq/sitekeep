@@ -44,6 +44,9 @@ export interface FormSummary {
   /** Fill round: > 1 after the form came back to its filler. */
   round: number;
   updatedAt: Date;
+  /** Assigned forms (Field 0.8.0): the due date (YYYY-MM-DD) and who fills the form. */
+  dueDate?: string | null;
+  assigneeUserId?: string | null;
 }
 
 /**
@@ -93,7 +96,7 @@ export interface Capabilities {
   "field.forms": {
     /** Forms of a project (all, or the given ids); without a project, the given ids anywhere. */
     list(db: Db, q: { projectId?: string; ids?: string[] }): Promise<FormSummary[]>;
-    /** The user's drafts in a project, newest first. */
+    /** The user's drafts in a project (made by them, or assigned to them), newest first. */
     drafts(db: Db, projectId: string, userId: string, limit: number): Promise<FormSummary[]>;
     link(projectId: string, formId: string): string;
   };

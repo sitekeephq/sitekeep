@@ -27,7 +27,7 @@ import {
   workflowInstances,
   works,
 } from "../db/schema.js";
-import { FolderTree, type ProjectAccess } from "../core/security/access.js";
+import { FolderTree, namingModeOf, type ProjectAccess } from "../core/security/access.js";
 import { cdeStateOf } from "../cde/state.js";
 import { chunks, folderPathOf, pickFolders, planVersions, type PlannedEntry } from "../closeout/collect.js";
 import { projectTypes, viewerOf } from "../works/work-core.js";
@@ -128,6 +128,7 @@ export async function foldersPart(db: Db, tree: FolderTree, v: ExportViewer): Pr
       cdeState: cdeStateOf(tree, f.id),
       stateLabel: f.stateLabel,
       namingStandardId: f.namingStandardId,
+      namingMode: namingModeOf(f),
       ownerTeamId: f.ownerTeamId,
       requireApprovedReview: settings.get(f.id) ?? false,
       createdAt: f.createdAt.toISOString(),

@@ -17,10 +17,14 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type {
+  AutoReviewEvent,
+  AutoReviewInitiator,
+  AutoReviewItemStatus,
   FinalOutcomeMap,
   OutcomeCode,
   StepDelegate,
   ReviewChainConfig,
+  ReviewExternalInfo,
   WorkflowActionKind,
   WorkflowKind,
   WorkflowStatus,
@@ -143,6 +147,11 @@ export const reviews = pgTable(
       .notNull()
       .references(() => users.id),
     createdAt: createdAt(),
+    /**
+     * A review brought from another system (Connect: ACC Reviews, issue #208): its steps, people, files and
+     * numbers there. Such a review is read-only here and never assigns, notifies or reminds anyone.
+     */
+    external: jsonb("external").$type<ReviewExternalInfo>(),
   },
   (t) => [
     uniqueIndex("reviews_number").on(t.projectId, t.number),
@@ -273,4 +282,84 @@ export const workflowReminders = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.instanceId, t.stepIndex, t.kind] })],
+);
+
+/**
+ * Automatic review start rules (#213, Forma "Review auto-triggers"): when a file version arrives
+ * in one of the rule's folders by one of its events, a review with the template is started on it.
+ */
+export const autoReviewRules = pgTable(
+  "auto_review_rules",
+  {
+    id: id(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    includeSubfolders: boolean("include_subfolders").notNull().default(false),
+    events: jsonb("events").$type<AutoReviewEvent[]>().notNull(),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => workflowTemplates.id, { onDelete: "cascade" }),
+    titlePattern: text("title_pattern"),
+    initiator: text("initiator").$type<AutoReviewInitiator>().notNull().default("uploader"),
+    /** Who set the rule up: starts the reviews in "owner" mode and hears about refusals. */
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("auto_review_rules_project_idx").on(t.projectId)],
+);
+
+export const autoReviewRuleFolders = pgTable(
+  "auto_review_rule_folders",
+  {
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => autoReviewRules.id, { onDelete: "cascade" }),
+    folderId: uuid("folder_id")
+      .notNull()
+      .references(() => folders.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.ruleId, t.folderId] }), index("auto_review_rule_folders_folder_idx").on(t.folderId)],
+);
+
+/**
+ * File versions a rule picked up, waiting for (or done by) the rule's batch job. One row per rule
+ * and version: a retried event or a later move of the same version does not start a second review.
+ */
+export const autoReviewItems = pgTable(
+  "auto_review_items",
+  {
+    id: id(),
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => autoReviewRules.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+    fileVersionId: uuid("file_version_id")
+      .notNull()
+      .references(() => fileVersions.id, { onDelete: "cascade" }),
+    event: text("event").$type<AutoReviewEvent>().notNull(),
+    /** Who uploaded / copied / moved the file. */
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    status: text("status").$type<AutoReviewItemStatus>().notNull().default("pending"),
+    /** The batch job that took the item (a retried job takes the same items again). */
+    jobId: uuid("job_id"),
+    reviewId: uuid("review_id").references(() => reviews.id, { onDelete: "set null" }),
+    error: text("error"),
+    createdAt: createdAt(),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("auto_review_items_rule_version").on(t.ruleId, t.fileVersionId),
+    index("auto_review_items_rule_status_idx").on(t.ruleId, t.status),
+  ],
 );

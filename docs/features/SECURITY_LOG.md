@@ -87,7 +87,7 @@ installation-wide 5–100 000, sign-in window 1–1440 minutes, files 10–1 000
 
 Addresses under **Send Alerts To** (at most 10) get an e-mail for each new alert, in the
 installation's default language: the alert's name, its text and the time, nothing else (no names,
-addresses or IP addresses). Only when SMTP is configured (`CDE_SMTP_URL`, `CDE_SMTP_FROM`) and the
+addresses or IP addresses). Only when SMTP is configured (Administration → E-mail (SMTP), or `CDE_SMTP_URL`, `CDE_SMTP_FROM`) and the
 **Email server (SMTP)** connection is allowed in the Privacy Centre; it goes through the outbound
 registry (purpose `eposta`, detail `kind: security_alert`, [privacy](PRIVACY.md#data-flows)). The
 settings screen says when e-mail cannot be sent. The recipient addresses are stored in

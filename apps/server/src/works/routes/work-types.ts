@@ -37,6 +37,7 @@ const typeSchema = z.object({
       replyTypeKey: z.string().trim().max(40).nullable().optional(),
       incoming: z.boolean().optional(),
       dueDays: z.number().int().min(0).max(365).nullable().optional(),
+      autoResubmit: z.boolean().optional(),
       submittedStatus: z.string().trim().max(40).nullable().optional(),
       outcomeStatus: z
         .partialRecord(z.enum(["approved", "approved_with_comments", "info", "revise", "rejected"]), z.string().trim().max(40))

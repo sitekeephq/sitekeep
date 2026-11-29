@@ -3,7 +3,9 @@
     "sheet": "Sheet",
     "set": "Sheet set",
     "issue": "Set issue",
-    "version": "Version"
+    "version": "Version",
+    "merge": "Merged PDF",
+    "thumbnail": "Sheet thumbnail"
   },
   "errors": {
     "editDenied": "You need edit permission on the folder to change this sheet.",
@@ -14,7 +16,9 @@
     "unknownFolder": "A chosen folder is not in this project.",
     "notPdf": "Title-block templates are tried on PDF sheets.",
     "badTemplate": "Draw the title-block rectangle on the sheet before saving the template.",
-    "badFormat": "format must be csv or xlsx."
+    "badFormat": "format must be csv or xlsx.",
+    "downloadDenied": "You may not download this sheet.",
+    "mergePdfOnly": "{{name}} is not a PDF; only PDF sheets can be merged."
   },
   "export": {
     "listName": "sheet-list",

@@ -7,6 +7,7 @@
  */
 import { foldTr } from "../kernel/attributes.js";
 import { titleCaseTr } from "../kernel/title-case.js";
+import { approvalWorkStatusTr } from "../workflow/approval-vocabulary.js";
 import type { OutcomeKind, OutcomeOption } from "../workflow/review-chains.js";
 import type { OutcomeCode, WorkflowStatus } from "../workflow/workflow.js";
 import { BUILT_IN_WORK_TYPES, type BuiltInWorkType, type WorkCategory, type WorkFieldDef, type WorkTypeSettings } from "./work-catalog.js";
@@ -87,6 +88,10 @@ const SUBMITTAL_FIELDS: WorkFieldDef[] = [
   { key: "aciklama", label: "Açıklama", type: "textarea" },
   { key: "sayfa", label: "Şartname Sayfası", type: "text" },
   { key: "alinti", label: "Şartname Alıntısı", type: "textarea" },
+  // Planning (#207): submit-by = required on site − lead time − review days (Manage's register).
+  { key: "sahada_gerekli", label: "Sahada Gerekli Tarih", type: "date", help: "Malzemenin şantiyede olması gereken gün; boşsa bağlı faaliyetin başlangıcı" },
+  { key: "temin_suresi", label: "Temin Süresi (Gün)", type: "number", help: "Onaydan sonra üretim ve sevkiyat için gereken gün" },
+  { key: "faaliyet", label: "İş Programı Faaliyeti", type: "text", help: "İş programındaki faaliyet kodu (Planlama modülü)" },
 ];
 
 const PACKAGE_FIELDS: WorkFieldDef[] = [
@@ -250,13 +255,13 @@ export const RFI_ANSWER_OPTIONS: OutcomeOption[] = [
 ];
 
 export const SUBMITTAL_ANSWER_OPTIONS: OutcomeOption[] = [
-  { code: "approved", label: "Onaylandı", kind: "approved" },
-  { code: "approved_with_comments", label: "Notlu Onaylandı", kind: "approved_with_comments" },
-  { code: "revise_resubmit", label: "Revize Et ve Tekrar Gönder", kind: "revise" },
-  { code: "rejected", label: "Reddedildi", kind: "rejected" },
+  { code: "approved", label: approvalWorkStatusTr("approved"), kind: "approved" },
+  { code: "approved_with_comments", label: approvalWorkStatusTr("approved_with_comments"), kind: "approved_with_comments" },
+  { code: "revise_resubmit", label: approvalWorkStatusTr("revise_resubmit"), kind: "revise" },
+  { code: "rejected", label: approvalWorkStatusTr("rejected"), kind: "rejected" },
 ];
 
-export const INFO_ONLY_OPTION: OutcomeOption = { code: "reviewed", label: "Görüldü", kind: "info" };
+export const INFO_ONLY_OPTION: OutcomeOption = { code: "reviewed", label: approvalWorkStatusTr("reviewed"), kind: "info" };
 
 /** The submittal kind code of an item ("BAS - Bilgi Amaçlı" → "BAS"). */
 export function submittalKindOf(fields: WorkFieldValues): string | null {
@@ -412,6 +417,8 @@ export interface WorkBuildDto {
   ballInCourt: string[];
   canSubmit: boolean;
   canRevise: boolean;
+  /** Default of "revise and resubmit at once" (the type's setting). */
+  autoResubmit?: boolean;
   canCancel: boolean;
   workflow: WorkFlowDto | null;
   revisions: WorkRevisionDto[];

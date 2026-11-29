@@ -86,4 +86,11 @@ describe("retryDecision", () => {
     expect(retryDecision("project_import", 1, net)).toEqual({ retry: false });
     expect(retryDecision("autodesk_file_import", 1, net)).toEqual({ retry: false });
   });
+  it("retries a module kind registered as retryable (SDK 0.23.0)", async () => {
+    const { JobQueue } = await import("../../src/jobs/queue.js");
+    expect(retryDecision("test_retryable_push", 1, net)).toEqual({ retry: false });
+    new JobQueue({} as never, {} as never).register("test_retryable_push", async () => undefined, { lane: "bulk", retryable: true });
+    expect(retryDecision("test_retryable_push", 1, net)).toEqual({ retry: true, delayMs: JOB_RETRY_BACKOFF_MS[0] });
+    expect(retryDecision("test_retryable_push", 1, new Error("400 bad request"))).toEqual({ retry: false });
+  });
 });

@@ -1,5 +1,6 @@
 {
   "tour": {
+    "navigateNote": "The tour will take you to the Today page; press Next to continue.",
     "label": "Product Tour",
     "progress": "{{current}} / {{total}}",
     "actions": {
@@ -70,6 +71,96 @@
       "viewerHud": {
         "title": "Scene Tools",
         "body": "Fit, create issue, schedule (4D) and Ask the Model are on this bar. The tour is over; you can also close it with Skip."
+      }
+    }
+  },
+  "pageTour": {
+    "start": "? Page Tour",
+    "again": "? Repeat Tour",
+    "label": "Page tour",
+    "progress": "{{n}} / {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "done": "Done",
+    "nothing": "Nothing to show on this page.",
+    "common": {
+      "create": {
+        "title": "New record"
+      },
+      "filters": {
+        "title": "Search and filters",
+        "body": "Narrow the list here. Filters stay in the address bar, so a shared link shows the same list."
+      },
+      "list": {
+        "title": "List"
+      }
+    },
+    "works": {
+      "title": "Works",
+      "body": "Every workflow of the project (letters, RFIs, submittals, meetings…) in one list. The next-party and responsible columns show who has the ball.",
+      "create": "Open a new work here: choose the type, recipients and due date.",
+      "list": "Click a row to open its details in the side panel without leaving the page."
+    },
+    "issues": {
+      "title": "Issues",
+      "body": "Issues raised on site, in the model and on sheets. Status, priority, assignee and location are tracked here.",
+      "create": "Open a new issue here; add photos, a location and an assignee.",
+      "list": "Click a row to open the issue; its pin in the model or on the sheet is one click away."
+    },
+    "reviews": {
+      "title": "Reviews",
+      "body": "Approval chains of documents. Steps assigned to you and pending reviews are here.",
+      "create": "Start a review for one or more files.",
+      "list": "Each row is a review; open it for its steps and decisions."
+    },
+    "sheets": {
+      "title": "Sheets",
+      "body": "Sheets read from PDF sets: number, name, revision and suitability.",
+      "create": "Add a new sheet set here; title blocks are read automatically.",
+      "list": "Click a sheet to open it; switch between cards and list."
+    },
+    "deliveryPlan": {
+      "title": "Delivery Plan",
+      "body": "The information delivery plan (MIDP/TIDP): which document is delivered by whom and when.",
+      "create": "Add a delivery item or milestone here.",
+      "list": "Late items are marked; a row leads to its file."
+    },
+    "coordination": {
+      "title": "Coordination",
+      "body": "Model sets, clash tests and information requirement (IDS) checks.",
+      "create": "Create a model set or a test here.",
+      "list": "Open a set in the viewer or go to a test's results."
+    },
+    "reports": {
+      "title": "Reports",
+      "body": "Ready lists and CSV exports for every area.",
+      "create": "Create a report or a dashboard here.",
+      "list": "Open a report, filter and export it."
+    },
+    "files": {
+      "tree": {
+        "title": "Folders",
+        "body": "The project's folder tree. Search folders and drag the edge to widen it."
+      },
+      "upload": {
+        "title": "Upload",
+        "body": "Upload files or folders; the naming rule is checked before the upload."
+      },
+      "toolbar": "Search, filters and bulk actions are here.",
+      "list": "Files and their versions. Click a row for its details; right-click for common actions."
+    },
+    "viewer": {
+      "models": {
+        "title": "Models",
+        "body": "Tick the models to view; several open together."
+      },
+      "hud": {
+        "title": "Toolbar",
+        "body": "Fit, issues, markups, model tree, search, saved views and the 2D/3D split view."
+      },
+      "tools": {
+        "title": "View tools",
+        "body": "Orbit and walk, sections, measurements and visibility; the cube turns to preset views."
       }
     }
   }

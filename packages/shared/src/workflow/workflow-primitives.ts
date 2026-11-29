@@ -1,15 +1,17 @@
 import type { AssigneeType } from "./assignee-types.js";
+import { APPROVAL_TERMS_TR } from "./approval-vocabulary.js";
 
 /** Leaf outcome and assignee vocabulary shared by workflow catalogs. */
 export const OUTCOME_CODES = ["approved", "approved_with_comments", "reviewed", "revise_resubmit", "rejected"] as const;
 export type OutcomeCode = (typeof OUTCOME_CODES)[number];
 
+/** Turkish outcome labels, from the approval vocabulary (approval-vocabulary.ts; never write them here). */
 export const OUTCOME_LABELS_TR: Record<OutcomeCode, string> = {
-  approved: "Onaylandı",
-  approved_with_comments: "Notlu Onaylandı",
-  reviewed: "Görüldü",
-  revise_resubmit: "Revize Et, Tekrar Gönder",
-  rejected: "Reddedildi",
+  approved: APPROVAL_TERMS_TR.approved.result,
+  approved_with_comments: APPROVAL_TERMS_TR.approved_with_comments.result,
+  reviewed: APPROVAL_TERMS_TR.reviewed.result,
+  revise_resubmit: APPROVAL_TERMS_TR.revise_resubmit.result,
+  rejected: APPROVAL_TERMS_TR.rejected.result,
 };
 
 export const OUTCOME_TONE: Record<OutcomeCode, "ok" | "info" | "warn" | "danger"> = {

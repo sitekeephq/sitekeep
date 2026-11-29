@@ -15,7 +15,12 @@
       "backHint": "Klasöre dön",
       "actions": {
         "folder": "Klasör"
-      }
+      },
+      "breadcrumb": "Klasör yolu",
+      "version": "Versiyon",
+      "currentVersion": "V{{version}} (güncel)",
+      "fullScreen": "Tam ekran",
+      "exitFullScreen": "Tam ekrandan çık"
     },
     "badges": {
       "oldVersion": "Eski Versiyon"
@@ -229,14 +234,17 @@
     "progressPercent": "{{phase}} {{percent}}…",
     "notices": {
       "civil3dPartial": "Civil 3D nesneleri (hizalama, koridor, yüzey) gösterilemiyor; yalnız AutoCAD nesneleri görünüyor.",
-      "converterPartial_one": "Dönüştürücü bu çizimdeki bazı nesneleri okuyamadı ({{count}} hata); çizim eksik görünebilir.",
-      "converterPartial_other": "Dönüştürücü bu çizimdeki bazı nesneleri okuyamadı ({{count}} hata); çizim eksik görünebilir."
+      "converterPartial_one": "Dönüştürücü bu çizimdeki bazı çizim nesnelerini okuyamadı ({{count}} hata); çizim eksik görünebilir.",
+      "converterPartial_other": "Dönüştürücü bu çizimdeki bazı çizim nesnelerini okuyamadı ({{count}} hata); çizim eksik görünebilir."
     },
     "toolbar": {
       "fitHint": "Çizimin ana gövdesini göster",
       "fitAllHint": "Uzaktaki nesneler dahil tüm çizim",
       "snapHint": "Uç nokta, orta nokta, merkez ve çizgi üzerine yakala",
       "backgroundHint": "Arka plan",
+      "space": "Görünüm",
+      "model": "Model",
+      "spaceHint": "Model alanı ya da bir pafta düzeni (antet, notlar ve tablolar; model, pafta pencerelerinden)",
       "modelOnlyHint": "Kağıt alanı (layout) nesnelerini gizle",
       "actions": {
         "fitAll": "Tümünü Göster",
@@ -244,7 +252,8 @@
         "lightBackground": "Açık Arka Plan",
         "darkBackground": "Koyu Arka Plan",
         "modelSpaceOnly": "Yalnız Model Alanı",
-        "layers": "Katmanlar ({{count}})"
+        "layers": "Katmanlar ({{count}})",
+        "markups": "İşaretlemeler ({{count}})"
       }
     },
     "layers": {
@@ -404,6 +413,21 @@
         "civil3dClasses": "Civil 3D Sınıfı",
         "converterErrors": "Dönüştürücü Hatası"
       }
+    }
+  },
+  "pdf": {
+    "thumbnails": "Sayfalar",
+    "page": "{{page}}. sayfa",
+    "find": {
+      "open": "Ara",
+      "hint": "Belgede ara (Ctrl+F)",
+      "placeholder": "Belgede ara",
+      "searching": "Aranıyor…",
+      "count": "{{index}} / {{count}}",
+      "none": "Bulunamadı",
+      "previous": "Önceki sonuç",
+      "next": "Sonraki sonuç",
+      "close": "Aramayı kapat"
     }
   }
 }

@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import type { FolderDto } from "@sitekeep/shared";
 import { documentsApi } from "../api";
 import { Dialog } from "../../../shared/ui/Dialog";
-import { LoadingIndicator, LoadingSpinner } from "../../../shared/ui/LoadingIndicator";
-
-type TargetFolder = FolderDto & { pathLabel: string };
+import { LoadingSpinner } from "../../../shared/ui/LoadingIndicator";
+import { FolderPicker } from "./FolderPicker";
 
 export function FileTransferDialog({
   projectId,
@@ -25,39 +23,18 @@ export function FileTransferDialog({
   onDone(folderId: string): void;
 }) {
   const { t } = useTranslation(["documents", "common"]);
-  const [folders, setFolders] = useState<TargetFolder[] | null>(null);
   const [folderId, setFolderId] = useState(currentFolderId);
+  const [targetPath, setTargetPath] = useState<string | null>(null);
   const [name, setName] = useState(fileName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The folder the file is in is the starting choice; its path is read once (the picker lists up to 100 matches).
   useEffect(() => {
-    let alive = true;
-    async function loadFolders() {
-      try {
-        const current = await documentsApi.folder(projectId, currentFolderId);
-        const rootId = current.path[0]?.id ?? currentFolderId;
-        const queue: { id: string; path: string[] }[] = [{ id: rootId, path: [] }];
-        const result: TargetFolder[] = [];
-        const seen = new Set<string>();
-        while (queue.length) {
-          const next = queue.shift()!;
-          if (seen.has(next.id)) continue;
-          seen.add(next.id);
-          const contents = await documentsApi.contents(projectId, next.id);
-          const ownPath = [...next.path, contents.folder.name];
-          result.push({ ...contents.folder, pathLabel: ownPath.join(" / ") });
-          for (const child of contents.folders) queue.push({ id: child.id, path: ownPath });
-        }
-        if (alive) setFolders(result.filter((folder) => folder.canUpload));
-      } catch (e) {
-        if (alive) setError((e as Error).message);
-      }
-    }
-    void loadFolders();
-    return () => {
-      alive = false;
-    };
+    documentsApi.folder(projectId, currentFolderId).then(
+      (f) => setTargetPath(f.path.map((p) => p.name).join(" / ")),
+      () => undefined,
+    );
   }, [projectId, currentFolderId]);
 
   async function submit() {
@@ -81,17 +58,16 @@ export function FileTransferDialog({
         <Trans t={t} i18nKey="transfer.hint" values={{ name: fileName }} components={{ b: <strong /> }} />
       </p>
       <label>{t("transfer.target")}</label>
-      {!folders ? (
-        <LoadingIndicator compact />
-      ) : (
-        <select value={folderId} onChange={(e) => setFolderId(e.target.value)} disabled={busy}>
-          {folders.map((folder) => (
-            <option key={folder.id} value={folder.id}>
-              {folder.pathLabel}
-            </option>
-          ))}
-        </select>
-      )}
+      <FolderPicker
+        projectId={projectId}
+        value={folderId}
+        disabled={busy}
+        onChange={(f) => {
+          setFolderId(f.id);
+          setTargetPath(f.path.join(" / "));
+        }}
+      />
+      {targetPath && <p className="small">{t("bulk.targetChosen", { path: targetPath })}</p>}
       {mode === "copy" && (
         <>
           <label>{t("transfer.copyName")}</label>
@@ -104,7 +80,7 @@ export function FileTransferDialog({
         <button disabled={busy} onClick={onClose}>{t("common:actions.cancel")}</button>
         <button
           className="primary"
-          disabled={busy || !folders?.length || movingNowhere || (mode === "copy" && !name.trim())}
+          disabled={busy || movingNowhere || (mode === "copy" && !name.trim())}
           onClick={() => void submit()}
         >
           {busy ? <LoadingSpinner className="small" /> : mode === "move" ? t("transfer.actions.move") : t("common:actions.copy")}

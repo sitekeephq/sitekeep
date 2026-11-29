@@ -22,6 +22,7 @@ import { checkCodes, checkDocumentCode, checkUpload, type CdeCodes, type CdeWrit
 import { registerNewFileCode } from "../cde/document-code.js";
 import { isModelFile } from "./model-formats.js";
 import { acceptedLegacyCodes, type CheckedCodes, type CodeWarning } from "../cde/codes.js";
+import { queueAutoReviews, uploadEvent } from "../workflow/auto-review.js";
 
 export type FileRow = typeof files.$inferSelect;
 export type VersionRow = typeof fileVersions.$inferSelect;
@@ -94,7 +95,7 @@ export async function addVersion(
     const codes: CdeCodes = { suitabilityCode: checked.suitabilityCode ?? null, revisionCode: checked.revisionCode ?? null };
     const codeColumns =
       codes.suitabilityCode || codes.revisionCode ? { ...codes, codesSetBy: a.user.id, codesSetAt: new Date() } : {};
-    const { documentCode } = await checkDocumentCode(txDb, {
+    const { documentCode, nameFields } = await checkDocumentCode(txDb, {
       ...guard,
       folderId,
       name,
@@ -133,6 +134,7 @@ export async function addVersion(
           currentVersion: next,
           attributes: { ...existing.attributes, ...attributes },
           ...(documentCode ? { documentCode } : {}),
+          ...(existing.nameFields === null ? { nameFields } : {}),
           // ISO-1 (D-2): a returned WIP document is being worked on again.
           ...(existing.cdeStatus === "returned" ? { cdeStatus: null } : {}),
         })
@@ -143,7 +145,7 @@ export async function addVersion(
     requireAttributes(attributes);
     const [inserted] = await tx
       .insert(files)
-      .values({ projectId: a.project.id, folderId, name, attributes, createdBy: a.user.id, documentCode })
+      .values({ projectId: a.project.id, folderId, name, attributes, createdBy: a.user.id, documentCode, nameFields })
       .returning();
     // A new container registers its code (a rendition joins the container that holds it).
     const file = await registerNewFileCode(txDb, inserted!, guard.source, a.principal);
@@ -182,7 +184,8 @@ export async function queueVersionWork(db: Db, jobs: JobQueue, name: string, ver
 
 /**
  * Background work and audit after a version was stored: IFC derivative, title block check
- * (PDF), viewer previews and search text (see shared/viewers.ts).
+ * (PDF), viewer previews and search text (see shared/viewers.ts), and the automatic review
+ * rules of the folder (#213; not for Forma Sync imports and editor autosaves).
  */
 export async function afterVersionAdded(
   db: Db,
@@ -208,6 +211,16 @@ export async function afterVersionAdded(
       ...(r.version.suitabilityCode || r.version.revisionCode ? { suitabilityCode: r.version.suitabilityCode, revisionCode: r.version.revisionCode } : {}),
       ...details,
     },
+  });
+  await queueAutoReviews(db, jobs, {
+    projectId: a.project.id,
+    folderId: r.file.folderId,
+    fileId: r.file.id,
+    versionId: r.version.id,
+    event: uploadEvent(r.version.version, details),
+    actorId: a.user.id,
+    via: typeof details.via === "string" ? details.via : null,
+    autosave: details.autosave === true,
   });
 }
 

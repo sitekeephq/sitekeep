@@ -45,7 +45,9 @@ export function BuildPanel({
   const b = w.build;
   const [msg, setMsg] = useState<string | null>(null);
   const [comment, setComment] = useState("");
+  const [resubmit, setResubmit] = useState<boolean | null>(null);
   if (!b) return null;
+  const resubmitOn = resubmit ?? !!b.autoResubmit;
   const n = (id: string) => w.names[id] ?? companies.find((c) => c.id === id)?.name ?? "?";
   const cancelLabel = cancelLabelKey(b.category);
 
@@ -86,7 +88,22 @@ export function BuildPanel({
             </>
           )}
           {b.canRevise && (
-            <button onClick={() => void act(() => buildApi.revise(project.id, w.id))}>{t("build.actions.revise", { rev: b.rev + 1 })}</button>
+            <>
+              <button
+                onClick={() =>
+                  void act(async () => {
+                    const r = await buildApi.revise(project.id, w.id, { resubmit: resubmitOn });
+                    if (r.resubmitError) throw new Error(t("build.resubmitFailed", { error: r.resubmitError }));
+                  })
+                }
+                data-testid="work-revise"
+              >
+                {resubmitOn ? t("build.actions.reviseResubmit", { rev: b.rev + 1 }) : t("build.actions.revise", { rev: b.rev + 1 })}
+              </button>
+              <label className="check" style={{ margin: 0 }}>
+                <input type="checkbox" checked={resubmitOn} onChange={(e) => setResubmit(e.target.checked)} data-testid="work-revise-resubmit" /> {t("build.resubmitAtOnce")}
+              </label>
+            </>
           )}
           {b.canCancel && (
             <button

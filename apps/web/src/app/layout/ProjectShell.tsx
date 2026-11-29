@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ProjectDto } from "@sitekeep/shared";
+import { askShortcutLabel, searchShortcutLabel } from "../../shared/lib/shortcut";
+import { MENU_INTEGRATIONS, type ProjectDto } from "@sitekeep/shared";
 import { NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { webCapability } from "../../sdk/capabilities";
 
 import { isModelAskVisible, MODEL_ASK_VISIBILITY_EVENT } from "../../shared/ai/panel-coordination";
 import { api, formatDate } from "../../shared/api/api";
+import { request } from "../../shared/api/client";
 import { Icon } from "../../shared/ui/Icon";
 import { LoadingIndicator } from "../../shared/ui/LoadingIndicator";
 import { ProjectContext } from "../context/project";
 import { useAuth } from "../context/auth";
 import { projectNav, projectNavItems } from "../navigation";
+import { SearchPalette } from "./SearchPalette";
 import { ProductTour } from "../../features/onboarding/ProductTour";
+import { PageTourButton } from "../../features/onboarding/PageTour";
 import { TOUR_MENU_EVENT } from "../../features/onboarding/tour";
 
 const PROJECT_NAV_COLLAPSED_KEY = "cde.projectNav.collapsed";
@@ -28,6 +32,7 @@ export function ProjectShell() {
   // "Sor" panel: mounted on first open, then only hidden so the conversation is kept.
   const [askOpen, setAskOpen] = useState(false);
   const [askMounted, setAskMounted] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [modelAskOpen, setModelAskOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(() => {
@@ -47,16 +52,24 @@ export function ProjectShell() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        if (modelAskOpen) return;
-        setAskMounted(true);
-        setAskOpen((o) => !o);
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+        const key = e.key.toLowerCase();
+        // Ctrl+K is the project search; the AI question panel moved to Ctrl+J.
+        if (key === "k") {
+          e.preventDefault();
+          setSearchOpen((o) => !o);
+        } else if (key === "j" && AskPanel) {
+          e.preventDefault();
+          if (modelAskOpen) return;
+          setSearchOpen(false);
+          setAskMounted(true);
+          setAskOpen((o) => !o);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [modelAskOpen]);
+  }, [modelAskOpen, AskPanel]);
 
   useEffect(() => {
     const onVisibility = (event: Event) => {
@@ -72,6 +85,7 @@ export function ProjectShell() {
   useEffect(() => {
     setAskOpen(false);
     setAskMounted(false);
+    setSearchOpen(false);
     setModelAskOpen(false);
     setMenuOpen(false);
   }, [pid]);
@@ -119,8 +133,28 @@ export function ProjectShell() {
     return () => window.removeEventListener("cde:project-changed", onChange);
   }, [pid]);
 
+  // Integration menus (Forma Eşitleme) only where the integration is set up, unless the project shows them (#207).
+  const [integrationsInUse, setIntegrationsInUse] = useState<Record<string, boolean>>({});
+  const formaCheck = !!project?.isProjectAdmin && !!webCapability("connect.ui") && !project?.menu?.shown.includes("forma-esitleme");
+  useEffect(() => {
+    if (!formaCheck || !pid) return;
+    let alive = true;
+    request<{ connections?: unknown[] }>("GET", `/projects/${pid}/integrations/autodesk`).then(
+      (r) => alive && setIntegrationsInUse((m) => ({ ...m, "forma-esitleme": !!r.connections?.length })),
+      // Unknown state: keep the entry rather than hide a working integration.
+      () => alive && setIntegrationsInUse((m) => ({ ...m, "forma-esitleme": true })),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [formaCheck, pid]);
+
   if (error) return <div className="page error">{error}</div>;
   if (!project) return <LoadingIndicator className="page" />;
+
+  const hiddenEntries = new Set(project.menu?.hidden ?? []);
+  const menuVisible = (to: string) =>
+    !hiddenEntries.has(to) && (!MENU_INTEGRATIONS.includes(to) || !!project.menu?.shown.includes(to) || integrationsInUse[to] !== false);
 
   const section = location.pathname.split("/")[3] ?? "";
   const current = projectNavItems().find((i) => i.to === section || (section === "view" && i.to === "files"));
@@ -142,6 +176,11 @@ export function ProjectShell() {
             </button>
             <span className="sidenav-code">{project.code}</span>
             <strong className="sidenav-current">{current ? t(current.labelKey) : project.name}</strong>
+            <PageTourButton section={section} compact />
+            <button type="button" className="sidenav-ask sidenav-ask-bar" aria-label={t("search.title")} onClick={() => setSearchOpen(true)}>
+              <Icon name="search" />
+              <span>{t("search.open")}</span>
+            </button>
             {AskPanel && (
               <button
                 type="button"
@@ -149,7 +188,7 @@ export function ProjectShell() {
                 aria-label={t("projectShell.ask")}
                 onClick={openAsk}
                 disabled={modelAskOpen}
-                title={modelAskOpen ? t("projectShell.askBlocked") : t("projectShell.askTitle")}
+                title={modelAskOpen ? t("projectShell.askBlocked") : t("projectShell.askTitle", { shortcut: askShortcutLabel() })}
               >
                 <Icon name="spark" />
                 <span>{t("projectShell.ask")}</span>
@@ -171,6 +210,7 @@ export function ProjectShell() {
               {projectNav().map((group) => {
                 const items = group.items.filter((i) => {
                   if (i.systemAdmin && !user?.isAdmin) return false;
+                  if (!menuVisible(i.to)) return false;
                   return !i.adminOnly || project.isProjectAdmin;
                 });
                 if (!items.length) return null;
@@ -183,6 +223,7 @@ export function ProjectShell() {
                         to={item.to}
                         className="sidenav-link"
                         title={navCollapsed ? t(item.labelKey) : undefined}
+                        aria-label={navCollapsed ? t(item.labelKey) : undefined}
                         data-tour={`nav-${item.to}`}
                       >
                         <Icon name={item.icon} />
@@ -193,16 +234,22 @@ export function ProjectShell() {
                 );
               })}
             </nav>
+            <button className="sidenav-ask" onClick={() => setSearchOpen(true)} title={t("search.title")} aria-label={t("search.title")}>
+              <Icon name="search" />
+              <span>{t("search.open")}</span>
+              <kbd>{searchShortcutLabel()}</kbd>
+            </button>
             {AskPanel && (
               <button
                 className="sidenav-ask"
+                aria-label={t("projectShell.ask")}
                 onClick={openAsk}
                 disabled={modelAskOpen}
-                title={modelAskOpen ? t("projectShell.askBlocked") : t("projectShell.askTitle")}
+                title={modelAskOpen ? t("projectShell.askBlocked") : t("projectShell.askTitle", { shortcut: askShortcutLabel() })}
               >
                 <Icon name="spark" />
                 <span>{t("projectShell.ask")}</span>
-                <kbd>⌘K</kbd>
+                <kbd>{askShortcutLabel()}</kbd>
               </button>
             )}
             <button
@@ -228,6 +275,8 @@ export function ProjectShell() {
                 <span aria-current="page">{t(current.labelKey)}</span>
               </>
             )}
+            <span className="spacer" />
+            <PageTourButton section={section} />
           </div>
           {project.closedAt && (
             <div className="notice small" role="status" data-testid="project-closed-banner" style={{ margin: "0 0 8px" }}>
@@ -235,10 +284,24 @@ export function ProjectShell() {
             </div>
           )}
           <div className="project-outlet">
-            <Outlet />
+            {current && hiddenEntries.has(current.to) && !project.isProjectAdmin ? (
+              <div className="page notice" role="status" data-testid="menu-hidden">
+                {t("projectShell.menuHidden")}
+              </div>
+            ) : (
+              <>
+                {current && project.menu?.readOnly.includes(current.to) && (
+                  <div className="notice small" role="status" data-testid="menu-read-only" style={{ margin: "0 0 8px" }}>
+                    {t("projectShell.menuReadOnly")}
+                  </div>
+                )}
+                <Outlet />
+              </>
+            )}
           </div>
         </div>
       </div>
+      {searchOpen && <SearchPalette projectId={project.id} onClose={() => setSearchOpen(false)} />}
       {AskPanel && askMounted && <AskPanel projectId={project.id} open={askOpen} onClose={closeAsk} />}
       <ProductTour />
     </ProjectContext.Provider>

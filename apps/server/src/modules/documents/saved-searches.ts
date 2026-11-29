@@ -11,7 +11,7 @@ import {
 } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import { audit } from "../../core/platform/audit.js";
-import { isUuid, projectAccess, requireProjectAdmin, userNames, type ProjectAccess } from "../../core/security/access.js";
+import { isUuid, projectAccess, userNames, type ProjectAccess } from "../../core/security/access.js";
 import { badRequest, forbidden, notFound } from "../../core/platform/http.js";
 import type { Db } from "../../db/index.js";
 import { companies, projectCompanies, projectMembers, savedSearchShares, savedSearches } from "../../db/schema.js";
@@ -95,13 +95,25 @@ export async function savedSearchRoutes(api: FastifyInstance, { db }: AppDeps) {
     return { ok: true };
   });
 
-  /** Replaces who the search is shared with (project administrators). */
+  /**
+   * Replaces who the search is shared with. A project administrator shares any visible search with
+   * members, companies on the project or the whole project; the owner of a search shares it with
+   * members by name. An owner's change leaves the company and project shares an administrator set.
+   */
   api.put<{ Params: { pid: string; id: string } }>("/projects/:pid/saved-searches/:id/shares", async (req): Promise<SavedSearchDto> => {
     const a = await projectAccess(db, req.params.pid, req.user!);
-    requireProjectAdmin(a);
     const row = await loadVisible(db, a, req.params.id);
+    if (!a.isProjectAdmin && row.ownerId !== a.user.id) throw forbidden();
     const body = sharesSchema.parse(req.body ?? {});
-    const shares = uniqueShares(body.shares);
+    let shares = uniqueShares(body.shares);
+    if (!a.isProjectAdmin) {
+      if (shares.some((s) => s.subjectType !== "user")) throw forbidden();
+      const kept = await db
+        .select({ subjectType: savedSearchShares.subjectType, subjectId: savedSearchShares.subjectId })
+        .from(savedSearchShares)
+        .where(and(eq(savedSearchShares.searchId, row.id), sql`${savedSearchShares.subjectType} <> 'user'`));
+      shares = uniqueShares([...kept, ...shares]);
+    }
     await checkSubjects(db, a, shares);
     await db.transaction(async (tx) => {
       await tx.delete(savedSearchShares).where(eq(savedSearchShares.searchId, row.id));

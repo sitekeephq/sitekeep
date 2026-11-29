@@ -143,7 +143,7 @@ function GroupRows({
     <Fragment>
       <tr>
         <td className="pc-title">{label}</td>
-        <td>{group.error || <span className="muted">{t("common:dash")}</span>}</td>
+        <td>{group.message || <span className="muted">{t("common:dash")}</span>}</td>
         <td>
           <span className="badge danger">{group.count}</span>
         </td>

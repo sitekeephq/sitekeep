@@ -58,6 +58,7 @@
     "targetFolderNotCreated": "Hedef klasör oluşturulamadı.",
     "nameStandardMismatch": "Ad hedef klasörün isimlendirme standardına uymuyor: {{errors}}",
     "copyFailed": "Kopyalanamadı.",
+    "notificationFilter": "Geçersiz bildirim süzgeci.",
     "folderGated": "Bu klasöre doğrudan dosya yüklenemez: dosyalar yalnızca onaylanmış bir inceleme ile gelir. Dosyayı çalışma klasöründen incelemeye gönderin.",
     "invalidAssigneeId": "Geçersiz atanan kimliği.",
     "assigneeNotMember": "Atanan kişilerden biri proje üyesi değil.",
@@ -70,7 +71,8 @@
     "othersViewFilters": "Başkasının görünümünün filtreleri değiştirilemez.",
     "deleteViewNotAllowed": "Bu görünümü yalnızca sahibi veya proje yöneticisi silebilir.",
     "orderOwnViewsOnly": "Yalnızca kendi görünümlerinizi sıralayabilirsiniz.",
-    "stepMovedOn": "Bu adım siz yanıtlamadan önce tamamlandı ya da değişti; sayfayı yenileyin."
+    "stepMovedOn": "Bu adım siz yanıtlamadan önce tamamlandı ya da değişti; sayfayı yenileyin.",
+    "reviewExternal": "Bu inceleme Autodesk'ten getirildi ve burada salt okunurdur: adımları ACC'de yürütülür."
   },
   "messages": {
     "deletedFolder": "(silinmiş klasör)",
@@ -161,5 +163,21 @@
     "notificationTitle": "Vekâleten ({{name}} adına): {{title}}",
     "answeredForYou": "Bu adımı {{name}} sizin adınıza (vekâleten) yanıtladı.",
     "alreadyAnsweredFor": "{{name}} bu adımı zaten yanıtladı; vekil olarak yanıt veremezsiniz."
+  },
+  "autoReview": {
+    "entity": "Otomatik inceleme kuralı",
+    "notifications": {
+      "denied": "\"{{rule}}\" otomatik inceleme kuralı {{count}} dosya için inceleme başlatmadı: yetki yok",
+      "failed": "\"{{rule}}\" otomatik inceleme kuralı {{count}} dosya için inceleme başlatamadı"
+    },
+    "errors": {
+      "initiatorMissing": "İncelemeyi başlatacak kullanıcı artık yok ya da devre dışı.",
+      "initiatorNotMember": "İncelemeyi başlatacak kullanıcı projenin üyesi değil.",
+      "reviewsOff": "Bu projede incelemeler modülü kapalı.",
+      "noViewPermission": "{{user}}, {{files}} dosyasını görme yetkisine sahip değil; inceleme başlatamaz.",
+      "noFolders": "En az bir klasör seçin.",
+      "foldersGone": "Kuralın bazı klasörleri silinmiş.",
+      "templateGone": "İnceleme şablonu silinmiş ya da arşivlenmiş."
+    }
   }
 }

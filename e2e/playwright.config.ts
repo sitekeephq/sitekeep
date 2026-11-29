@@ -23,6 +23,9 @@ export default defineConfig({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
+    // The app's service worker (#207 offline) would answer requests that specs mock with page.route;
+    // specs that test the worker itself opt in with test.use({ serviceWorkers: "allow" }).
+    serviceWorkers: "block",
   },
   projects: [
     {

@@ -17,13 +17,14 @@ import { sheetsApi, type SheetFilters } from "./api";
 import { SheetThumb, releaseThumbnails } from "./SheetThumb";
 import { OcrBadge } from "./OcrBadge";
 import { TitleBlockEditor } from "./TitleBlockEditor";
+import { CompareSetsDialog, MergeButton, PendingSheetsBanner } from "./SheetTools";
 import "./sheets.css";
 
 type View = "grid" | "list";
 
 /** Where a sheet opens: the PDF viewer at its page, other formats in their viewer. */
 export function sheetViewerPath(pid: string, s: Pick<DrawingSheetDto, "format" | "versionId" | "page">): string {
-  return s.format === "pdf" ? `/projects/${pid}/view/${s.versionId}?page=${s.page}` : `/projects/${pid}/open/${s.versionId}`;
+  return s.format === "pdf" ? `/projects/${pid}/open/${s.versionId}?page=${s.page}` : `/projects/${pid}/open/${s.versionId}`;
 }
 
 export function SheetsPage() {
@@ -40,6 +41,8 @@ export function SheetsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [checked, setChecked] = useState(0);
 
   useEffect(() => () => releaseThumbnails(), []);
   useEffect(() => localStorageSet("sitekeep.sheets.view", view), [view]);
@@ -182,6 +185,14 @@ export function SheetsPage() {
           {msg.text}
         </div>
       )}
+      <PendingSheetsBanner
+        pid={project.id}
+        version={checked}
+        onConfirmed={() => {
+          setChecked((x) => x + 1);
+          reloadAll();
+        }}
+      />
 
       <div className="sheets-layout">
         <aside className="sheets-sets card" aria-label={t("sets.title")}>
@@ -210,6 +221,12 @@ export function SheetsPage() {
             ))}
           </ul>
           {sets.data && !sets.data.sets.length && <p className="muted">{t("sets.none")}</p>}
+          {!!sets.data?.sets.length && (
+            <button type="button" className="ghost small" onClick={() => setComparing(true)} data-testid="sheets-compare-open">
+              {t("compare.openDialog")}
+            </button>
+          )}
+          {comparing && sets.data && <CompareSetsDialog pid={project.id} sets={sets.data.sets} onClose={() => setComparing(false)} />}
         </aside>
 
         <section className="sheets-main">
@@ -290,6 +307,7 @@ export function SheetsPage() {
                   {t("selection.remove")}
                 </button>
               )}
+              <MergeButton pid={project.id} sheetIds={chosen.filter((s) => s.format === "pdf").map((s) => s.id)} disabled={!chosen.some((s) => s.format === "pdf")} />
               <button type="button" className="ghost" onClick={() => setSelected(new Set())}>
                 {t("selection.clear")}
               </button>
@@ -320,7 +338,14 @@ export function SheetsPage() {
                       <input type="checkbox" className="sheet-card-check" aria-label={s.number} checked={selected.has(s.id)} onChange={() => toggle(s.id)} />
                       <Link to={`/projects/${project.id}/sheets/${s.id}${setId ? `?set=${setId}` : ""}`} className="sheet-card-link">
                         <SheetThumb pid={project.id} sheet={s} />
-                        <strong className="sheet-number">{s.number}</strong>
+                        <strong className="sheet-number" title={s.number}>
+                          {s.shortNumber}
+                        </strong>
+                        {s.shortNumber !== s.number && (
+                          <span className="sheet-full-number muted small" title={s.number}>
+                            {s.number}
+                          </span>
+                        )}
                         <span className="sheet-title">{s.title ?? <span className="muted">{t("noTitle")}</span>}</span>
                       </Link>
                       <SheetChips sheet={s} />
@@ -355,7 +380,7 @@ export function SheetsPage() {
                           <td>{s.title}</td>
                           <td>{s.discipline}</td>
                           <td>{s.revision}</td>
-                          <td>{s.suitability}</td>
+                          <td title={s.suitability ? undefined : t("suitabilityEmpty")}>{s.suitability ?? <span className="muted">—</span>}</td>
                           <td>{s.date ? formatDate(s.date) : ""}</td>
                           <td>{s.state ? t(`cde:states.${s.state}`) : ""}</td>
                           <td className="muted">

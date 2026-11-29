@@ -2,6 +2,7 @@ import type { AskBridge } from "../core/platform/ask-bridge.js";
 import type { Converters } from "../previews/converters.js";
 import type { OfficeIntegration } from "../office/service.js";
 import type { LetterMailer } from "../works/letter.js";
+import type { MailerHolder } from "../mail/mailer.js";
 import type { JobQueue } from "../jobs/queue.js";
 import type { Storage } from "../core/platform/storage.js";
 import type { Db } from "../db/index.js";
@@ -19,9 +20,10 @@ export interface AppDeps {
   /** Mark session cookies Secure (behind HTTPS). */
   secureCookies?: boolean;
   /**
-   * Reverse proxies in front of the server (CDE_TRUST_PROXY): "1" trusts every hop, otherwise a
-   * comma-separated list of addresses / CIDRs. Client IP (sign-in limits, logs) and HTTPS then come
-   * from X-Forwarded-*. Unset: the socket address, as before.
+   * Reverse proxies whose X-Forwarded-* the server believes (CDE_TRUST_PROXY, app/trust-proxy.ts):
+   * addresses / CIDRs / proxy-addr keywords. Client IP (audit, security log, sign-in limits) and
+   * HTTPS then come from X-Forwarded-*. Omitted (tests, embedded): the socket address. `true`
+   * (every hop) is accepted for tests only; the server never configures it.
    */
   trustProxy?: boolean | string[];
   logger?: boolean;
@@ -51,6 +53,11 @@ export interface AppDeps {
   askBridge?: AskBridge;
   /** SMTP sender for official letters and invitations (CDE_SMTP_URL / CDE_SMTP_FROM); without it letters are e-mailed by hand (.eml). */
   mailer?: LetterMailer | null;
+  /**
+   * The installation's mailer (Administration → E-mail: environment, else the saved settings). index.ts creates it
+   * to hand the same one to the security alerts; buildApp makes one when absent. `mailer` above (tests) replaces it.
+   */
+  mailerHolder?: MailerHolder;
   /** Local converter processes: DWG → DXF (LibreDWG) and the last-resort soffice; default: found from env/PATH. */
   converters?: Converters;
   /** Office integration (WOPI editor, office → PDF converter); default: settings from the database and env. */
@@ -107,6 +114,7 @@ export type ResolvedDeps = Omit<AppDeps, "oauth"> & {
   /** Failed sign-in limits, session lifetimes and the two-factor rule (docs/features/SIGN_IN_SECURITY.md). */
   signInSecurity: SignInSecurity;
   secretKey: Buffer;
+  mailerHolder: MailerHolder;
   askBridge: AskBridge;
   converters: Converters;
   office: OfficeIntegration;

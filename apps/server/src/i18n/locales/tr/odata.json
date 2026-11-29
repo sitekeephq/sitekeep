@@ -1,0 +1,11 @@
+{
+  "entities": {
+    "feed": "Veri bağlayıcı",
+    "set": "Veri kümesi"
+  },
+  "errors": {
+    "filter": "Filtre anlaşılmadı. Örnek: ProjectId eq '…' and Status eq 'open'.",
+    "unknownProperty": "{{name}} adında bir alan yok.",
+    "paging": "$top ve $skip sıfır ya da pozitif tam sayı olmalı."
+  }
+}

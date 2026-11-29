@@ -22,6 +22,7 @@ function useParamFileStatus(projectId: string, fileId: string, enabled: boolean)
   return useStatus ? useStatus(projectId, fileId, enabled) : null;
 }
 import { useAsk } from "../../../shared/ui/Ask";
+import { FAVOURITES_CHANGED } from "../QuickAccess";
 
 export function FileDrawer({
   projectId,
@@ -76,6 +77,33 @@ export function FileDrawer({
     if (file) setDraft(Object.fromEntries((defs ?? []).map((d) => [d.name, file.attributes[d.name] ?? ""])));
   }, [file, defs]);
 
+  // Free-form attributes may be turned off by the project administrator (on while unknown).
+  const { data: docSettings } = useLoad(() => documentsApi.documentSettings(projectId), [projectId]);
+  const freeAttributes = docSettings?.freeAttributes !== false;
+  // The caller's favourites (the star in the title); failures leave the star off.
+  const { data: favIds, setData: setFavIds } = useLoad(() => documentsApi.favouriteIds(projectId), [projectId]);
+  const favourite = !!favIds?.includes(fileId);
+  async function toggleFavourite() {
+    setMsg(null);
+    try {
+      await documentsApi.setFavourite(projectId, fileId, !favourite);
+      setFavIds(favourite ? (favIds ?? []).filter((x) => x !== fileId) : [...(favIds ?? []), fileId]);
+      window.dispatchEvent(new Event(FAVOURITES_CHANGED));
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+
+  /** Makes an older version current again (a new version with its content), after a confirmation. */
+  async function promote(v: { id: string; version: number }) {
+    if (!file) return;
+    const ok = await confirm({
+      title: t("drawer.promote.title"),
+      message: t("drawer.promote.confirm", { version: v.version, next: file.currentVersion + 1 }),
+      confirmLabel: t("drawer.promote.action"),
+    });
+    if (ok) await act(() => documentsApi.promoteVersion(projectId, file.id, v.id));
+  }
   const typed = defs ?? [];
   const typedNames = new Set(typed.map((d) => d.name));
   const changed = file ? Object.fromEntries(Object.entries(draft).filter(([k, v]) => (file.attributes[k] ?? "") !== v)) : {};
@@ -101,8 +129,22 @@ export function FileDrawer({
   return (
     <aside className="drawer">
       <div className="row">
-        <h2 style={{ margin: 0, wordBreak: "break-all" }}>{file?.name ?? "…"}</h2>
+        <h2 className="drawer-title" style={{ margin: 0 }} title={file?.name}>
+          {file?.name ?? "…"}
+        </h2>
         <div className="spacer" />
+        {file && (
+          <button
+            className={`ghost fav-star${favourite ? " on" : ""}`}
+            onClick={() => void toggleFavourite()}
+            aria-pressed={favourite}
+            aria-label={favourite ? t("drawer.favourite.remove") : t("drawer.favourite.add")}
+            title={favourite ? t("drawer.favourite.remove") : t("drawer.favourite.add")}
+            data-testid="file-favourite"
+          >
+            {favourite ? "★" : "☆"}
+          </button>
+        )}
         <button className="ghost" onClick={onClose} aria-label={t("common:actions.close")}>✕</button>
       </div>
       {error && <p className="error">{error}</p>}
@@ -339,7 +381,7 @@ export function FileDrawer({
               </>
             )}
             {Object.keys(file.attributes).length === 0 && typed.length === 0 && <p className="muted small">{t("drawer.noAttributes")}</p>}
-            {canEdit && (
+            {canEdit && freeAttributes && (
               <form
                 className="row"
                 style={{ marginTop: 8 }}
@@ -397,6 +439,13 @@ export function FileDrawer({
                           <Link className="small" to={viewerPath(projectId, file.name, v.id)}>
                             {t("common:actions.open")}
                           </Link>
+                        </div>
+                      )}
+                      {canEdit && v.version !== file.currentVersion && (
+                        <div>
+                          <button className="link-button small" onClick={() => void promote(v)} data-testid={`promote-v${v.version}`} title={t("drawer.promote.hint")}>
+                            {t("drawer.promote.action")}
+                          </button>
                         </div>
                       )}
                       {v.derivativeStatus === "ready" && (

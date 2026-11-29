@@ -2,10 +2,10 @@
  * PDF viewing and markups (Sprint B): inline content for viewers, markups per file version
  * (drafts private to their author until published, like Forma) and issue links.
  */
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { can, splitExtension, type IssueLinkDto, type IssueLinkKind, type MarkupDto, type VersionInfoDto } from "@sitekeep/shared";
+import { can, MARKUP_STAMPS, splitExtension, type IssueLinkDto, type IssueLinkKind, type MarkupDto, type VersionInfoDto } from "@sitekeep/shared";
 import type { AppDeps } from "../../app/deps.js";
 import { isUuid, projectAccess, userNames, type AuthUser } from "../../core/security/access.js";
 import { audit } from "../../core/platform/audit.js";
@@ -41,6 +41,26 @@ const shapeSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("rect"), ...base, from: point, to: point }),
   z.object({ type: z.literal("cloud"), ...base, from: point, to: point }),
   z.object({ type: z.literal("arrow"), ...base, from: point, to: point }),
+  z.object({ type: z.literal("pin"), ...base, at: point }),
+  z.object({ type: z.literal("highlight"), ...base, points: z.array(point).min(2).max(5000) }),
+  z.object({ type: z.literal("polyline"), ...base, points: z.array(point).min(2).max(1000), closed: z.boolean().optional() }),
+  z.object({
+    type: z.literal("stamp"),
+    ...base,
+    at: point,
+    stamp: z.enum(MARKUP_STAMPS),
+    note: z.string().trim().max(200),
+    size: z.number().min(2).max(500),
+  }),
+  z.object({ type: z.literal("measure"), ...base, points: z.array(point).min(2).max(1000), area: z.boolean().optional() }),
+  z.object({
+    type: z.literal("scale"),
+    ...base,
+    metresPerUnit: z.number().positive().finite().max(1e6),
+    from: point.optional(),
+    to: point.optional(),
+    ratio: z.number().positive().max(1e6).optional(),
+  }),
   z.object({
     type: z.literal("text"),
     ...base,
@@ -49,7 +69,12 @@ const shapeSchema = z.discriminatedUnion("type", [
     size: z.number().min(2).max(500),
   }),
 ]);
-export const shapesSchema = z.array(shapeSchema).min(1).max(200);
+export const shapesSchema = z
+  .array(shapeSchema)
+  .min(1)
+  .max(200)
+  // An area needs at least three corners.
+  .refine((list) => list.every((s) => s.type !== "measure" || !s.area || s.points.length >= 3), render(DEFAULT_LANGUAGE, msg("coordination:errors.areaPoints")));
 const pageSchema = z.number().int().min(1).max(100_000);
 
 export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
@@ -194,6 +219,36 @@ export async function markupRoutes(api: FastifyInstance, deps: AppDeps) {
       });
     }
     return toMarkupDto(row!, new Map([[m.a.user.id, m.a.user.name]]));
+  });
+
+  /** Publishes all of the caller's drafts on a version at once (one audit entry). */
+  api.post<{ Params: { pid: string; vid: string } }>("/projects/:pid/versions/:vid/markups/publish", async (req) => {
+    const { a, file, version, tree } = await loadVersion(db, req.params.pid, req.params.vid, req.user!);
+    requireMarkup(tree, a, file);
+    const body = z.object({ ids: z.array(z.string().uuid()).max(1000).optional() }).parse(req.body ?? {});
+    const rows = await db
+      .update(fileMarkups)
+      .set({ published: true, updatedAt: new Date() })
+      .where(
+        and(
+          eq(fileMarkups.versionId, version.id),
+          eq(fileMarkups.authorId, a.user.id),
+          eq(fileMarkups.published, false),
+          body.ids ? (body.ids.length ? inArray(fileMarkups.id, body.ids) : sql`false`) : undefined,
+        ),
+      )
+      .returning();
+    if (rows.length) {
+      await audit(db, {
+        projectId: a.project.id,
+        userId: a.user.id,
+        action: "markup.published",
+        targetType: "file",
+        targetId: file.id,
+        details: { markupIds: rows.map((r) => r.id), count: rows.length, version: version.version },
+      });
+    }
+    return rows.map((r) => toMarkupDto(r, new Map([[a.user.id, a.user.name]])));
   });
 
   /** Issues linked to a version or to its markups the caller can see. */

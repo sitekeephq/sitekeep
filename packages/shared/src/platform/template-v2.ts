@@ -66,14 +66,26 @@ export interface TemplateIssueCategory {
   types: string[];
 }
 
-export const TEMPLATE_ISSUE_FIELD_TYPES = ["list", "text", "date", "number"] as const;
+/** Custom issue field types; "list" is a select (one of `options`). */
+export const TEMPLATE_ISSUE_FIELD_TYPES = ["text", "number", "date", "list", "checkbox"] as const;
+export type IssueFieldType = (typeof TEMPLATE_ISSUE_FIELD_TYPES)[number];
 
-/** An issue field the template asks for (kept with the settings; issues have no custom fields yet). */
+/**
+ * A custom issue field (template or Proje Ayarları → Sorun Alanları). Values live on each issue by
+ * field name; the order of the list is the order of the inputs.
+ */
 export interface TemplateIssueField {
   name: string;
-  type: (typeof TEMPLATE_ISSUE_FIELD_TYPES)[number];
+  type: IssueFieldType;
   options?: string[];
+  /** A new issue needs a value (not for checkboxes). */
+  required?: boolean;
+  /** false: hidden on new issues, values already given stay (default true). */
+  active?: boolean;
 }
+
+/** A field value: text, number, date (yyyy-mm-dd), list option or checkbox. */
+export type IssueFieldValue = string | number | boolean | null;
 
 /** Issue types of new issues, grouped by category (core). */
 export interface TemplateIssueSettings {

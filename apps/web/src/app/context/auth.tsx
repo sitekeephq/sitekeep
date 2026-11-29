@@ -6,6 +6,7 @@ import { TOUR_STORAGE_KEY } from "../../features/onboarding/tour";
 import { currentLanguage, setLanguage, supportedLanguage } from "../../i18n";
 import { hubApi } from "../../shared/api/api-hub";
 import { isChallenge } from "../../shared/api/api-security";
+import { startOffline, stopOffline } from "../../offline/register";
 
 /**
  * The profile's language wins once the user is known (another device chose it); a profile without
@@ -35,14 +36,31 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+let sessionCheck: Promise<UserDto | null> | null = null;
+
+/**
+ * Asks who is signed in before the first render (main.tsx), in parallel with the module list and the
+ * texts; the AuthProvider takes this answer instead of asking again.
+ */
+export function startSessionCheck(): void {
+  if (sessionCheck) return;
+  sessionCheck = api.me();
+  sessionCheck.catch(() => undefined); // read by the provider; never an unhandled rejection
+}
+
+function takeSessionCheck(): Promise<UserDto | null> {
+  const pending = sessionCheck ?? api.me();
+  sessionCheck = null;
+  return pending;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [pendingCurrentPassword, setPendingCurrentPassword] = useState("");
 
   useEffect(() => {
-    api
-      .me()
+    takeSessionCheck()
       .then((u) => {
         setUser(u);
         syncLanguage(u);
@@ -51,6 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
     const onUnauthorized = () => {
       queryClient.clear();
+      // The session ended: the app's caches go; writes waiting offline stay for this user's next sign-in.
+      void stopOffline({ clear: false });
       setUser(null);
     };
     window.addEventListener("cde:unauthorized", onUnauthorized);
@@ -82,6 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
+    // Nothing of this user stays on the device: the app's caches and the offline queue go.
+    await stopOffline({ clear: true }).catch(() => undefined);
     queryClient.clear();
     setUser(null);
     setPendingCurrentPassword("");
@@ -95,6 +117,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       syncLanguage(next);
     }
   }, []);
+
+  // Offline mode (installable app, offline queue) for the signed-in user (offline/register.ts).
+  const offlineUser = user && !user.mustChangePassword ? user.id : null;
+  useEffect(() => {
+    if (offlineUser) void startOffline(offlineUser).catch(() => undefined);
+  }, [offlineUser]);
 
   return (
     <AuthContext.Provider value={{ user, loading, pendingCurrentPassword, login, completeSignIn, logout, reloadUser }}>

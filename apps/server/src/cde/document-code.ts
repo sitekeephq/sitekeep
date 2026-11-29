@@ -30,7 +30,7 @@ import { folderPath } from "../core/security/roles.js";
 import { audit } from "../core/platform/audit.js";
 import { badRequest, conflict, forbidden } from "../core/platform/http.js";
 import { msg } from "../i18n/index.js";
-import type { DocumentCodeCheck } from "./guards.js";
+import type { DocumentCodeCheck, DocumentCodeResult } from "./guards.js";
 import { cdeStateOf } from "./state.js";
 
 /** Details of a 409 for a code held by another container (sent to the client). */
@@ -67,15 +67,24 @@ export function documentCodeOf(standard: NamingStandard | null, name: string): s
   return code.trim() || null;
 }
 
+/**
+ * The naming standard fields of a name (#191 B7, the search's code filters): name field → code,
+ * {} when there is no standard or the name does not follow it.
+ */
+export function nameFieldsOf(standard: NamingStandard | null, name: string): Record<string, string> {
+  if (!standard) return {};
+  return parseName(standard, name) ?? {};
+}
+
 /** Naming standards of a project by id, plus the container standard id. */
-interface StandardSource {
+export interface StandardSource {
   byId: Map<string, NamingStandard>;
   containerStandardId: string | null;
   /** project_cde_settings.enforce_transitions: refusals apply only when on (D-8). */
   enforce: boolean;
 }
 
-async function loadStandards(db: Db, projectId: string): Promise<StandardSource> {
+export async function loadStandards(db: Db, projectId: string): Promise<StandardSource> {
   const rows = await db
     .select({ id: namingStandards.id, definition: namingStandards.definition })
     .from(namingStandards)
@@ -91,8 +100,10 @@ async function loadStandards(db: Db, projectId: string): Promise<StandardSource>
   };
 }
 
-function standardOf(tree: FolderTree, src: StandardSource, folderId: string): NamingStandard | null {
-  const sid = (tree.byId.has(folderId) ? tree.namingStandardId(folderId) : null) ?? src.containerStandardId;
+/** The standard that applies to files of a folder (the folder's, inherited, or the container standard). */
+export function standardOf(tree: FolderTree, src: StandardSource, folderId: string): NamingStandard | null {
+  // A folder set to "no standard" (#213) cuts the inherited standard and the container fallback.
+  const sid = tree.byId.has(folderId) ? tree.effectiveNamingStandardId(folderId, src.containerStandardId) : src.containerStandardId;
   return sid ? (src.byId.get(sid) ?? null) : null;
 }
 
@@ -198,10 +209,21 @@ async function checkRename(
 }
 
 /** The guard behind `checkDocumentCode` (cde/guards.ts). */
-export async function checkDocumentCodeImpl(db: Db, input: DocumentCodeCheck): Promise<{ documentCode: string | null }> {
+export async function checkDocumentCodeImpl(db: Db, input: DocumentCodeCheck): Promise<DocumentCodeResult> {
   const tree = input.tree ?? (await FolderTree.load(db, input.projectId));
   const standards = await loadStandards(db, input.projectId);
-  const code = documentCodeOf(standardOf(tree, standards, input.folderId), input.name);
+  const standard = standardOf(tree, standards, input.folderId);
+  const nameFields = nameFieldsOf(standard, input.name);
+  return { ...(await checkCode(db, input, tree, standards, documentCodeOf(standard, input.name))), nameFields };
+}
+
+async function checkCode(
+  db: Db,
+  input: DocumentCodeCheck,
+  tree: FolderTree,
+  standards: StandardSource,
+  code: string | null,
+): Promise<{ documentCode: string | null }> {
 
   let current: FileLite | undefined;
   if (input.fileId) [current] = await db.select(fileLite).from(files).where(eq(files.id, input.fileId));

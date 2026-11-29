@@ -4,7 +4,9 @@ import { z } from "zod";
 import {
   shownRoleName,
   can,
+  filterReviews,
   outcomeLabel,
+  REVIEW_DUE_FILTERS,
   type OnBehalfOfDto,
   type ReviewDetailDto,
   type ReviewSummaryDto,
@@ -27,7 +29,7 @@ import {
   workflowActions,
   workflowInstances,
 } from "../../db/schema.js";
-import { notFound } from "../../core/platform/http.js";
+import { conflict, notFound } from "../../core/platform/http.js";
 import { currentLanguage, msg, requestLanguage } from "../../i18n/index.js";
 import { requireModule } from "../../projects/modules.js";
 import type { ActorContext } from "../../workflow/engine.js";
@@ -68,16 +70,41 @@ const startSchema = z.object({
   targetSuitability: z.string().trim().max(20).nullable().optional(),
 });
 
+/** An optional query parameter; empty means not set. */
+const optParam = <T extends z.ZodTypeAny>(t: T) => z.preprocess((v) => (v === "" ? undefined : v), t.optional());
+const listQuerySchema = z.object({
+  q: optParam(z.string().trim().max(200)),
+  mine: optParam(z.string().max(1)),
+  status: optParam(z.enum(["running", "completed", "cancelled"])),
+  template: optParam(z.string().max(300)),
+  step: optParam(z.string().max(300)),
+  initiator: optParam(z.string().max(64)),
+  due: optParam(z.enum(REVIEW_DUE_FILTERS)),
+  folder: optParam(z.string().max(64)),
+});
+
+/** Imported reviews (`reviews.external`) are read-only: 409 for any action. */
+function requireNative(review: ReviewRow): ReviewRow {
+  if (review.external) throw conflict(msg("workflow:errors.reviewExternal"));
+  return review;
+}
+
 export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
   const { db, storage } = deps;
   const base = { db, jobs: deps.jobs };
   const ctxFor = (req: Parameters<typeof requestLanguage>[0]) => ({ ...base, lang: requestLanguage(req) });
 
-  api.get<{ Params: { pid: string }; Querystring: { status?: string; mine?: string } }>(
+  /**
+   * The review list (#207): visible reviews, filtered by `filterReviews` (the web list uses the same
+   * function): q, mine=1 (current step is mine, my company's or team's, or delegated to me), status,
+   * template (name), step (current step name), initiator (user id), due (overdue | week | none), folder (id).
+   */
+  api.get<{ Params: { pid: string }; Querystring: Record<string, string | undefined> }>(
     "/projects/:pid/reviews",
     async (req) => {
       const a = await projectAccess(db, req.params.pid, req.user!);
-      const status = req.query.status ? z.enum(["running", "completed", "cancelled"]).parse(req.query.status) : undefined;
+      const query = listQuerySchema.parse(req.query);
+      const status = query.status;
       const rows = await db
         .select({ r: reviews, i: workflowInstances })
         .from(reviews)
@@ -89,7 +116,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
         .orderBy(desc(reviews.number));
       const member = await memberRow(db, a);
       const visible = rows.filter(({ r, i }) => canSee(a, actorFor(a.user, member, i.startedBy), r, i));
-      const counts = await fileCounts(
+      const stats = await fileStats(
         db,
         visible.map((v) => v.r.id),
       );
@@ -97,12 +124,29 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
       // Steps the caller answers as a delegate (#190).
       const delegated = await openDelegateSteps(db, visible.map((v) => v.i), a.user.id);
       const names = await userNames(db, visible.map((v) => v.r.createdBy));
-      return visible
-        .map(({ r, i }) => {
-          const actor = actorFor(a.user, member, i.startedBy);
-          return toSummary(r, i, counts.get(r.id) ?? 0, names, myTurn(i, actor, submitted.has(i.id)) || delegated.has(i.id));
-        })
-        .filter((s) => req.query.mine !== "1" || s.myTurn);
+      const folderIds = new Set([...stats.values()].flatMap((s) => [...s.folders]));
+      const tree = folderIds.size ? await FolderTree.load(db, a.project.id) : null;
+      const lang = requestLanguage(req);
+      const pathOf = (id: string) => (tree?.byId.has(id) ? folderPath(tree, id, lang) : null);
+      const list = visible.map(({ r, i }) => {
+        const actor = actorFor(a.user, member, i.startedBy);
+        const st = stats.get(r.id);
+        const s = toSummary(r, i, st?.count ?? 0, names, myTurn(i, actor, submitted.has(i.id)) || delegated.has(i.id));
+        s.folders = [...(st?.folders ?? [])].flatMap((id) => {
+          const path = pathOf(id);
+          return path ? [{ id, path }] : [];
+        });
+        return s;
+      });
+      return filterReviews(list, {
+        q: query.q,
+        mine: query.mine === "1",
+        template: query.template,
+        step: query.step,
+        initiator: query.initiator,
+        due: query.due,
+        folder: query.folder,
+      });
     },
   );
 
@@ -128,7 +172,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
 
   api.post<{ Params: { pid: string; rid: string } }>("/projects/:pid/reviews/:rid/submit", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
-    const review = await loadVisibleReview(db, a, req.params.rid);
+    const review = requireNative(await loadVisibleReview(db, a, req.params.rid));
     const body = z
       .object({
         comment: z.string().trim().max(5000).nullable().optional(),
@@ -172,7 +216,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
 
   api.post<{ Params: { pid: string; rid: string } }>("/projects/:pid/reviews/:rid/cancel", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
-    const review = await loadVisibleReview(db, a, req.params.rid);
+    const review = requireNative(await loadVisibleReview(db, a, req.params.rid));
     const body = z.object({ comment: z.string().trim().max(5000).nullable().optional() }).parse(req.body ?? {});
     await cancelReview(ctxFor(req), a, review, body.comment ?? null);
     return detail(db, a, review, requestLanguage(req));
@@ -180,7 +224,7 @@ export async function reviewRoutes(api: FastifyInstance, deps: AppDeps) {
 
   api.post<{ Params: { pid: string; rid: string } }>("/projects/:pid/reviews/:rid/reassign", async (req) => {
     const a = await projectAccess(db, req.params.pid, req.user!);
-    const review = await loadVisibleReview(db, a, req.params.rid);
+    const review = requireNative(await loadVisibleReview(db, a, req.params.rid));
     const body = z.object({ assignees: z.array(assigneeSchema).min(1).max(50) }).parse(req.body);
     await reassignStep(ctxFor(req), a, review, body.assignees, (steps) => checkSteps(db, a.project.id, steps, [], [], requestLanguage(req)));
     return detail(db, a, review, requestLanguage(req));
@@ -290,14 +334,20 @@ function myTurn(i: InstanceRow, actor: ActorContext, alreadySubmitted: boolean):
   return isAssignee(i.template.steps[i.stepIndex]!, actor);
 }
 
-async function fileCounts(db: Db, reviewIds: string[]) {
-  const out = new Map<string, number>();
+/** File count and source folders per review. */
+async function fileStats(db: Db, reviewIds: string[]) {
+  const out = new Map<string, { count: number; folders: Set<string> }>();
   if (!reviewIds.length) return out;
   const rows = await db
-    .select({ reviewId: reviewFiles.reviewId })
+    .select({ reviewId: reviewFiles.reviewId, folderId: reviewFiles.sourceFolderId })
     .from(reviewFiles)
     .where(inArray(reviewFiles.reviewId, reviewIds));
-  for (const r of rows) out.set(r.reviewId, (out.get(r.reviewId) ?? 0) + 1);
+  for (const r of rows) {
+    const s = out.get(r.reviewId) ?? { count: 0, folders: new Set<string>() };
+    s.count++;
+    if (r.folderId) s.folders.add(r.folderId);
+    out.set(r.reviewId, s);
+  }
   return out;
 }
 
@@ -319,15 +369,18 @@ function toSummary(
     stepIndex: i.stepIndex,
     stepCount: i.template.steps.length,
     stepName: i.status === "running" ? (step?.name ?? null) : null,
-    stepDueAt: i.stepDueAt?.toISOString() ?? null,
+    // Imported: the source's due date, shown only (the instance has none, so no reminders run).
+    stepDueAt: i.stepDueAt?.toISOString() ?? r.external?.currentStepDueAt ?? null,
     fileCount,
     startedBy: r.createdBy,
-    startedByName: names.get(r.createdBy),
+    // An imported review names the person who started it there (matched to a member by e-mail, or only by name).
+    startedByName: r.external?.createdBy?.name ?? names.get(r.createdBy),
     createdAt: r.createdAt.toISOString(),
     completedAt: i.completedAt?.toISOString() ?? null,
     myTurn: turn,
     code: r.code,
     overdue: i.status === "running" && !!i.stepDueAt && i.stepDueAt.getTime() < Date.now(),
+    external: r.external ?? null,
   };
 }
 
@@ -402,7 +455,7 @@ async function detail(db: Db, a: ProjectAccess, reviewRow: ReviewRow, lang?: str
   ];
   const answered = new Set(marks.filter((m) => m.stepIndex === i.stepIndex).map((m) => m.onBehalfOfUserId ?? m.userId));
   const acting =
-    i.status === "running" && !submittedBy.includes(a.user.id)
+    i.status === "running" && !r.external && !submittedBy.includes(a.user.id)
       ? (await stepActing(db, { instance: i, user: a.user, answered })).acting
       : null;
   const turn = !!acting;
@@ -480,8 +533,9 @@ async function detail(db: Db, a: ProjectAccess, reviewRow: ReviewRow, lang?: str
     })),
     submittedBy,
     canAct: turn,
-    canCancel: i.status === "running" && (a.isProjectAdmin || r.createdBy === a.user.id),
-    canReassign: i.status === "running" && a.isProjectAdmin,
+    // Imported reviews are read-only: their steps are taken in the source system.
+    canCancel: !r.external && i.status === "running" && (a.isProjectAdmin || r.createdBy === a.user.id),
+    canReassign: !r.external && i.status === "running" && a.isProjectAdmin,
     names: {
       ...Object.fromEntries(names),
       ...Object.fromEntries(groupNames),

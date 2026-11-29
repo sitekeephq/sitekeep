@@ -8,12 +8,14 @@ import {
   canSeeWork,
   emptyLetter,
   foldTr,
+  workPeople,
   validateWorkFields,
 } from "@sitekeep/shared";
+import type { Db } from "../../db/index.js";
 import { projectAccess, userNames } from "../../core/security/access.js";
 import { audit } from "../../core/platform/audit.js";
 import { HttpError, badRequest, conflict, notFound } from "../../core/platform/http.js";
-import { msg, requestLanguage } from "../../i18n/index.js";
+import { msg, requestLanguage, tFor } from "../../i18n/index.js";
 import { isAssigneeDelegate, localizedWorkType } from "@sitekeep/shared";
 import { projectMembers, works } from "../../db/schema.js";
 import { requireWorkModule } from "../../projects/modules.js";
@@ -24,6 +26,7 @@ import {
   addDaysIso,
   addEvent,
   attachSourceFile,
+  companyNames,
   createWork,
   isClosed,
   projectTypes,
@@ -34,6 +37,9 @@ import {
   workLink,
 } from "../service.js";
 import { participantWorkIds } from "../participants.js";
+import { ballCompaniesOf } from "../workflow.js";
+import { sendSheetList } from "../../sheets/export.js";
+import { rollupParent } from "../workflow.js";
 import { readUpload } from "../intake-upload.js";
 import { date, defined, fieldsSchema, linkSchema, uuid, type WorksRouteContext } from "./route-helpers.js";
 
@@ -53,29 +59,47 @@ function matchesView(view: string, w: typeof works.$inferSelect, t: Awaited<Retu
   }
 }
 
+/** Validated `data` of a new RFI / submittal for its co-reviewers and watchers; refused on other types or non-members. */
+export async function peopleDataOf(
+  db: Db,
+  projectId: string,
+  type: Awaited<ReturnType<typeof projectTypes>>[number],
+  coReviewerIds: string[] | undefined,
+  watcherIds: string[] | undefined,
+): Promise<Record<string, unknown> | null> {
+  if (!coReviewerIds?.length && !watcherIds?.length) return null;
+  if (type.category !== "rfi" && type.category !== "submittal") throw badRequest(msg("works:errors.peopleOnlyRfiSubmittal"));
+  const all = [...new Set([...(coReviewerIds ?? []), ...(watcherIds ?? [])])];
+  const rows = await db.select({ userId: projectMembers.userId }).from(projectMembers).where(and(eq(projectMembers.projectId, projectId), inArray(projectMembers.userId, all)));
+  if (rows.length !== all.length) throw badRequest(msg("works:errors.personNotMember"));
+  return { coReviewerIds: [...new Set(coReviewerIds ?? [])], watcherIds: [...new Set(watcherIds ?? [])] };
+}
+
 export function registerWorkItemRoutes(r: WorksRouteContext) {
   const { api, db, storage, deps, worksCtx } = r;
 
-  api.get<{
-    Params: { pid: string };
-    Querystring: {
-      type?: string;
-      status?: string;
-      q?: string;
-      open?: string;
-      due?: string;
-      mine?: string;
-      limit?: string;
-      category?: string;
-      parent?: string;
-      view?: string;
-      /** "hide": leave cancelled works ("iptal") out; ignored when the status filter asks for them. */
-      cancelled?: string;
-    };
-  }>("/projects/:pid/works", async (req) => {
-    const a = await projectAccess(db, req.params.pid, req.user!);
+  type ListQuery = {
+    type?: string;
+    status?: string;
+    q?: string;
+    open?: string;
+    due?: string;
+    mine?: string;
+    limit?: string;
+    category?: string;
+    parent?: string;
+    view?: string;
+    /** "hide": leave cancelled works ("iptal") out; ignored when the status filter asks for them. */
+    cancelled?: string;
+    /** Company whose turn it is ("Sıradaki taraf"). */
+    party?: string;
+    /** Responsible person ("Sorumlu"): a user id or "me". */
+    assignee?: string;
+  };
+
+  /** The visible works of the caller that match the list filters, with their ball-in-court companies. */
+  async function collectWorks(a: Awaited<ReturnType<typeof projectAccess>>, q: ListQuery, maxLimit = 2000) {
     const types = await projectTypes(db, a.project.id);
-    const q = req.query;
     const typeFilter = q.type ? q.type.split(",").filter(Boolean) : [];
     const rows = await db
       .select()
@@ -86,11 +110,12 @@ export function registerWorkItemRoutes(r: WorksRouteContext) {
     const today = todayIso();
     const soon = addDaysIso(today, WORK_DUE_SOON_DAYS);
     const needle = q.q?.trim() ? foldTr(q.q.trim()) : null;
-    const limit = Math.min(Math.max(Number(q.limit) || 500, 1), 2000);
+    const limit = Math.min(Math.max(Number(q.limit) || 500, 1), maxLimit);
     const categories = q.category ? q.category.split(",").filter(Boolean) : [];
     const hideCancelled = q.cancelled === "hide" && !(q.status ?? "").split(",").includes(LETTER_STATUS.cancelled);
+    const assignee = q.assignee === "me" ? a.user.id : q.assignee;
     const participant = await participantWorkIds(db, a, rows.filter((w) => w.workflowInstanceId && !canSeeWork(w, viewer)).map((w) => w.id));
-    const out = [];
+    const found: { w: typeof works.$inferSelect; t: (typeof types)[number] }[] = [];
     for (const w of rows) {
       const t = types.find((x) => x.id === w.typeId)!;
       if (typeFilter.length && !typeFilter.includes(t.key) && !typeFilter.includes(t.id)) continue;
@@ -101,15 +126,104 @@ export function registerWorkItemRoutes(r: WorksRouteContext) {
       const closed = isClosed(t, w.status);
       if (q.open === "1" && closed) continue;
       if (q.mine === "1" && w.assigneeUserId !== a.user.id && w.createdBy !== a.user.id) continue;
+      if (assignee && w.assigneeUserId !== assignee) continue;
       if (q.due === "overdue" && (closed || !w.dueDate || w.dueDate >= today)) continue;
       if (q.due === "soon" && (closed || !w.dueDate || w.dueDate < today || w.dueDate > soon)) continue;
       if (needle && !foldTr(`${w.number} ${w.title} ${Object.values(w.fields).join(" ")}`).includes(needle)) continue;
       if (q.view && !matchesView(q.view, w, t)) continue;
-      out.push({ w, t });
-      if (out.length >= limit) break;
+      found.push({ w, t });
     }
-    const names = await userNames(db, out.map((x) => x.w.createdBy));
-    return out.map(({ w, t }) => toSummary(w, t, names, today));
+    const ball = await ballCompaniesOf(db, a.project.id, found);
+    const out = found.filter((x) => !q.party || (ball.get(x.w.id) ?? []).includes(q.party)).slice(0, limit);
+    return { out, ball, today };
+  }
+
+  api.get<{ Params: { pid: string }; Querystring: ListQuery }>("/projects/:pid/works", async (req) => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    const { out, ball, today } = await collectWorks(a, req.query);
+    const people = [...new Set(out.flatMap((x) => [x.w.createdBy, ...(x.w.assigneeUserId ? [x.w.assigneeUserId] : [])]))];
+    const names = await userNames(db, people);
+    return out.map(({ w, t }) => ({ ...toSummary(w, t, names, today), ballCompanyIds: ball.get(w.id) ?? [], assigneeName: w.assigneeUserId ? names.get(w.assigneeUserId) : undefined }));
+  });
+
+  /** Excel (or CSV) export of the list with the same filters; limited to what the caller may see. */
+  api.get<{ Params: { pid: string }; Querystring: ListQuery & { format?: string } }>("/projects/:pid/works/export", async (req, reply) => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    const t = tFor(requestLanguage(req));
+    const { out, ball, today } = await collectWorks(a, req.query, 10000);
+    const names = await userNames(db, [...new Set(out.flatMap((x) => [x.w.createdBy, ...(x.w.assigneeUserId ? [x.w.assigneeUserId] : [])]))]);
+    const company = await companyNames(db, [...new Set(out.flatMap((x) => [...x.w.toCompanyIds, ...(x.w.fromCompanyId ? [x.w.fromCompanyId] : []), ...(ball.get(x.w.id) ?? [])]))]);
+    const cn = (ids: string[]) => ids.map((c) => company.get(c) ?? "").filter(Boolean).join(", ");
+    const columns = [
+      t("works:export.columns.number"), t("works:export.columns.title"), t("works:export.columns.type"), t("works:export.columns.status"),
+      t("works:export.columns.from"), t("works:export.columns.to"), t("works:export.columns.ball"), t("works:export.columns.assignee"),
+      t("works:export.columns.dueDate"), t("works:export.columns.created"),
+    ];
+    const rows = out.map(({ w, t: ty }) => {
+      const s = toSummary(w, ty, names, today);
+      return [
+        w.number,
+        w.title,
+        s.typeName,
+        s.statusLabel,
+        cn(w.fromCompanyId ? [w.fromCompanyId] : []),
+        cn(w.toCompanyIds),
+        cn(ball.get(w.id) ?? []),
+        (w.assigneeUserId && names.get(w.assigneeUserId)) || "",
+        w.dueDate ?? "",
+        w.createdAt.toISOString().slice(0, 10),
+      ];
+    });
+    await audit(db, { projectId: a.project.id, userId: a.user.id, action: "works.exported", targetType: "project", targetId: a.project.id, details: { count: rows.length } });
+    return sendSheetList(reply, req.query.format === "csv" ? "csv" : "xlsx", `${a.project.code ?? "works"}-${t("works:export.fileName")}`, t("works:export.sheet"), columns, rows);
+  });
+
+  /** Bulk edit: the same permission check as a single edit, per record; reports what could not be changed. */
+  api.post<{ Params: { pid: string } }>("/projects/:pid/works/bulk", async (req) => {
+    const a = await projectAccess(db, req.params.pid, req.user!);
+    const body = z
+      .object({
+        ids: z.array(uuid).min(1).max(200),
+        assigneeUserId: uuid.nullable().optional(),
+        dueDate: date.nullable().optional(),
+      })
+      .refine((b) => b.assigneeUserId !== undefined || b.dueDate !== undefined)
+      .parse(req.body);
+    if (body.assigneeUserId) {
+      const [m] = await db.select().from(projectMembers).where(and(eq(projectMembers.projectId, a.project.id), eq(projectMembers.userId, body.assigneeUserId)));
+      if (!m) throw badRequest(msg("works:errors.assigneeNotMember"));
+    }
+    const now = new Date();
+    const delegates = body.assigneeUserId !== undefined ? await workAssigneeDelegates(db, a.project.id, body.assigneeUserId, now) : undefined;
+    const updated: string[] = [];
+    const skipped: string[] = [];
+    for (const id of body.ids) {
+      let loaded;
+      try {
+        loaded = await r.visible(a, id);
+        requireEdit(loaded.work, a);
+      } catch {
+        skipped.push(id);
+        continue;
+      }
+      const { work, type } = loaded;
+      if (isClosed(type, work.status)) {
+        skipped.push(id);
+        continue;
+      }
+      await db.update(works).set({
+        ...defined({ assigneeUserId: body.assigneeUserId, dueDate: body.dueDate, assigneeDelegates: delegates }),
+        updatedAt: now,
+      }).where(eq(works.id, work.id));
+      await addEvent(db, work.id, "updated", a.user.id, null, { changed: Object.keys(defined({ assigneeUserId: body.assigneeUserId, dueDate: body.dueDate })), bulk: true });
+      await audit(db, { projectId: a.project.id, userId: a.user.id, action: "work.updated", targetType: "work", targetId: work.id, details: { number: work.number, bulk: true, ...defined({ assigneeUserId: body.assigneeUserId, dueDate: body.dueDate }) } });
+      if (body.assigneeUserId && body.assigneeUserId !== work.assigneeUserId && body.assigneeUserId !== a.user.id) {
+        const n = { projectId: a.project.id, kind: "work.assigned", title: msg("works:notifications.assigned", { number: work.number, title: work.title }), link: workLink(a.project.id, work.id), due: body.dueDate ?? work.dueDate, actorId: a.user.id };
+        await notify(db, [body.assigneeUserId], n);
+      }
+      updated.push(id);
+    }
+    return { updated, skipped };
   });
 
   api.post<{ Params: { pid: string } }>("/projects/:pid/works", async (req) => {
@@ -130,22 +244,29 @@ export function registerWorkItemRoutes(r: WorksRouteContext) {
       parentWorkId: uuid.nullable().optional(),
       letter: letterPatchSchema.optional(),
       sourceUploadId: z.string().max(4000).optional(),
+      /** RFI / submittal: people who advise (co-reviewers) or follow (watchers) the work. */
+      coReviewerIds: z.array(uuid).max(50).optional(),
+      watcherIds: z.array(uuid).max(50).optional(),
     }).parse(req.body);
     const types = await projectTypes(db, a.project.id);
     const type = types.find((t) => t.id === body.typeId || (!body.typeId && t.key === body.typeKey));
     if (!type) throw notFound(msg("works:entities.workType"));
     requireWorkModule(a, type.category);
     const viewer = viewerOf(a);
-    const { letter, sourceUploadId, ...rest } = body;
+    const { letter, sourceUploadId, coReviewerIds, watcherIds, ...rest } = body;
+    const peopleData = await peopleDataOf(db, a.project.id, type, coReviewerIds, watcherIds);
     const staged = sourceUploadId ? readUpload(deps.secretKey, sourceUploadId, a.project.id, a.user.id) : null;
     if (staged && (await storage.size(staged.obj.key).catch(() => -1)) !== staged.obj.size)
       throw new HttpError(410, "upload_expired", msg("works:errors.uploadMissing"));
     const work = await createWork(db, a, a.project, type, { userId: a.user.id, companyId: viewer.companyId }, {
       ...rest,
+      ...(peopleData ? { data: peopleData } : {}),
       letter: letter ? mergeLetter(emptyLetter(), letter) : null,
       lang: requestLanguage(req),
     });
     if (staged) await attachSourceFile(worksCtx, a.project, work, type, a.user.id, staged.obj, staged.name);
+    // A new item changes the status of its package.
+    if (work.parentWorkId) await rollupParent(db, work.parentWorkId, a.user.id);
     return r.detail(a, work.id, requestLanguage(req));
   });
 
@@ -226,8 +347,10 @@ export function registerWorkItemRoutes(r: WorksRouteContext) {
     }).where(eq(works.id, work.id)).returning();
     const changed = Object.keys(defined(body)).filter((k) => k !== "status");
     if (changed.length) await addEvent(db, work.id, "updated", a.user.id, null, { changed, ...behalf });
-    if (body.status !== undefined && body.status !== work.status)
+    if (body.status !== undefined && body.status !== work.status) {
       await addEvent(db, work.id, "status", a.user.id, null, { from: work.status, to: body.status, ...behalf });
+      if (work.parentWorkId) await rollupParent(db, work.parentWorkId, a.user.id);
+    }
     await audit(db, {
       projectId: a.project.id,
       userId: a.user.id,
@@ -255,7 +378,9 @@ export function registerWorkItemRoutes(r: WorksRouteContext) {
     const a = await projectAccess(db, req.params.pid, req.user!);
     const { work } = await r.visible(a, req.params.wid);
     const body = z.object({ body: z.string().trim().min(1).max(10000) }).parse(req.body);
-    await addEvent(db, work.id, "comment", a.user.id, body.body);
+    // A co-reviewer's comment is marked as advice to the answering side.
+    const advice = workPeople(work.data).coReviewerIds.includes(a.user.id);
+    await addEvent(db, work.id, "comment", a.user.id, body.body, advice ? { role: "coReviewer" } : undefined);
     await db.update(works).set({ updatedAt: new Date() }).where(eq(works.id, work.id));
     return r.detail(a, work.id, requestLanguage(req));
   });

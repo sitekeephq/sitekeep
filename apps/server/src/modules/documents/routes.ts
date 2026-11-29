@@ -4,6 +4,7 @@ import { docsPlusRoutes } from "./docs-plus.js";
 import { externalDocumentRoutes } from "./external.js";
 import { fileRoutes } from "./files.js";
 import { folderRoutes } from "./folders.js";
+import { quickAccessRoutes } from "./quick-access.js";
 
 /** Registers the complete document-management HTTP surface. */
 export async function documentRoutes(api: FastifyInstance, deps: AppDeps): Promise<void> {
@@ -11,4 +12,5 @@ export async function documentRoutes(api: FastifyInstance, deps: AppDeps): Promi
   await fileRoutes(api, deps);
   await docsPlusRoutes(api, deps);
   await externalDocumentRoutes(api, deps);
+  await quickAccessRoutes(api, deps);
 }

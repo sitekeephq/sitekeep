@@ -141,10 +141,13 @@
       "wizard": "Kurulum Sihirbazı",
       "wizardHint": "11 adım: dil, şablon, taraflar ve görev ekipleri, kişiler, klasörler, doküman kodları, iş akışları ve ISO 19650 kuralları.",
       "quick": "Hızlı Oluştur",
-      "quickHint": "Bir şablon, bir ad ve bir kod; geri kalan her şey şablondaki gibi."
+      "quickHint": "Bir şablon, bir ad ve bir kod; geri kalan her şey şablondaki gibi.",
+      "copy": "Projeyi Kopyala",
+      "copyHint": "Mevcut bir projenin yapısını alın: klasörler, adlandırma, roller, şablonlar ve ayarlar; isterseniz üyeler de."
     },
     "quick": {
-      "template": "Şablon"
+      "template": "Şablon",
+      "companyTemplate": "{{name}} (şirket şablonu)"
     },
     "stepsLabel": "Kurulum adımları",
     "steps": {
@@ -411,7 +414,8 @@
         "invite": "Davet Edilecek",
         "invited": "Davet Edildi"
       },
-      "open": "Projeyi Aç"
+      "open": "Projeyi Aç",
+      "moduleSteps": "Modül Adımları"
     },
     "problems": {
       "language": "Proje dilini seçin.",
@@ -425,6 +429,13 @@
       "slotCode": "{{code}} taraf kodunda yalnız büyük harf ve rakam olabilir.",
       "emailRequired": "Boş e-posta satırlarını doldurun ya da kaldırın.",
       "standard": "{{name}} kodlaması şablonda yok."
+    },
+    "copy": {
+      "lead": "Yönettiğiniz bir projenin yapısıyla yeni bir proje oluşturur. Dosyalar ve kayıtlar kopyalanmaz.",
+      "source": "Kaynak proje",
+      "chooseSource": "Proje seçin",
+      "members": "Üyeleri de kopyala (firmaları ve rolleriyle)",
+      "notCopied": "Kopyalanmayanlar: dosyalar, kayıtlar (sorunlar, formlar...), geçmiş ve yukarıdaki kutuyu işaretlemediğiniz sürece kaynak projenin kişileri."
     }
   },
   "restore": {
@@ -449,5 +460,93 @@
     "warnings": "Notlar:",
     "open": "Projeyi Aç",
     "close": "Kapat"
+  },
+  "bridges": {
+    "title": "Projeler Arası Köprüler",
+    "help": "Başka projelerden bu projeye salt okunur paylaşılan klasörler ve sorunlar. İki projenin de yöneticisi olan kişi bu projeden başka bir projeye klasör ya da sorun paylaşabilir; iki taraf da paylaşımı kaldırabilir.",
+    "off": "Projeler arası köprü bu sunucuda kapalı. Bir sistem yöneticisi Gizlilik Merkezi → Dış Bağlantılar'dan açabilir.",
+    "incoming": "Bu Projeye Paylaşılanlar",
+    "outgoing": "Bu Projeden Paylaşılanlar",
+    "noIncoming": "Bu projeye paylaşılan bir şey yok.",
+    "noFiles": "Paylaşılan klasörde dosya yok.",
+    "from": "kaynak: {{project}}",
+    "readOnly": "Salt Okunur",
+    "revoked": "Kaldırıldı ({{at}})",
+    "choose": "Seçin…",
+    "noTargets": "Yönettiğiniz başka proje yok",
+    "share": "Paylaş",
+    "downloadOf": "{{name}} dosyasını indir",
+    "kinds": {
+      "folder": "Klasör",
+      "issue": "Sorun"
+    },
+    "fields": {
+      "kind": "Ne paylaşılsın",
+      "source": "Bu projeden",
+      "target": "Hedef proje"
+    },
+    "columns": {
+      "name": "Dosya",
+      "path": "Alt klasör",
+      "version": "Sürüm",
+      "size": "Boyut",
+      "download": "İndir"
+    },
+    "revoke": {
+      "title": "Paylaşımı Kaldır",
+      "message": "{{label}} artık {{project}} projesinde görünmesin mi?",
+      "action": "Kaldır",
+      "label": "{{label}} paylaşımını kaldır"
+    }
+  },
+  "assets": {
+    "title": "Varlıklar",
+    "help": "Projenin ekipman ve tesisat kayıtları: kod, konum, durum, modeldeki eleman ve ilgili dokümanlar.",
+    "new": "+ Yeni Varlık",
+    "export": "CSV İndir",
+    "search": "Kod, ad, konum ya da seri no ara",
+    "allStatuses": "Tüm Durumlar",
+    "empty": "Henüz varlık yok. İlk varlığı ekleyin ya da modeldeki bir elemanın GlobalId'si ile bağlayın.",
+    "noMatch": "Aramaya uyan varlık yok.",
+    "actions": "İşlemler",
+    "showInModel": "Modelde göster",
+    "documentsCount_one": "{{count}} doküman",
+    "documentsCount_other": "{{count}} doküman",
+    "editOf": "{{code}} varlığını aç",
+    "deleteOf": "{{code}} varlığını sil",
+    "removeDoc": "{{name}} bağlantısını kaldır",
+    "noDocs": "Bağlı doküman yok.",
+    "docSearch": "Doküman ara ve bağla",
+    "fields": {
+      "code": "Kod",
+      "name": "Ad",
+      "category": "Kategori",
+      "status": "Durum",
+      "location": "Konum",
+      "modelGuid": "Model elemanı (GlobalId)",
+      "manufacturer": "Üretici",
+      "modelNo": "Model",
+      "serialNo": "Seri no",
+      "installedOn": "Montaj tarihi",
+      "warrantyUntil": "Garanti bitişi",
+      "notes": "Notlar",
+      "documents": "Dokümanlar"
+    },
+    "status": {
+      "planned": "Planlandı",
+      "installed": "Monte Edildi",
+      "in_service": "Kullanımda",
+      "out_of_service": "Devre Dışı",
+      "removed": "Söküldü"
+    },
+    "dialog": {
+      "new": "Yeni Varlık",
+      "edit": "Varlık: {{code}}"
+    },
+    "delete": {
+      "title": "Varlığı Sil",
+      "message": "{{code}} · {{name}} silinsin mi? Bu işlem geri alınamaz.",
+      "action": "Sil"
+    }
   }
 }

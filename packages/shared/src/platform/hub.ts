@@ -20,6 +20,7 @@ export const HUB_VIEW_KEYS = [
   "sorunlar",
   "incelemeler",
   "formlar",
+  "fotograflar",
 ] as const;
 export type HubViewKey = (typeof HUB_VIEW_KEYS)[number];
 
@@ -198,4 +199,41 @@ export interface UserPrefs {
   language?: string;
   /** E-mail for workflow notifications, per type; a missing type follows the project default (on unless the project says off). */
   emailNotifications?: EmailNotifyPrefs;
+  /** Hesabım → profile card: job title and phone the user gives (shown to project colleagues on the card). */
+  profile?: { title?: string; phone?: string };
+  /** Dokümanlar list: hidden columns and dragged widths, remembered per user. */
+  documentsView?: DocumentsViewPrefs;
+}
+
+/** Hesabım → profile card (#207 P3): GET /me/profile. */
+export interface MyProfileDto {
+  id: string;
+  name: string;
+  email: string;
+  companyName: string | null;
+  isAdmin: boolean;
+  title: string | null;
+  phone: string | null;
+  /** The sign-in before the current one (else the current one); null when the audit log has none. */
+  lastLoginAt: string | null;
+  twoFactor: boolean;
+  projects: { id: string; code: string; name: string; isProjectAdmin: boolean; roles: string[]; companyName: string | null }[];
+}
+
+/** What the user chose for the document list (column chooser, dragged widths). */
+export interface DocumentsViewPrefs {
+  /** Column keys switched off (e.g. "description", "attr:<id>"). */
+  hidden: string[];
+  /** Dragged widths by column key, in pixels. */
+  widths: Record<string, number>;
+}
+
+/** One folder found by the folder search (tree search, Move / Copy picker). */
+export interface FolderSearchHitDto {
+  id: string;
+  name: string;
+  parentId: string | null;
+  /** Names from the root down to the folder, the folder itself last. */
+  path: string[];
+  canUpload: boolean;
 }

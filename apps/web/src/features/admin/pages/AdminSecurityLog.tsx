@@ -287,7 +287,7 @@ export function AdminSecurityLogSection({ focus, onFocusCleared }: { focus?: num
                     className="muted small"
                     data-label={t("projectSettings:activity.columns.details")}
                     style={{ maxWidth: 420, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                    title={e.details ? JSON.stringify(e.details) : undefined}
+                    title={auditSummary(e) || undefined}
                   >
                     {auditSummary(e)}
                   </td>

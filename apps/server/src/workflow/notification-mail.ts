@@ -16,7 +16,7 @@ import { projects, users } from "../db/schema.js";
 import { DEFAULT_LANGUAGE, intlLocale, render, tFor, type Msg } from "../i18n/index.js";
 import { mailBlocked } from "../auth/invitations.js";
 import { outboundCall } from "../privacy/outbound.js";
-import type { LetterMailer } from "../works/letter.js";
+import { resolveMailer, type MailerSource } from "../works/letter.js";
 import { loadingModule } from "../app/module-owner.js";
 import { moduleIds } from "../app/module-ids.js";
 
@@ -25,14 +25,21 @@ export const MAIL_KINDS: Readonly<Record<string, EmailNotifyType>> = {
   "review.assigned": "assigned",
   "work.assigned": "assigned",
   "work.sent": "assigned",
+  "form.assigned": "assigned",
   "review.due_soon": "due_soon",
   "work.due_soon": "due_soon",
+  "form.due_soon": "due_soon",
   "review.overdue": "overdue",
   "work.overdue": "overdue",
+  "form.overdue": "overdue",
   "review.completed": "outcome",
   "review.returned": "outcome",
   "cde.returned": "outcome",
   "work.decided": "outcome",
+  // Meeting minutes published to the participants (Manage, #207).
+  "meeting.minutes": "outcome",
+  // Copied ("Bilgi") firms, watchers and co-reviewers of an RFI or submittal (#207).
+  "work.info": "outcome",
   // Approval delegation (Platform module, issue #190): start, end, open items handed over.
   "delegation.started": "delegation",
   "delegation.ended": "delegation",
@@ -112,7 +119,8 @@ function activeChannels(): NotificationChannel[] {
 
 interface MailConfig {
   db: Db;
-  mailer: LetterMailer | null;
+  /** The mailer, or a function returning the one in force: read for every notification, so SMTP changes apply without a restart. */
+  mailer: MailerSource;
   /** Public address of the installation, for links in the mail. */
   baseUrl: string;
   log: (message: string, error?: unknown) => void;
@@ -166,7 +174,7 @@ function dueText(language: string, due: string): string {
 
 async function deliver(cfg: MailConfig, type: EmailNotifyType, userIds: readonly string[], n: MailableNotification): Promise<void> {
   const on = activeChannels();
-  if (!cfg.mailer && !on.length) return;
+  if (!resolveMailer(cfg.mailer) && !on.length) return;
   const ids = [...new Set(userIds)].filter((u) => u !== n.actorId);
   if (!ids.length) return;
   const { db } = cfg;
@@ -214,7 +222,7 @@ async function deliver(cfg: MailConfig, type: EmailNotifyType, userIds: readonly
     }
   }
 
-  const mailer = cfg.mailer;
+  const mailer = resolveMailer(cfg.mailer);
   if (!mailer) return;
   const todo = recipients.filter((r) => r.emailEnabled && !claimed.has(r.userId));
   if (!todo.length || (await mailBlocked(db, mailer))) return;
@@ -228,6 +236,7 @@ async function deliver(cfg: MailConfig, type: EmailNotifyType, userIds: readonly
         () =>
           mailer.transport.sendMail({
             from: mailer.from,
+            ...(mailer.replyTo ? { replyTo: mailer.replyTo } : {}),
             to: r.email,
             subject,
             text,

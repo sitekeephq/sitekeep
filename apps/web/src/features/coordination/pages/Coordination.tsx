@@ -10,6 +10,7 @@ import {
   type ModelSetDto,
   type ModelSetItem,
 } from "@sitekeep/shared";
+import { NoPreviewBadge } from "../components/NoPreviewBadge";
 import { api, formatDate, dataLocale, intlLocale, type ModelVersion } from "../../../shared/api/api";
 import { documentsApi } from "../../documents/api";
 import { useAsk } from "../../../shared/ui/Ask";
@@ -94,7 +95,8 @@ function ModelSets() {
                         <span className="error">{t("sets.missingFile")}</span>
                       ) : (
                         <>
-                          {i.fileName} <span className="muted">· {i.versionId ? t("sets.pinnedVersion", { version: i.resolvedVersion }) : t("sets.latestVersion", { version: i.resolvedVersion })}</span>
+                          {i.fileName} <span className="muted">· {i.versionId ? t("sets.pinnedVersion", { version: i.resolvedVersion }) : t("sets.latestVersion", { version: i.resolvedVersion })}{i.viaFolder ? ` · ${t("folderBinding.viaFolder")}` : ""}</span>{" "}
+                          <NoPreviewBadge reason={i.noPreview} />
                         </>
                       )}
                     </div>
@@ -165,7 +167,9 @@ function ModelSetDialog({ set, onClose, onSaved }: { set: ModelSetDto | null; on
   const { data: versions } = useLoad(() => api.modelVersions(project.id), [project.id]);
   const [name, setName] = useState(set?.name ?? "");
   const [description, setDescription] = useState(set?.description ?? "");
-  const [items, setItems] = useState<ModelSetItem[]>(set?.items.filter((i) => !i.hidden).map((i) => ({ fileId: i.fileId, versionId: i.versionId })) ?? []);
+  const { data: folderList } = useLoad(() => api.modelSetFolders(project.id), [project.id]);
+  const [folderIds, setFolderIds] = useState<string[]>(set?.folderIds ?? []);
+  const [items, setItems] = useState<ModelSetItem[]>(set?.items.filter((i) => !i.hidden && !i.viaFolder).map((i) => ({ fileId: i.fileId, versionId: i.versionId })) ?? []);
   const [error, setError] = useState<string | null>(null);
   const byFile = useMemo(() => {
     const m = new Map<string, ModelVersion[]>();
@@ -178,7 +182,7 @@ function ModelSetDialog({ set, onClose, onSaved }: { set: ModelSetDto | null; on
   async function save() {
     setError(null);
     try {
-      const body = { name: name.trim(), description: description.trim() || null, items };
+      const body = { name: name.trim(), description: description.trim() || null, items, folderIds };
       if (set) await api.updateModelSet(project.id, set.id, body);
       else await api.createModelSet(project.id, body);
       onSaved();
@@ -189,10 +193,32 @@ function ModelSetDialog({ set, onClose, onSaved }: { set: ModelSetDto | null; on
 
   return (
     <Dialog title={set ? t("setDialog.editTitle") : t("setDialog.newTitle")} onClose={onClose} wide>
-      <label>{t("common:fields.name")}</label>
-      <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t("setDialog.namePlaceholder")} />
-      <label>{t("common:fields.description")}</label>
-      <input value={description} onChange={(e) => setDescription(e.target.value)} />
+      <label htmlFor="set-name">{t("common:fields.name")}</label>
+      <input id="set-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t("setDialog.namePlaceholder")} />
+      <label htmlFor="set-description">{t("common:fields.description")}</label>
+      <input id="set-description" value={description} onChange={(e) => setDescription(e.target.value)} />
+      <label htmlFor="set-folder-add">{t("folderBinding.label")}</label>
+      <p className="muted small" style={{ margin: "0 0 4px" }}>{t("folderBinding.help")}</p>
+      <div className="row wrap small" style={{ gap: 6, marginBottom: 6 }}>
+        {folderIds.length === 0 && <span className="muted">{t("folderBinding.none")}</span>}
+        {folderIds.map((id) => {
+          const path = folderList?.find((f) => f.id === id)?.path ?? id;
+          return (
+            <span key={id} className="badge">
+              {path}{" "}
+              <button type="button" className="ghost small" aria-label={t("folderBinding.remove", { path })} onClick={() => setFolderIds((l) => l.filter((x) => x !== id))}>
+                ×
+              </button>
+            </span>
+          );
+        })}
+      </div>
+      <select id="set-folder-add" value="" onChange={(e) => e.target.value && setFolderIds((l) => [...l, e.target.value])}>
+        <option value="">{t("folderBinding.add")}</option>
+        {folderList?.filter((f) => !folderIds.includes(f.id)).map((f) => (
+          <option key={f.id} value={f.id}>{f.path}</option>
+        ))}
+      </select>
       <label>{t("setDialog.fields.ifcFiles")}</label>
       <div style={{ maxHeight: 320, overflow: "auto", border: "1px solid var(--border)", borderRadius: 6, padding: 6 }}>
         {byFile.length === 0 && <div className="muted small">{t("setDialog.noIfc")}</div>}
@@ -201,9 +227,9 @@ function ModelSetDialog({ set, onClose, onSaved }: { set: ModelSetDto | null; on
           const item = items.find((i) => i.fileId === f.fileId);
           return (
             <div key={f.fileId} className="row small" style={{ padding: "3px 0" }}>
-              <input type="checkbox" style={{ width: "auto" }} checked={!!item} onChange={(e) => toggle(f.fileId, e.target.checked)} />
+              <input type="checkbox" style={{ width: "auto" }} aria-label={f.fileName} checked={!!item} onChange={(e) => toggle(f.fileId, e.target.checked)} />
               <div style={{ flex: 1, wordBreak: "break-all" }}>
-                {f.fileName} <span className="muted">· {f.folderPath}</span>
+                {f.fileName} <span className="muted">· {f.folderPath}</span> <NoPreviewBadge reason={f.noPreview} />
               </div>
               {item && (
                 <select
@@ -226,7 +252,7 @@ function ModelSetDialog({ set, onClose, onSaved }: { set: ModelSetDto | null; on
       {error && <p className="error">{error}</p>}
       <div className="dialog-actions">
         <button onClick={onClose}>{t("common:actions.cancel")}</button>
-        <button className="primary" disabled={!name.trim() || !items.length} onClick={() => void save()}>
+        <button className="primary" disabled={!name.trim() || (!items.length && !folderIds.length)} onClick={() => void save()}>
           {t("common:actions.save")}
         </button>
       </div>
@@ -276,7 +302,8 @@ function IdsChecks() {
           <label>{t("ids.fields.ifcVersion")}</label>
           <select value={ifcVersion} onChange={(e) => setIfcVersion(e.target.value)}>
             <option value="">{t("results.choose")}</option>
-            {models?.map((m) => (
+            {/* IDS checks read IFC only: .rvt and other converted models are not offered. */}
+            {models?.filter((m) => /\.ifc(zip|xml)?$/i.test(m.fileName)).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.isLatest ? t("ids.versionLatest", { file: m.fileName, version: m.version }) : `${m.fileName} V${m.version}`}
               </option>

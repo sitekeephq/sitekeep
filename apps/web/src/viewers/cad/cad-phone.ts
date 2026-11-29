@@ -10,6 +10,8 @@ export interface CadMoreState {
   snap: boolean;
   bg: "dark" | "light";
   modelOnly: boolean;
+  /** The drawing was rewritten for the viewer: layouts are picked in the toolbar, no "model space only" toggle. */
+  normalized?: boolean;
   /** Measurements in the list. */
   count: number;
 }
@@ -26,7 +28,7 @@ export function cadMoreItems(s: CadMoreState): MoreMenuItem<CadMoreKey>[] {
     items.push({ key: "snap", label: `⌁ ${t("viewers:cad.toolbar.actions.snap")}`, checked: s.snap });
   }
   items.push({ key: "bg", label: s.bg === "dark" ? `☀ ${t("viewers:cad.toolbar.actions.lightBackground")}` : `☾ ${t("viewers:cad.toolbar.actions.darkBackground")}` });
-  items.push({ key: "model", label: `▭ ${t("viewers:cad.toolbar.actions.modelSpaceOnly")}`, checked: s.modelOnly });
+  if (!s.normalized) items.push({ key: "model", label: `▭ ${t("viewers:cad.toolbar.actions.modelSpaceOnly")}`, checked: s.modelOnly });
   if (s.count) {
     items.push({ key: "copy", label: `⧉ ${t("viewers:cad.measure.actions.copy")}` });
     items.push({ key: "clear", label: `✕ ${t("viewers:cad.measure.actions.clearAll")}` });

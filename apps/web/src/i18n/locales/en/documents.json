@@ -182,6 +182,16 @@
       "model": "Model",
       "ifc": "IFC",
       "compareHint": "Compare with the previous version"
+    },
+    "favourite": {
+      "add": "Add to favourites",
+      "remove": "Remove from favourites"
+    },
+    "promote": {
+      "action": "Make current",
+      "title": "Make an Old Version Current",
+      "hint": "Creates a new version with this version's content; the history is kept.",
+      "confirm": "A new version (V{{next}}) will be created with the content of V{{version}}. No version is deleted; the new version follows the folder's rules (naming, state, codes)."
     }
   },
   "approval": {
@@ -364,7 +374,13 @@
     "rect": "Rectangle",
     "cloud": "Revision Cloud",
     "arrow": "Arrow",
-    "text": "Text"
+    "text": "Text",
+    "pin": "Issue pin",
+    "highlight": "Highlighter",
+    "polyline": "Polyline",
+    "stamp": "Stamp",
+    "measure": "Measure",
+    "scale": "Scale"
   },
   "docCompare": {
     "messages": {
@@ -395,11 +411,18 @@
     "analysis": "Analysis {{done}}/{{total}}",
     "visualRunning": "Visual comparison is running in the browser…",
     "noVisualDiff": "No visual differences found.",
-    "analysedFirst": "Visual analysis covered the first {{count}} pages."
+    "analysedFirst": "Visual analysis covered the first {{count}} pages.",
+    "elapsed": "{{seconds}} s",
+    "steps": {
+      "reading": "Reading the versions",
+      "comparing": "Comparing pages and text",
+      "summary": "Preparing the summary"
+    }
   },
   "viewer": {
     "tools": {
-      "select": "Select"
+      "select": "Select",
+      "area": "Area"
     },
     "widths": {
       "thin": "Thin",
@@ -417,7 +440,9 @@
       "issueOnVersion": "+ Issue on Version",
       "details": "☰ Details",
       "fitWidth": "⤢ Fit Width",
-      "takeoff": "2D Take-off"
+      "takeoff": "2D Take-off",
+      "askRfi": "Ask an RFI",
+      "finish": "✓ Finish"
     },
     "compareHint": "Compares with the previous version: visual difference, text difference, AI summary",
     "oldVersion": "This is an old version (V{{version}}). The current version is V{{current}}.",
@@ -445,7 +470,28 @@
     "colour": "Colour {{colour}}",
     "width": "Thickness",
     "textPlaceholder": "Type text, Enter: save, Esc: cancel",
-    "takeoffHint": "Take calibrated lengths, areas and counts on this drawing"
+    "takeoffHint": "Take calibrated lengths, areas and counts on this drawing",
+    "stampKind": "Stamp kind",
+    "publishTitle": "Publish Drafts",
+    "publishConfirm_one": "Publish {{count}} draft markup? Once published, everyone in the project who can see this file sees it.",
+    "publishConfirm_other": "Publish {{count}} draft markups? Once published, everyone in the project who can see this file sees them.",
+    "filter": {
+      "label": "Filter markups",
+      "all": "All",
+      "published": "Published",
+      "drafts": "My drafts",
+      "none": "No markup matches this filter."
+    },
+    "scale": {
+      "label": "Page scale",
+      "hint": "Measurements use this scale. Calibrate with two points or pick the drawing scale.",
+      "none": "No scale (paper mm)",
+      "current": "Scale {{scale}}",
+      "calibrate": "Calibrate with two points…",
+      "calibrateTitle": "Calibration",
+      "calibrateMessage": "Real length of the line you drew (metres):",
+      "invalid": "The length must be a number greater than zero."
+    }
   },
   "upload": {
     "suggestion": {
@@ -470,7 +516,8 @@
     },
     "errors": {
       "failed": "Could not be uploaded.",
-      "titleBlock": "Title block could not be read: {{error}}"
+      "titleBlock": "Title block could not be read: {{error}}",
+      "invalidName": "This file name cannot be used."
     },
     "title": "Upload → {{folder}}",
     "standardRequired": "The <b>{{standard}}</b> naming standard is mandatory in this folder. Files that do not comply are not uploaded.",
@@ -489,7 +536,9 @@
       "upload_other": "Upload {{count}} Files"
     },
     "columns": {
-      "check": "Check"
+      "check": "Check",
+      "version": "Version",
+      "required": "Required attributes"
     },
     "uploadedVersion": "Uploaded · V{{version}}",
     "checking": "checking…",
@@ -505,7 +554,16 @@
     "fields": {
       "comment": "Version Comment (optional)"
     },
-    "commentPlaceholder": "e.g. P02 – comments addressed"
+    "commentPlaceholder": "e.g. P02 – comments addressed",
+    "fix": {
+      "rename": "Rename before upload",
+      "renameFor": "Rename {{name}} before upload",
+      "nameOf": "New name of {{name}}"
+    },
+    "newFolder": "new folder",
+    "nameOk": "Name is valid",
+    "requiredOk": "Filled",
+    "suggestionsLimited": "Title blocks of the first {{count}} PDFs were read ({{total}} PDFs in all)."
   },
   "grid": {
     "sortBy": "Sort by {{column}}",
@@ -514,6 +572,61 @@
     },
     "columnWidth": "Column width",
     "resizeHint": "Drag to widen; double-click to reset"
+  },
+  "tree": {
+    "search": "Search folders",
+    "searchPlaceholder": "Search folders…",
+    "showInTree": "Show in tree",
+    "showInTreeFor": "Show {{name}} in tree",
+    "noMatch": "No folder matches.",
+    "more_one": "{{count}} more folder: narrow the search.",
+    "more_other": "{{count}} more folders: narrow the search."
+  },
+  "picker": {
+    "search": "Search target folder",
+    "searchPlaceholder": "Search target folder…",
+    "list": "Folders",
+    "noMatch": "No folder you can upload to matches.",
+    "more_one": "{{count}} more folder: narrow the search.",
+    "more_other": "{{count}} more folders: narrow the search."
+  },
+  "columnsChooser": {
+    "button": "Columns",
+    "hint": "Choose the columns of the list",
+    "reset": "Show all, default widths"
+  },
+  "bulk": {
+    "move_one": "Move ({{count}})",
+    "move_other": "Move ({{count}})",
+    "copy_one": "Copy ({{count}})",
+    "copy_other": "Copy ({{count}})",
+    "attributes_one": "Edit attributes ({{count}})",
+    "attributes_other": "Edit attributes ({{count}})",
+    "moveTitle_one": "Move {{count}} file",
+    "moveTitle_other": "Move {{count}} files",
+    "copyTitle_one": "Copy {{count}} file",
+    "copyTitle_other": "Copy {{count}} files",
+    "transferHint_one": "Choose the folder for {{count}} file. Each file is checked on its own (permissions, naming, ISO 19650 rules); files that are refused are listed.",
+    "transferHint_other": "Choose the folder for {{count}} files. Each file is checked on its own (permissions, naming, ISO 19650 rules); files that are refused are listed.",
+    "targetChosen": "Target: {{path}}",
+    "alreadyThere_one": "{{count}} file is already in this folder and is skipped.",
+    "alreadyThere_other": "{{count}} files are already in this folder and are skipped.",
+    "moveGo_one": "Move {{count}} file",
+    "moveGo_other": "Move {{count}} files",
+    "copyGo_one": "Copy {{count}} file",
+    "copyGo_other": "Copy {{count}} files",
+    "movedSummary": "{{done}} of {{total}} files moved.",
+    "copiedSummary": "{{done}} of {{total}} files copied.",
+    "attributesTitle_one": "Edit attributes of {{count}} file",
+    "attributesTitle_other": "Edit attributes of {{count}} files",
+    "noAttributes": "This folder has no attributes to edit.",
+    "attributesHint": "Change the cells you need; only changed cells are saved. An emptied cell removes the value.",
+    "fillDown": "Fill down",
+    "fillDownHint": "Copy the first row's value to every row",
+    "savedPartial": "{{saved}} saved, {{failed}} could not be saved.",
+    "saveFiles_one": "Save {{count}} file",
+    "saveFiles_other": "Save {{count}} files",
+    "notInFolder": "This file's folder has no such attribute"
   },
   "selectItem": "Select {{name}}",
   "columns": {
@@ -580,7 +693,9 @@
       "range": "{{from}}–{{to}} of {{total}}"
     },
     "deletedAt": "Deleted",
-    "snippet": "<m>In content: </m>{{snippet}}"
+    "snippet": "<m>In content: </m>{{snippet}}",
+    "ocr": "OCR",
+    "ocrHint": "This text was read from a scanned page with OCR; it may contain misread letters."
   },
   "description": {
     "placeholder": "Enter a description",
@@ -602,7 +717,8 @@
     },
     "status": {
       "failed": "Conversion Error",
-      "processing": "Processing…"
+      "processing": "Processing…",
+      "ready": "Model ready"
     }
   },
   "page": {
@@ -677,7 +793,24 @@
     "fileActions": "File actions",
     "fileActionsFor": "File actions for {{name}}",
     "openVersionHistory": "Open the version history of {{name}}",
-    "noTransmittalType": "The project has no transmittal type. A project administrator adds one in Project Settings → Work Types."
+    "noTransmittalType": "The project has no transmittal type. A project administrator adds one in Project Settings → Work Types.",
+    "rowMenu": {
+      "details": "Details",
+      "versions": "Version history",
+      "rename": "Rename",
+      "share": "Share…",
+      "copyLink": "Copy link",
+      "move": "Move…",
+      "copy": "Copy…",
+      "attributes": "Edit attributes"
+    },
+    "upload": {
+      "files": "Files",
+      "folder": "Folder",
+      "truncated": "A folder holds more than {{max}} files: only the first {{max}} were taken. Upload the rest in a second round.",
+      "emptyFolder": "The folder has no files to upload."
+    },
+    "linkCopied": "Link copied."
   },
   "transfer": {
     "moveTitle": "Move File",
@@ -740,8 +873,9 @@
       "attributes": "Attributes (shown as columns in this folder and its subfolders, requested on upload)"
     },
     "options": {
-      "inheritStandard": "None / Inherit from Parent Folder",
-      "gate": "Files Enter This Folder Only Through an Approved Review"
+      "inheritStandard": "Inherit from Parent Folder",
+      "gate": "Files Enter This Folder Only Through an Approved Review",
+      "noStandard": "No Naming Standard (not inherited, no container standard)"
     },
     "noStandards": "No standards are defined in the project. Add them under Project Settings → Naming Standards.",
     "gateHelp": "When on, direct uploads and moves are refused; files are only copied by review approval (ISO 19650 Shared / Published). Also applies to subfolders.",
@@ -749,7 +883,9 @@
     "noAttributes": "No attributes are defined in the project. Add them under Project Settings → Attributes.",
     "badges": {
       "inherited": "From Parent Folder"
-    }
+    },
+    "namingHelpNone": "Names are not checked in this folder and in its subfolders that inherit; a subfolder can set its own standard again (as in Forma, where a standard is assigned per folder).",
+    "namingHelpInherit": "Uses the nearest parent folder's standard; without one, the project's document code standard (CDE settings)."
   },
   "antet": {
     "confidence": {
@@ -1023,7 +1159,11 @@
       "review_none": "Not reviewed",
       "attributes": "Attributes",
       "addAttribute": "Add attribute",
-      "noAttributes": "The project has no attributes."
+      "noAttributes": "The project has no attributes.",
+      "nameFields": "Naming fields",
+      "nameFieldsHint": "Codes read from the file name (the project's naming standard). Several codes in one field: any of them; different fields: all of them.",
+      "nameFieldAdd": "+ Pick a code",
+      "nameFieldsPending": "The names of {{count}} files are still being read; the results will be complete in a few minutes."
     },
     "save": "Save Search",
     "saveName": "Name of the search",
@@ -1035,7 +1175,11 @@
       "share": "Share",
       "delete": "Delete \"{{name}}\"",
       "confirmDelete": "Delete the saved search \"{{name}}\"?",
-      "shareHint": "A project administrator can share saved searches with people, companies or the whole project."
+      "shareHint": "A project administrator can share saved searches with people, companies or the whole project.",
+      "shareHintOwner": "You can share your own searches with people; a project administrator shares with firms or the whole project.",
+      "copyLink": "Copy Link",
+      "copyLinkHint": "A link that opens this search: the people it is shared with see the results their own rights allow.",
+      "copied": "Copied"
     },
     "share": {
       "title": "Share \"{{name}}\"",
@@ -1052,5 +1196,99 @@
       "expand": "Expand",
       "collapse": "Collapse"
     }
+  },
+  "quick": {
+    "favourites": "Favourites",
+    "recent": "Recently opened",
+    "shared": "Shared with me",
+    "loading": "Loading…",
+    "empty": {
+      "favourites": "No favourites yet. Add one with ☆ in the file panel.",
+      "recent": "Files you open appear here.",
+      "shared": "Files of records sent to your firm or assigned to you appear here."
+    }
+  },
+  "stamps": {
+    "approved": "Approved",
+    "approved_with_comments": "Approved with comments",
+    "rejected": "Rejected",
+    "reviewed": "Reviewed",
+    "for_information": "For information",
+    "void": "Void"
+  },
+  "share": {
+    "bulk_one": "Share ({{count}})",
+    "bulk_other": "Share ({{count}})",
+    "title_one": "Share {{count}} file",
+    "title_other": "Share {{count}} files",
+    "defaultTitle_one": "{{count}} document",
+    "defaultTitle_other": "{{count}} documents",
+    "tabs": {
+      "members": "Project members",
+      "external": "External link",
+      "recipients": "To recipients"
+    },
+    "disabledNotice": "External links are switched off by the administrator. You can still copy a link for project members.",
+    "membersHint": "Project members open this link in SiteKeep. They see the file only if their folder permissions allow it.",
+    "copied": "Copied",
+    "copyAll": "Copy all links",
+    "externalHint": "Anyone who has the link can download these files until it expires. Add a password and send it separately.",
+    "recipientsHint": "Each recipient gets a link of their own, so you can see who has opened it and who has downloaded the files.",
+    "fields": {
+      "title": "Title",
+      "message": "Message (optional)",
+      "expires": "Valid for",
+      "password": "Password (optional)",
+      "recipients": "Recipients",
+      "recipientName": "Name",
+      "recipientEmail": "E-mail (optional)",
+      "record": "Transmittal record"
+    },
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "passwordPlaceholder": "At least 8 characters",
+    "passwordShort": "The password needs at least 8 characters.",
+    "addRecipient": "Add recipient",
+    "sendMail": "Send the Link by E-mail (needs the mail server and an address)",
+    "createLink": "Create link",
+    "createTransmittal_one": "Create {{count}} link",
+    "createTransmittal_other": "Create {{count}} links",
+    "createdUntil": "Created. The link works until {{date}}.",
+    "passwordSeparately": "Send the password separately, not in the same message as the link.",
+    "anyoneWithLink": "Anyone with the link",
+    "mailed": "E-mailed",
+    "onceNote": "The link is shown only now: SiteKeep keeps just a fingerprint of it. Copy it before you close this window.",
+    "another": "Create another",
+    "existing": "Links for these files",
+    "columns": {
+      "recipient": "Recipient",
+      "status": "Status",
+      "expires": "Valid until",
+      "seen": "Opened",
+      "downloaded": "Downloaded"
+    },
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    },
+    "passwordProtected": "Protected by a password",
+    "passwordBadge": "Password",
+    "seenAt": "{{date}} ({{count}}×)",
+    "notSeen": "Not opened yet",
+    "downloadedAt": "{{date}} ({{count}}×)",
+    "notDownloaded": "Not downloaded",
+    "revoke": "Revoke",
+    "page": {
+      "noToken": "This address has no link key. Open the link exactly as you received it.",
+      "protectedTitle": "Password needed",
+      "protectedHint": "The sender protected these files with a password.",
+      "open": "Open",
+      "from": "{{sender}} shared documents of {{project}} with you.",
+      "expires": "This link works until {{date}}.",
+      "password": "Password"
+    },
+    "noRecord": "— Do not file —",
+    "recordHint": "The external send appears under this record; seen / downloaded per recipient can be followed there too."
   }
 }

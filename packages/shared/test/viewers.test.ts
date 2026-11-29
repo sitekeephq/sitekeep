@@ -57,7 +57,7 @@ describe("viewer registry", () => {
   });
 
   it("builds the route that opens a version", () => {
-    expect(viewerPath("p1", "a.pdf", "v1")).toBe("/projects/p1/view/v1");
+    expect(viewerPath("p1", "a.pdf", "v1")).toBe("/projects/p1/open/v1");
     expect(viewerPath("p1", "a.ifc", "v1")).toBe("/projects/p1/viewer?v=v1");
     expect(viewerPath("p1", "a.docx", "v1")).toBe("/projects/p1/open/v1");
     expect(viewerPath("p1", "a.rvt", "v1")).toBe("/projects/p1/open/v1");

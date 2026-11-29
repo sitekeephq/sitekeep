@@ -5,7 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { CdeState, SheetNumberSource, SheetReadBy, SheetSetPublicationItem, TitleBlockTemplate } from "@sitekeep/shared";
+import type { CdeState, SheetMergeStatus, SheetNumberSource, SheetReadBy, SheetSetPublicationItem, TitleBlockTemplate } from "@sitekeep/shared";
 import { fileVersions, files, projects, users } from "./schema.js";
 
 /** One row per page of a drawing version (PDF page; DWG/DXF: page 1). */
@@ -25,6 +25,8 @@ export const drawingSheets = pgTable(
     page: integer("page").notNull(),
     pageCount: integer("page_count").notNull().default(1),
     number: text("number").notNull(),
+    /** Short number read from the title block's short-number field (else derived when shown). */
+    shortNumber: text("short_number"),
     /** sheetKey(number): links a sheet across versions, files and sets. */
     numberKey: text("number_key").notNull(),
     numberSource: text("number_source").$type<SheetNumberSource>().notNull(),
@@ -40,6 +42,8 @@ export const drawingSheets = pgTable(
     ocrConfidence: real("ocr_confidence"),
     /** Values came from the project's title-block template. */
     fromTemplate: boolean("from_template").notNull().default(false),
+    /** Read but not checked yet (settings `confirmAfterReading`): hidden from lists and sets. */
+    pending: boolean("pending").notNull().default(false),
     /** Edited by a person: re-extraction keeps number, title and discipline. */
     edited: boolean("edited").notNull().default(false),
     editedBy: uuid("edited_by").references(() => users.id, { onDelete: "set null" }),
@@ -65,6 +69,8 @@ export const drawingSheetSettings = pgTable("drawing_sheet_settings", {
   titleBlock: jsonb("title_block").$type<TitleBlockTemplate | null>(),
   /** OCR of scanned pages (the installation switch must be on too). */
   ocr: boolean("ocr").notNull().default(true),
+  /** New sheets wait for a person to check their numbers and names (the check after reading). */
+  confirmAfterReading: boolean("confirm_after_reading").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -120,4 +126,27 @@ export const sheetSetPublications = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("sheet_set_publications_issue").on(t.setId, t.issue)],
+);
+
+/** A bulk "PDF birleştir" of sheets: made in the bulk job lane, kept for its requester. */
+export const sheetMerges = pgTable(
+  "sheet_merges",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Pages in order: version and page. */
+    pages: jsonb("pages").$type<{ versionId: string; page: number }[]>().notNull(),
+    status: text("status").$type<SheetMergeStatus>().notNull().default("pending"),
+    storageKey: text("storage_key"),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sheet_merges_user_idx").on(t.projectId, t.userId, t.createdAt)],
 );

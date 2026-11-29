@@ -12,6 +12,9 @@ import type {
   SheetSettingsDto,
   SheetSettingsInput,
   SheetTemplatePreviewDto,
+  PendingSheetGroupDto,
+  SheetMergeDto,
+  SheetSetCompareDto,
   TitleBlockTemplate,
 } from "@sitekeep/shared";
 import { del, get, patch, post, put, qs } from "../../shared/api/client";
@@ -31,6 +34,18 @@ export const sheetsApi = {
   list: (pid: string, f: SheetFilters) => get<DrawingSheetListDto>(`/projects/${pid}/sheets${filterQuery(f)}`),
   detail: (pid: string, sid: string) => get<DrawingSheetDetailDto>(`/projects/${pid}/sheets/${sid}`),
   update: (pid: string, sid: string, body: DrawingSheetUpdate) => patch<DrawingSheetDto>(`/projects/${pid}/sheets/${sid}`, body),
+  /** Pages waiting for the check after reading. */
+  pending: (pid: string) => get<{ groups: PendingSheetGroupDto[]; total: number }>(`/projects/${pid}/sheets/pending`),
+  confirm: (pid: string, items: { id: string; number?: string; shortNumber?: string | null; title?: string | null }[]) =>
+    post<{ confirmed: number; changed: number }>(`/projects/${pid}/sheets/confirm`, { items }),
+  /** Bulk PDF merge (made in the background). */
+  merge: (pid: string, sheetIds: string[], name?: string) => post<SheetMergeDto>(`/projects/${pid}/sheets/merge`, name ? { sheetIds, name } : { sheetIds }),
+  mergeStatus: (pid: string, mid: string) => get<SheetMergeDto>(`/projects/${pid}/sheets/merges/${mid}`),
+  mergeDownloadUrl: (pid: string, mid: string) => `/api/v1/projects/${pid}/sheets/merges/${mid}/download`,
+  /** Two sets (or issues: "setId:issue") side by side. */
+  compareSets: (pid: string, a: string, b: string) => get<SheetSetCompareDto>(`/projects/${pid}/sheet-sets/compare${qs({ a, b })}`),
+  /** The page's thumbnail made by the server (only when `sheet.thumbnail`). */
+  thumbnailUrl: (pid: string, sid: string) => `/api/v1/projects/${pid}/sheets/${sid}/thumbnail`,
   rescan: (pid: string) => post<{ queued: number }>(`/projects/${pid}/sheets/rescan`),
   versionSheets: (pid: string, vid: string) =>
     get<{ sheets: DrawingSheetDto[]; inScope: boolean; canEdit: boolean }>(`/projects/${pid}/versions/${vid}/sheets`),

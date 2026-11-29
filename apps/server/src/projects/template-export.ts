@@ -187,6 +187,7 @@ export async function exportProjectTemplate(db: Db, projectId: string, lang: str
     if (spec.state) out.state = spec.state;
     if (spec.stateLabel) out.stateLabel = spec.stateLabel;
     if (spec.namingStandardId && standardName.has(spec.namingStandardId)) out.naming = standardName.get(spec.namingStandardId)!;
+    else if (spec.namingMode === "none") out.noNaming = true;
     const attributes = attributeNames(spec.attributeDefinitionIds);
     if (attributes) out.attributes = attributes;
     const grants = toGrants(spec.grants ?? []);
@@ -198,7 +199,9 @@ export async function exportProjectTemplate(db: Db, projectId: string, lang: str
   };
   const settingsOf = (id: string, out: TemplateRootSettings) => {
     const folder = tree.get(id);
-    if (folder.namingStandardId && standardName.has(folder.namingStandardId)) out.naming = standardName.get(folder.namingStandardId)!;
+    if (folder.namingMode !== "none" && folder.namingStandardId && standardName.has(folder.namingStandardId))
+      out.naming = standardName.get(folder.namingStandardId)!;
+    else if (folder.namingMode === "none") out.noNaming = true;
     const attributes = attributeNames(bindingsByFolder.get(id));
     if (attributes) out.attributes = attributes;
     const grants = toGrants(tree.grants.filter((grant) => grant.folderId === id));

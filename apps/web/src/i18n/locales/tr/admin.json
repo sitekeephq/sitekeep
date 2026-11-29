@@ -23,9 +23,17 @@
     "forma": "Forma Eşitleme",
     "license": "Lisans",
     "security": "Giriş Güvenliği",
-    "securityLog": "Güvenlik Kaydı"
+    "securityLog": "Güvenlik Kaydı",
+    "projects": "Projeler",
+    "smtp": "E-posta (SMTP)"
   },
   "users": {
+    "companyOf": "{{name}} için firma",
+    "pendingHint": "Davet henüz kabul edilmedi; kabul edilince kullanılabilir.",
+    "companyChange": {
+      "title": "Firmayı değiştir",
+      "message": "{{name}} kişisinin firması \"{{company}}\" olarak değiştirilecek. Kişinin projelerdeki görünürlüğü etkilenir. Devam edilsin mi?"
+    },
     "title": "Kullanıcılar",
     "actions": {
       "add": "+ Kullanıcı",
@@ -35,10 +43,13 @@
       "endSessions": "Her Yerde Oturumu Kapat",
       "resetTwoFactor": "İki Adımlı Doğrulamayı Sıfırla",
       "makeAuditor": "Denetçi Yap",
-      "revokeAuditor": "Denetçi Yetkisini Kaldır"
+      "revokeAuditor": "Denetçi Yetkisini Kaldır",
+      "exportCsv": "CSV dışa aktar",
+      "importCsv": "CSV içe aktar"
     },
     "columns": {
-      "systemAdmin": "Sistem Yöneticisi"
+      "systemAdmin": "Sistem Yöneticisi",
+      "lastLogin": "Son giriş"
     },
     "passwordPrompt": "{{name}} için yeni şifre (en az 10 karakter).",
     "pending": "Davetli",
@@ -80,7 +91,25 @@
     "endSessionsConfirm": "{{name}} kullanıcısının bütün tarayıcı oturumları kapanır. API erişim anahtarları çalışmaya devam eder.",
     "resetTwoFactorConfirm": "{{name}} kullanıcısının iki adımlı doğrulaması kaldırılır ve oturumları kapanır. Zorunluysa bir sonraki girişte yeniden kurar. Bu işlem denetim kaydına yazılır.",
     "auditorBadge": "Denetçi",
-    "auditorHelp": "Salt okunur denetçi: güvenlik kaydı, Gizlilik Merkezi ve her projenin denetim kaydı; değişiklik yok, dosya yok."
+    "auditorHelp": "Salt okunur denetçi: güvenlik kaydı, Gizlilik Merkezi ve her projenin denetim kaydı; değişiklik yok, dosya yok.",
+    "search": "Ad veya e-posta ara",
+    "neverSignedIn": "Hiç",
+    "filter": {
+      "label": "Süzgeç",
+      "company": "Tüm firmalar",
+      "all": "Herkes",
+      "admin": "Yöneticiler",
+      "auditor": "Denetçiler",
+      "pending": "Davet edilenler",
+      "twoFactor": "İki adımlı doğrulama açık",
+      "neverSignedIn": "Hiç giriş yapmayanlar"
+    },
+    "csv": {
+      "title": "CSV'den kullanıcı oluştur",
+      "hint": "Sütunlar: e-posta, ad, firma, parola. Parola geçicidir; kişi ilk girişte değiştirmek zorundadır. Düğmeye basana kadar hiçbir şey oluşturulmaz.",
+      "action_one": "{{count}} kullanıcı oluştur",
+      "action_other": "{{count}} kullanıcı oluştur"
+    }
   },
   "companies": {
     "title": "Firmalar",
@@ -89,14 +118,8 @@
       "shortCode": "Kısa Kod",
       "address": "Adres",
       "people": "Kişi",
-      "projects": "Projeler"
-    },
-    "fields": {
-      "addressOf": "{{name}} Adresi",
-      "emailOf": "{{name}} E-postası"
-    },
-    "aria": {
-      "shortCode": "{{name}} kısa kodu"
+      "projects": "Projeler",
+      "actions": "İşlemler"
     },
     "placeholder": {
       "name": "Firma adı",
@@ -106,6 +129,19 @@
       "label": "Proje",
       "all": "Tüm Firmalar",
       "none": "Hiçbir projede değil"
+    },
+    "edit": {
+      "title": "Firmayı Düzenle: {{name}}",
+      "label": "{{name}} firmasını düzenle",
+      "name": "Firma adı",
+      "codeHelp": "2–8 büyük harf veya rakam. İş numaralarında ({Gönderen}, {Alıcı}) kullanılır; boş bırakılırsa firma adından üretilir."
+    },
+    "gaps": {
+      "noCodeBadge": "Kod yok",
+      "withoutCode_one": "{{count}} firmanın kısa kodu yok ({{names}}). Numaralarda bu firmalar için addan üretilen kod kullanılır; Düzenle ile kod verin.",
+      "withoutCode_other": "{{count}} firmanın kısa kodu yok ({{names}}). Numaralarda bu firmalar için addan üretilen kod kullanılır; Düzenle ile kod verin.",
+      "peopleWithoutCompany_one": "{{count}} etkin kullanıcının firması yok. Bu kişi sorun, bilgi talebi ve yazı alıcısı olarak firmasıyla seçilemez.",
+      "peopleWithoutCompany_other": "{{count}} etkin kullanıcının firması yok. Bu kişiler sorun, bilgi talebi ve yazı alıcısı olarak firmalarıyla seçilemez."
     }
   },
   "googleDomain": {
@@ -168,9 +204,9 @@
     "tierWithMax": "{{tier}} (≤ {{max}})",
     "tierUnbounded": "{{tier}} (500+)",
     "tierBelow": "en küçük kademenin altında",
-    "summary": "Sunucu: {{tier}} · {{registered}} kayıtlı, {{active}} aktif kullanıcı (30 gün).",
+    "summary": "Sunucu: {{tier}} · şu an {{registered}} etkin hesap, {{active}} kişi son 30 günde girdi.",
     "lastTest": "Son test {{date}} · {{mode}}.",
-    "lastTestWithResult": "Son test {{date}} · {{mode}} · ~{{concurrent}} eşzamanlı / ~{{registered}} kayıtlı.",
+    "lastTestWithResult": "Son test {{date}} · {{mode}} · bu sunucu ~{{concurrent}} eşzamanlı / ~{{registered}} kayıtlı kullanıcı kaldırır.",
     "noTest": "Henüz kapasite testi yapılmadı.",
     "actions": {
       "watchTest": "Testi İzle",
@@ -200,7 +236,7 @@
     },
     "run": {
       "progressLabel": "Test ilerlemesi",
-      "result": "~{{concurrent}} eşzamanlı · ~{{registered}} kayıtlı kullanıcı",
+      "result": "Kapasite: ~{{concurrent}} eşzamanlı · ~{{registered}} kayıtlı kullanıcı",
       "stopReason": "Durma nedeni: {{reason}}.",
       "noLimit": "Üst basamağa kadar sınır aşılmadı.",
       "firstStepOver": "İlk basamak bile sınırın üstünde kaldı: {{reason}}.",
@@ -274,7 +310,7 @@
       "columns": {
         "test": "Test"
       },
-      "result": "~{{concurrent}} eşzamanlı / ~{{registered}} kayıtlı",
+      "result": "Kapasite ~{{concurrent}} eşzamanlı / ~{{registered}} kayıtlı",
       "footnote": "Testler sunucu yeniden başlayınca silinir; kalıcı rapor geçmişi sonraki adımda gelecek."
     }
   },
@@ -303,13 +339,12 @@
       "hours": "{{n}} sa",
       "hoursMinutes": "{{h}} sa {{m}} dk"
     },
-    "checked": "Son kontrol {{time}}. Otomatik yedek çalışıyor; Grafana veya SSH gerekmez.",
+    "checked": "Son kontrol {{time}}. Grafana veya SSH gerekmez.",
     "health": {
       "title": "Canlılık",
       "app": "Uygulama",
-      "appDetail": "sürüm {{version}} · {{node}} · ayakta {{uptime}}",
+      "appDetail": "{{version}} · {{node}} · ayakta {{uptime}}",
       "database": "Veritabanı",
-      "databaseDetail": "{{kind}} · {{size}}",
       "databaseDown": "bağlanılamıyor",
       "licence": "Lisans",
       "daysLeft_one": "{{count}} gün kaldı",
@@ -393,7 +428,9 @@
         "taken": "Alındı"
       },
       "minutes": "{{n}} dk",
-      "deleteConfirm": "{{date}} yedeği silinsin mi? Geri alınamaz."
+      "deleteConfirm": "{{date}} yedeği silinsin mi? Geri alınamaz.",
+      "summaryOn": "Otomatik yedek zamanlanmış.",
+      "summaryOff": "Otomatik yedek zamanlanmamış."
     },
     "maintenance": {
       "title": "Bakım",
@@ -651,6 +688,11 @@
       "noVersion": "Henüz metin kaydedilmedi.",
       "newVersion": "Değişen metni kaydetmek yeni bir sürüm oluşturur. Metin denetim kaydına yazılır.",
       "newVersionReask": "Değişen metni kaydetmek yeni bir sürüm oluşturur; herkes bir sonraki girişte yeniden onaylar. Metin denetim kaydına yazılır."
+    },
+    "offline": {
+      "title": "Çevrimdışı Mod",
+      "description": "Telefon ve tabletler SiteKeep'i uygulama olarak kurabilir. Bağlantı yokken kullanıcının daha önce açtığı sayfalar okunabilir; yeni sorunlar, sorun değişiklikleri ve form girişleri cihazda tutulur, bağlantı gelince gönderilir. Tutulanlar yalnız oturum açan kullanıcıya aittir ve oturum kapatılınca silinir. Kapatılırsa tarayıcılar uygulama dosyalarını, tutulan sayfaları ve bekleyenleri siler.",
+      "enabled": "Çevrimdışı Kullanıma İzin Ver"
     }
   },
   "ai": {
@@ -1025,7 +1067,16 @@
   "invitations": {
     "title": "Davetler",
     "description": "Hesabı olmayan kişiler bir projeye e-postayla davet edilebilir (Proje Ayarları → Üyeler ve kurulum sihirbazı). Sistem yöneticileri her zaman davet edebilir. Varsayılan kapalı: proje yöneticileri yalnız hesabı olan kişileri ekleyebilir.",
-    "projectAdmins": "Proje Yöneticileri Hesabı Olmayan Kişileri Davet Edebilir"
+    "projectAdmins": "Proje Yöneticileri Hesabı Olmayan Kişileri Davet Edebilir",
+    "pickerScope": {
+      "title": "Üye eklerken seçilebilecek kişiler",
+      "help": "Proje yöneticileri Proje Ayarları → Üyeler → Üye Ekle listesinde kimleri görebilir. Diğer herkes tam e-posta adresiyle eklenir. Sistem yöneticileri her zaman herkesi görür.",
+      "options": {
+        "company": "Yalnızca kendi firmalarındaki kişiler (önerilen)",
+        "projects": "Kendi firmaları ve yönettikleri projelerin üyeleri",
+        "everyone": "Sunucudaki herkes (adlar ve e-postalar görünür)"
+      }
+    }
   },
   "security": {
     "title": "Giriş Güvenliği",
@@ -1251,7 +1302,7 @@
     "title": "Yeni Sürümler",
     "running": "Çalışan sürüm",
     "development": "Geliştirme sürümü",
-    "latest": "Son sürüm",
+    "latest": "Yayımlanan son sürüm",
     "unknown": "Henüz bilinmiyor",
     "fromGithub": "(GitHub'dan)",
     "fromLicence": "(lisans hizmetinden)",
@@ -1282,6 +1333,134 @@
       "compose": "Docker Compose: .env içinde yeni sürümü yazın, sonra",
       "docs": "kılavuz",
       "backup": "Güncellemeden önce yedek alın; veritabanı geçişleri başlangıçta kendiliğinden çalışır."
+    },
+    "release": "Sürüm {{version}}",
+    "developmentCommit": "Geliştirme sürümü ({{commit}})"
+  },
+  "projects": {
+    "title": "Projeler",
+    "help": "Bu sunucudaki tüm projeler. Arşivlenen projeler salt okunur olur ve normal proje listesinde görünmez; istediğiniz zaman geri alabilirsiniz.",
+    "searchPlaceholder": "Kod veya ada göre ara",
+    "searchLabel": "Projelerde ara",
+    "statusLabel": "Göster",
+    "status": {
+      "active": "Etkin",
+      "archived": "Arşivlenmiş",
+      "all": "Tümü",
+      "closed": "Kapatılmış"
+    },
+    "columns": {
+      "project": "Proje",
+      "status": "Durum",
+      "members": "Üyeler",
+      "created": "Oluşturulma",
+      "actions": "İşlemler"
+    },
+    "empty": "Proje bulunamadı.",
+    "archive": {
+      "title": "Projeyi Arşivle",
+      "message": "\"{{name}}\" arşivlensin mi? Proje salt okunur olur ve proje listesinden kalkar. Hiçbir şey silinmez; buradan geri alabilirsiniz.",
+      "action": "Arşivle",
+      "label": "{{name}} projesini arşivle"
+    },
+    "unarchive": {
+      "title": "Projeyi Geri Al",
+      "message": "\"{{name}}\" geri alınsın mı? Proje listesine döner ve yeniden düzenlenebilir.",
+      "action": "Geri Al",
+      "label": "{{name}} projesini geri al"
     }
+  },
+  "templates": {
+    "title": "Proje Şablonu Kitaplığı",
+    "help": "Şirketinizin şablonları. Bir projenin yapısını (klasörler, adlandırma, roller, ayarlar; dosya veya kayıt yok) kaydedin ve Yeni Proje ekranından yeni projeleri buradan başlatın.",
+    "columns": {
+      "name": "Şablon",
+      "source": "Kaynak proje",
+      "contents": "İçerik",
+      "created": "Oluşturulma"
+    },
+    "counts": "{{folders}} klasör, {{workflows}} iş akışı",
+    "empty": "Henüz şablon yok. Bir projeyi şablon olarak kaydedin.",
+    "save": {
+      "open": "Projeyi Şablon Olarak Kaydet",
+      "title": "Projeyi Şablon Olarak Kaydet",
+      "hint": "Şablon yalnızca yapıyı saklar: klasörler ve yetkiler, adlandırma, nitelikler, roller, iş akışları ve ayarlar.",
+      "project": "Proje",
+      "chooseProject": "Proje seçin",
+      "name": "Şablon adı",
+      "description": "Açıklama",
+      "noFiles": "{{code}} projesinin dosyaları, kayıtları ve kişileri kaydedilmez."
+    },
+    "edit": {
+      "title": "Şablonu Düzenle",
+      "label": "{{name}} şablonunu düzenle"
+    },
+    "delete": {
+      "title": "Şablonu Sil",
+      "message": "\"{{name}}\" şablonu silinsin mi? Bu şablondan oluşturulmuş projeler etkilenmez.",
+      "label": "{{name}} şablonunu sil"
+    }
+  },
+  "smtp": {
+    "title": "E-posta (SMTP)",
+    "intro": "Sunucu davetleri, güvenlik uyarılarını, resmi yazıları ve iş akışı e-postalarını bu posta sunucusu üzerinden gönderir. Değişiklik hemen geçerli olur; yeniden başlatma gerekmez. Aç/kapa düğmesi Gizlilik Merkezi'ndeki \"SMTP\" bağlantısıdır.",
+    "source": {
+      "fromEnv": "Ortam değişkeninden geliyor",
+      "fromSettings": "Buradan ayarlı",
+      "none": "Yapılandırılmamış"
+    },
+    "lockedNotice": "Bu ayarlar ortam değişkeninden (<code>CDE_SMTP_URL</code>, <code>CDE_SMTP_FROM</code>) geliyor ve önceliklidir. Buradan düzenlemek için değişkenleri sunucudan kaldırın.",
+    "privacyOff": "SMTP bağlantısı <link>Gizlilik Merkezi</link>'nde kapalı: e-posta gönderilmez.",
+    "fields": {
+      "host": "Sunucu",
+      "port": "Port",
+      "security": "Güvenlik",
+      "auth": "Kimlik doğrulama",
+      "user": "Kullanıcı adı",
+      "password": "Parola",
+      "fromName": "Gönderen adı",
+      "fromAddress": "Gönderen adresi",
+      "replyTo": "Reply-To (isteğe bağlı)"
+    },
+    "security": {
+      "none": "Yok",
+      "starttls": "STARTTLS",
+      "ssl": "SSL/TLS"
+    },
+    "auth": {
+      "none": "Yok",
+      "password": "Kullanıcı adı ve parola"
+    },
+    "passwordStored": "Bir parola kayıtlı; gösterilmez.",
+    "passwordRemoved": "Parola, kaydedince kaldırılacak.",
+    "replyToPlaceholder": "Gönderenle aynı",
+    "actions": {
+      "changePassword": "Değiştir",
+      "removePassword": "Kaldır"
+    },
+    "saved": "Kaydedildi. Yeni ayarlar kullanımda.",
+    "test": {
+      "title": "Test e-postası gönder",
+      "help": "Yukarıdaki değerlerle (yazılan parola kaydetmeden de kullanılır) yalnızca bu adrese bir e-posta gönderir.",
+      "helpLocked": "Ortam değişkeni ayarlarıyla yalnızca bu adrese bir e-posta gönderir.",
+      "placeholder": "ad@ornek.com",
+      "send": "Test e-postası gönder",
+      "sending": "Gönderiliyor…",
+      "ok": "Test e-postası {{to}} adresine gönderildi.",
+      "failed": "Test e-postası gönderilemedi: {{error}}"
+    },
+    "placeholder": {
+      "host": "smtp.example.com",
+      "fromName": "SiteKeep",
+      "fromAddress": "sitekeep@example.com"
+    }
+  },
+  "sharing": {
+    "title": "Dış doküman bağlantıları",
+    "description": "Hesabı olmayan kişiler, süresi dolan bir bağlantıyla dosya indirebilir. Bağlantılar rastgele bir anahtar taşır (yalnız parmak izi saklanır), parola alabilir ve geri alınabilir; her indirme denetim günlüğüne yazılır. Kapatırsanız tüm dış bağlantılar durur; gönderilmiş bağlantılar çalışmaz.",
+    "enabled": "Dış Bağlantılara ve Bağlantıyla Gönderim Formlarına İzin Ver",
+    "maxDays": "Bağlantının en uzun geçerliliği:",
+    "days_one": "{{count}} gün",
+    "days_other": "{{count}} gün"
   }
 }

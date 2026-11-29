@@ -13,10 +13,12 @@ import { JobQueue } from "./jobs/queue.js";
 import { Converters } from "./previews/converters.js";
 import { loadSecretKey } from "./core/platform/secrets.js";
 import { upgradeSeededLabels } from "./projects/seeded-labels.js";
+import { upgradeBcfIssueLocations } from "./bcf/location-match.js";
+import { upgradeOutcomeLabels } from "./workflow/outcome-label-upgrade.js";
 import { seedTaskTeamsOnce } from "./cde/teams.js";
 import { startDueReminders } from "./workflow/reminders.js";
 import { describeStorage, openStorage } from "./core/platform/storage-config.js";
-import { mailerFromEnv } from "./works/letter.js";
+import { MailerHolder } from "./mail/mailer.js";
 import { startRetention } from "./privacy/retention.js";
 import { startLicenseRefresh } from "./license/online.js";
 import { startUpdateCheck } from "./updates/check.js";
@@ -27,7 +29,10 @@ import { startPortabilityCleanup } from "./portability/export.js";
 import { DEFAULT_LANGUAGE, FALLBACK_LANGUAGE, render, tFor } from "./i18n/index.js";
 import { editionName } from "./app/module-ids.js";
 import { backfillDocumentCodesAtStart } from "./cde/document-code.js";
+import { queueNameFieldsBackfillAtStart } from "./modules/documents/name-fields.js";
 import { queueModelBackfill, queueModelReconversion } from "./files/model-backfill.js";
+import { queueSheetThumbnailBackfill } from "./sheets/thumbnails.js";
+import { trustProxyFromEnv } from "./app/trust-proxy.js";
 
 /**
  * Configuration (environment):
@@ -48,7 +53,8 @@ import { queueModelBackfill, queueModelReconversion } from "./files/model-backfi
  *   AI_API_KEY         optional bearer key; AI_TIMEOUT_MS optional; AI_ENABLED=0 turns the builder off
  *   REPORT_TZ          time zone of report date buckets (default Europe/Istanbul)
  *   CDE_SMTP_URL       optional SMTP server for official letters and invitations, e.g. smtp://user:pass@mail.local:587
- *   CDE_SMTP_FROM      sender address for those e-mails; without both, letters are e-mailed by hand (.eml)
+ *   CDE_SMTP_FROM      sender address for those e-mails; when both are set they win over Administration → E-mail
+ *                      (locked on the screen); without them the screen's settings apply, else letters are e-mailed by hand (.eml)
  *                      and invitation links are handed to the inviter
  *   CDE_SOFFICE_PATH   LibreOffice soffice, last-resort office → PDF converter (default: install paths, then PATH)
  *   CDE_DWG2DXF_PATH   LibreDWG dwg2dxf for DWG previews (default: install paths, then PATH)
@@ -110,6 +116,20 @@ await bootstrapAdmin();
 await backfillDocumentCodesAtStart(db, (m, e) => (e ? console.error(m, e) : console.log(m)));
 // Default labels templates wrote before they became Title Case ("İş sonu" → "İş Sonu").
 await upgradeSeededLabels(db);
+// BCF-imported issues whose labels name a project location get that location (#206; only empty
+// locations, only unambiguous matches; idempotent).
+await upgradeBcfIssueLocations(db).then(
+  (changes) => {
+    for (const c of changes) console.log(`BCF issue location set: project ${c.projectId} issue #${c.number} (${c.issueId}) -> location ${c.locationId} from labels ${JSON.stringify(c.labels)}`);
+    if (changes.length) console.log(`BCF issue locations: ${changes.length} issue(s) updated`);
+  },
+  (e) => console.error("BCF issue location upgrade failed; it runs again at the next start.", e),
+);
+// Stored "Notlu Onaylandı" outcome labels → "Şartlı Onaylandı" (28.11.2026; idempotent).
+await upgradeOutcomeLabels(db).then(
+  (c) => Object.values(c).some((n) => n > 0) && console.log("outcome labels renamed", c),
+  (e) => console.error("outcome label upgrade failed; it runs again at the next start.", e),
+);
 // ISO 19650 task teams: one per company in projects that have none yet (once per installation, batched).
 await seedTaskTeamsOnce(db).catch((e) => console.error("task team seeding failed", e));
 // ISO 19650 codes from the older free attributes (idempotent, batched; docs/features/CDE_STATES.md).
@@ -121,7 +141,9 @@ try {
 
 const converters = new Converters();
 const signInSecurity = new SignInSecurity(db);
-const mailer = mailerFromEnv();
+const secretKey = loadSecretKey(dataDir);
+// Mail settings: the environment, else Administration → E-mail; replaced on save, no restart (mail/mailer.ts).
+const mailerHolder = new MailerHolder({ db, secretKey, log: (m, e) => console.error(m, e) });
 const app = await buildApp({
   db,
   signInSecurity,
@@ -131,9 +153,9 @@ const app = await buildApp({
   webDist: process.env.WEB_DIST ?? path.resolve(here, "../../web/dist"),
   secureCookies: process.env.SECURE_COOKIES === "1",
   trustProxy: trustProxyFromEnv(process.env.CDE_TRUST_PROXY),
-  secretKey: loadSecretKey(dataDir),
+  secretKey,
   logger: true,
-  mailer,
+  mailerHolder,
   dbKind: kind,
   dataLocation: { database: databaseLocation(), ...(storage.driver === "local" && { storage: `Yerel disk: ${path.join(dataDir, "storage")}` }) },
   googleAuth: googleAuthFromEnv(),
@@ -141,6 +163,8 @@ const app = await buildApp({
 });
 
 await jobs.start();
+// Search by naming fields (#191 B7): names not read yet (existing files) are read in the bulk lane.
+await queueNameFieldsBackfillAtStart(db, (m, e) => console.error(m, e));
 const port = Number(process.env.PORT ?? 8080);
 await app.listen({ port, host: process.env.HOST ?? "0.0.0.0" });
 {
@@ -161,7 +185,7 @@ const stopLicenseRefresh = startLicenseRefresh(db, { log: (m, e) => console.erro
 const stopUpdateCheck = startUpdateCheck(db, { log: (m, e) => console.error(m, e) });
 // Security alerts (docs/features/SECURITY_LOG.md#alerts): the audit log is scanned every minute
 // against the alert rules, the hash chain is checked daily; new alerts optionally go out by e-mail.
-const stopSecurityAlerts = startSecurityAlerts({ db, mailer, log: (m, e) => console.error(m, e) });
+const stopSecurityAlerts = startSecurityAlerts({ db, mailer: () => mailerHolder.current(), log: (m, e) => console.error(m, e) });
 // Close-out archives past their download period (CDE_CLOSEOUT_RETENTION_DAYS): the ZIP is deleted, hourly.
 const stopCloseoutCleanup = startCloseoutCleanup(db, storage, { log: (m, e) => console.error(m, e) });
 // Full project exports past their download period (same retention): the ZIP is deleted, hourly.
@@ -178,6 +202,13 @@ try {
   if (again) app.log.info(`model formats: ${again} version(s) queued to convert again (new converter or failed before)`);
 } catch (err) {
   app.log.error({ err }, "model formats: queueing stored versions failed");
+}
+// Sheets read before the server made thumbnails: their PDF pages are rendered once, in the bulk lane.
+try {
+  const queued = await queueSheetThumbnailBackfill(db, jobs);
+  if (queued) app.log.info(`sheet thumbnails: ${queued} drawing version(s) queued`);
+} catch (err) {
+  app.log.error({ err }, "sheet thumbnails: queueing stored drawings failed");
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -234,12 +265,6 @@ function googleAuthFromEnv() {
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   const callbackUrl = process.env.GOOGLE_CALLBACK_URL?.trim();
   return clientId && clientSecret && callbackUrl ? { clientId, clientSecret, callbackUrl } : undefined;
-}
-
-function trustProxyFromEnv(value: string | undefined): boolean | string[] | undefined {
-  const v = value?.trim();
-  if (!v || v === "0") return undefined;
-  return v === "1" || v === "true" ? true : v.split(",").map((s) => s.trim()).filter(Boolean);
 }
 
 function autodeskAuthFromEnv() {

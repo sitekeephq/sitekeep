@@ -24,6 +24,8 @@ export interface ExtractedSheet {
   page: number;
   pageCount: number;
   number: string;
+  /** Short number from the template's short-number field (null: derived when shown). */
+  shortNumber: string | null;
   numberSource: SheetNumberSource;
   title: string | null;
   discipline: string | null;
@@ -84,6 +86,7 @@ export function sheetsFromPdf(out: WorkerOutput, ctx: SheetFileContext, opts: Sh
     const values: TitleBlockValues = {
       // Sheet number first; a drawing number or document number stands in for it.
       number: mapped.number ?? firstOf(antets, ["sheetNo", "drawingNo", "docNo"]) ?? undefined,
+      shortNumber: mapped.shortNumber,
       title: mapped.title ?? firstOf(antets, ["title"]) ?? undefined,
       revision: mapped.revision ?? firstOf(antets, ["revision"]) ?? undefined,
       discipline: mapped.discipline ?? firstOf(antets, ["discipline"]) ?? undefined,
@@ -107,6 +110,7 @@ export function sheetsFromPdf(out: WorkerOutput, ctx: SheetFileContext, opts: Sh
       page: p.page,
       pageCount,
       number: numbers[i]!.number,
+      shortNumber: p.values.shortNumber ?? null,
       numberSource: numbers[i]!.source,
       title: p.values.title ?? (single ? ctx.description?.trim() || null : null),
       discipline: p.values.discipline ?? fallbackDiscipline(ctx),
@@ -126,6 +130,7 @@ export function sheetFromCad(ctx: SheetFileContext): ExtractedSheet {
     page: 1,
     pageCount: 1,
     number: n!.number,
+    shortNumber: null,
     numberSource: n!.source,
     title: ctx.description?.trim() || null,
     discipline: fallbackDiscipline(ctx),

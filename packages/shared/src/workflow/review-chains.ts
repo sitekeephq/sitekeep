@@ -14,6 +14,7 @@ import {
   type OutcomeCode,
   type WorkflowAssignee,
 } from "./workflow-primitives.js";
+import { APPROVAL_TERMS_TR } from "./approval-vocabulary.js";
 import { SHARED_DEFAULT_LANGUAGE, labelText, sharedText } from "../platform/i18n.js";
 
 type ReviewChainStep = {
@@ -30,8 +31,8 @@ export const OUTCOME_KINDS = ["approved", "approved_with_comments", "info", "rev
 export type OutcomeKind = (typeof OUTCOME_KINDS)[number];
 
 export const OUTCOME_KIND_LABELS_TR: Record<OutcomeKind, string> = {
-  approved: "Onay",
-  approved_with_comments: "Şartlı / Notlu Onay",
+  approved: APPROVAL_TERMS_TR.approved.noun,
+  approved_with_comments: APPROVAL_TERMS_TR.approved_with_comments.noun,
   info: "Bilgi (görüldü)",
   revise: "Revize (iade)",
   rejected: "Red",

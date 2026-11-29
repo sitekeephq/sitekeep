@@ -10,10 +10,12 @@ import type {
 } from "@sitekeep/shared";
 import { fieldValueLabel } from "@sitekeep/shared";
 import { api } from "../../../shared/api/api";
+import { numberExample } from "../new-record";
 import { worksApi, type LinkInput } from "../../../shared/api/api-works";
 import { useLoad, useProject } from "../../../app/context/project";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { webCapability } from "../../../sdk/capabilities";
+import { FilePickerDialog } from "./WorkDialogs";
 
 /** Prefill from "+ Yeni": what the typed sentence (or a dropped file, "Bırak, kaydet") suggested. */
 export interface WorkPrefill {
@@ -70,6 +72,13 @@ export function CreateWorkDialog({
   const [replyRequired, setReplyRequired] = useState(prefill?.replyRequired ?? false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [coReviewers, setCoReviewers] = useState<string[]>([]);
+  const [watchers, setWatchers] = useState<string[]>([]);
+  const [attached, setAttached] = useState<{ id: string; name: string }[]>([]);
+  const [picking, setPicking] = useState(false);
+
+  const hasPeople = type?.category === "rfi" || type?.category === "submittal";
+  const pinned = prefill?.links?.some((l) => l.kind === "markup") ?? false;
 
   function pick(wt: WorkTypeDto) {
     setType(wt);
@@ -91,7 +100,11 @@ export function CreateWorkDialog({
         assigneeUserId: assignee || null,
         dueDate: dueDate || null,
         replyRequired,
-        ...(prefill?.links?.length ? { links: prefill.links } : {}),
+        ...(prefill?.links?.length || attached.length
+          ? { links: [...(prefill?.links ?? []), ...attached.map((x) => ({ kind: "file_version" as const, targetId: x.id }))] }
+          : {}),
+        ...(hasPeople && coReviewers.length ? { coReviewerIds: coReviewers } : {}),
+        ...(hasPeople && watchers.length ? { watcherIds: watchers } : {}),
         ...(prefill?.sourceUploadId ? { sourceUploadId: prefill.sourceUploadId } : {}),
       });
       onCreated(w);
@@ -109,7 +122,7 @@ export function CreateWorkDialog({
           {types.map((wt) => (
             <button key={wt.id} className="choice" style={{ textAlign: "left" }} onClick={() => pick(wt)}>
               <strong>{wt.icon} {wt.name}</strong>
-              <span className="muted">{wt.numberingPattern}</span>
+              <span className="muted">{numberExample(wt.numberingPattern)}</span>
             </button>
           ))}
         </div>
@@ -152,10 +165,44 @@ export function CreateWorkDialog({
               setFields({ ...fields, ...d.fields });
             }} />
           )}
-          <FieldInputs defs={type.fields} values={fields} onChange={setFields} />
+          {/* The official answer is filled by the workflow once the RFI is answered, never at creation. */}
+          <FieldInputs defs={type.fields.filter((f) => !(type.category === "rfi" && f.key === "resmi_cevap"))} values={fields} onChange={setFields} />
+          {hasPeople && (
+            <>
+              <label>{t("createWork.fields.coReviewers")}</label>
+              <MemberChips members={members ?? []} value={coReviewers} onChange={setCoReviewers} exclude={watchers} />
+              <p className="muted small">{t("createWork.coReviewersHint")}</p>
+              <label>{t("createWork.fields.watchers")}</label>
+              <MemberChips members={members ?? []} value={watchers} onChange={setWatchers} exclude={coReviewers} />
+            </>
+          )}
+          {type.category !== "generic" && !prefill?.sourceUploadId && (
+            <>
+              <label>{t("common:fields.attachments")}</label>
+              {pinned && <p className="small" data-testid="sheet-pin-note">{t("createWork.sheetPinned")}</p>}
+              <ul className="plain">
+                {attached.map((x) => (
+                  <li key={x.id} className="row">
+                    <span>{x.name}</span>
+                    <button type="button" className="small" onClick={() => setAttached(attached.filter((y) => y.id !== x.id))}>{t("common:actions.remove")}</button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="small" onClick={() => setPicking(true)}>{t("createWork.addAttachment")}</button>
+            </>
+          )}
+          {picking && (
+            <FilePickerDialog
+              exclude={attached.map((x) => x.id)}
+              onClose={() => setPicking(false)}
+              onPick={(ids, names) => {
+                setAttached([...attached, ...ids.map((id, i) => ({ id, name: names[i] ?? id }))]);
+                setPicking(false);
+              }}
+            />
+          )}
           <p className="muted small">
             <Trans t={t} i18nKey="createWork.numberHint" values={{ pattern: type.numberingPattern }} components={{ mono: <span className="mono" /> }} />
-            {type.category !== "generic" && !prefill?.sourceUploadId && ` · ${t("createWork.attachmentsHint")}`}
           </p>
           {msg && <p className="error">{msg}</p>}
           <div className="dialog-actions">
@@ -269,6 +316,41 @@ export function CompanyChips({
         );
       })}
       {!companies.length && <span className="muted small">{t("createWork.noCompanies")}</span>}
+    </div>
+  );
+}
+
+/** Several project members as toggle buttons (co-reviewers, watchers). */
+export function MemberChips({
+  members,
+  value,
+  onChange,
+  exclude = [],
+  disabled,
+}: {
+  members: MemberDto[];
+  value: string[];
+  onChange(v: string[]): void;
+  exclude?: string[];
+  disabled?: boolean;
+}) {
+  return (
+    <div className="row wrap">
+      {members.filter((m) => !exclude.includes(m.userId)).map((m) => {
+        const on = value.includes(m.userId);
+        return (
+          <button
+            key={m.userId}
+            type="button"
+            disabled={disabled}
+            aria-pressed={on}
+            className={on ? "primary small" : "small"}
+            onClick={() => onChange(on ? value.filter((x) => x !== m.userId) : [...value, m.userId])}
+          >
+            {m.name}{m.companyName ? ` (${m.companyName})` : ""}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -8,7 +8,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { ResolvedDeps } from "../app/deps.js";
-import { appVersion } from "../app/about.js";
+import { appVersion, sourceCommit } from "../app/about.js";
 import { audit } from "../core/platform/audit.js";
 import { HttpError, forbidden } from "../core/platform/http.js";
 import { currentLanguage, msg, render } from "../i18n/index.js";
@@ -36,7 +36,7 @@ export async function updateRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     return {
       enabled: state.enabled,
       promptDismissed: state.promptDismissed,
-      current: { version: current, development: current === null },
+      current: { version: current, development: current === null, commit: sourceCommit() },
       latest: state.latest,
       updateAvailable: !!state.latest && isNewerRelease(state.latest.version, current),
       lastCheckAt: state.lastCheckAt,

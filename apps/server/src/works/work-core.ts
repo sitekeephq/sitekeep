@@ -54,6 +54,15 @@ export function workLink(projectId: string, workId: string) {
   return projectPath(projectId, `works/${workId}`);
 }
 
+/**
+ * Earlier default field / status labels of built-in types (`f:key` / `s:key`) for projects seeded
+ * before `settings.seededLabels` existed. "Notlu Onaylandı" became "Şartlı Onaylandı" (owner's
+ * decision, 28.11.2026); projects that remember their seeded label are upgraded through seededLabels.
+ */
+const BUILT_IN_OLD_LABELS: Record<string, string[]> = {
+  "s:notlu_onay": ["Notlu Onaylandı", "Notlu onaylandı"], // i18n-ok: earlier stored default labels, matched not shown
+};
+
 function seededLabelsOf(fields: readonly WorkFieldDef[], statuses: readonly WorkStatusDef[]): Record<string, string> {
   return Object.fromEntries([...fields.map((f) => [`f:${f.key}`, f.label]), ...statuses.map((s) => [`s:${s.key}`, s.label])]);
 }
@@ -80,7 +89,7 @@ export async function ensureBuiltInTypes(db: Db, projectId: string): Promise<voi
     let relabelled = 0;
     const relabel = <T extends { key: string; label: string }>(x: T, kind: "f" | "s"): T => {
       const current = defLabels[`${kind}:${x.key}`];
-      if (current === undefined || !isSeededDefaultLabel(x.label, current, remembered?.[`${kind}:${x.key}`])) return x;
+      if (current === undefined || !isSeededDefaultLabel(x.label, current, remembered?.[`${kind}:${x.key}`], BUILT_IN_OLD_LABELS[`${kind}:${x.key}`])) return x;
       relabelled++;
       return { ...x, label: current };
     };
@@ -349,7 +358,8 @@ export function toSummary(w: WorkRow, t: TypeRow, names: Map<string, string>, to
     assigneeUserId: w.assigneeUserId,
     dueDate: w.dueDate,
     replyRequired: w.replyRequired,
-    overdue: !s.closed && !!w.dueDate && w.dueDate < today,
+    // An answered RFI still awaits its closing, but nothing is late any more.
+    overdue: !s.closed && w.status !== "cevaplandi" && !!w.dueDate && w.dueDate < today,
     createdBy: w.createdBy,
     createdByName: names.get(w.createdBy),
     createdAt: w.createdAt.toISOString(),

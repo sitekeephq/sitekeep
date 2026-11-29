@@ -5,13 +5,13 @@
  * Kept free of relative imports so Node can run it directly (also as .ts in dev/tests);
  * the pure functions are exported for tests.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { parentPort, workerData } from "node:worker_threads";
 import * as XLSX from "xlsx";
 // Legacy code pages (BIFF5 .xls, DBF) need the full code page table in the ESM build.
 import * as cptable from "xlsx/dist/cpexcel.full.mjs";
-import type { SheetCell, SheetDataDto, SheetPreviewDto } from "@sitekeep/shared";
+import { DXF_NORMALIZE_VERSION, rewriteDxf, scanDxf, type CadNormalizeInfo, type SheetCell, type SheetDataDto, type SheetPreviewDto } from "@sitekeep/shared";
 
 XLSX.set_cptable(cptable);
 
@@ -492,6 +492,31 @@ export async function repairDxfFile(inputPath: string, outputPath: string): Prom
   return { repairs: binary ? 0 : repair.repairs, bytes };
 }
 
+/**
+ * Rewrites a DXF for the viewer (leaders, wipeouts, pictures, helixes, tables, layouts; see
+ * @sitekeep/shared dxf-normalize.ts) into `outputPath`. Read as latin1 so every byte is kept;
+ * names for the viewer (layouts, layers) are decoded with the drawing's encoding. Null when
+ * nothing needs rewriting (nothing is written then).
+ */
+export async function normalizeDxfFile(inputPath: string, outputPath: string, encoding: string): Promise<CadNormalizeInfo | null> {
+  const text = readFileSync(inputPath, "latin1");
+  if (text.startsWith("AutoCAD Binary DXF")) return null;
+  const decoder = new TextDecoder(encoding);
+  const scan = scanDxf(text, { decode: (s) => decoder.decode(Buffer.from(s, "latin1")) });
+  if (!scan.needed) return null;
+  const fd = openSync(outputPath, "w");
+  try {
+    return rewriteDxf(text, scan, (chunk) => {
+      writeSync(fd, chunk, null, "latin1");
+    });
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** What a drawing that needed no rewrite records (so it is not rebuilt for this version again). */
+export const NOTHING_NORMALIZED: CadNormalizeInfo = { version: DXF_NORMALIZE_VERSION, converted: {}, layouts: [], wipeoutBelow: [] };
+
 // ---------------------------------------------------------------------------------------------
 
 interface Input {
@@ -508,11 +533,27 @@ async function runTask(input: Input): Promise<unknown> {
     writeFileSync(input.outputPath!, gzipSync(Buffer.from(JSON.stringify(r.data))));
     return { sheets: r.data.sheets.map((s) => s.name), truncated: r.data.truncated, text: r.text, textTruncated: r.textTruncated };
   }
-  // Fast path: a drawing whose code lines are all integers is used as it is (no rewrite).
-  const first = dxfInfo(readFileSync(input.inputPath));
-  if (!input.outputPath || !first.brokenLines) return { ...first, repairs: 0, repaired: false };
-  const { repairs } = await repairDxfFile(input.inputPath, input.outputPath);
-  return { ...dxfInfo(readFileSync(input.outputPath)), repairs, repaired: true };
+  // Fast path: a drawing whose code lines are all integers is used as it is (no repair).
+  let info = dxfInfo(readFileSync(input.inputPath));
+  let repairs = 0;
+  let repaired = false;
+  if (input.outputPath && info.brokenLines) {
+    repairs = (await repairDxfFile(input.inputPath, input.outputPath)).repairs;
+    repaired = true;
+    info = dxfInfo(readFileSync(input.outputPath));
+  }
+  // Then the rewrite for the viewer; the counts above stay those of the drawing itself.
+  let normalize: CadNormalizeInfo | null = null;
+  if (input.outputPath && !info.binary) {
+    const tmp = `${input.outputPath}.norm`;
+    try {
+      normalize = await normalizeDxfFile(repaired ? input.outputPath : input.inputPath, tmp, info.encoding);
+      if (normalize) renameSync(tmp, input.outputPath);
+    } finally {
+      rmSync(tmp, { force: true });
+    }
+  }
+  return { ...info, repairs, repaired, normalize: info.binary ? null : (normalize ?? NOTHING_NORMALIZED), rewritten: repaired || !!normalize };
 }
 
 if (parentPort && workerData && (workerData as Input).task) {

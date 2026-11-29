@@ -14,7 +14,7 @@ import {
 } from "@sitekeep/shared";
 import { api } from "../../../shared/api/api";
 import { worksApi } from "../../../shared/api/api-works";
-import { draftFromSentence, quickGuess } from "../new-record";
+import { draftFromSentence, numberExample, quickGuess } from "../new-record";
 import { WORK_SECTIONS, type NavIconName } from "../../../app/navigation/nav";
 import { useLoad, useProject } from "../../../app/context/project";
 import { lastDocsFolder } from "../../../shared/lib/remember";
@@ -283,7 +283,7 @@ export function NewRecordDialog({
               <strong>
                 {t.icon} {t.name}
               </strong>
-              <span className="muted mono">{t.numberingPattern}</span>
+              <span className="muted mono">{numberExample(t.numberingPattern)}</span>
             </button>
           ))}
         </div>

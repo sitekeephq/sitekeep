@@ -3,7 +3,9 @@
     "sheet": "Pafta",
     "set": "Pafta seti",
     "issue": "Set yayını",
-    "version": "Versiyon"
+    "version": "Versiyon",
+    "merge": "Birleştirilmiş PDF",
+    "thumbnail": "Pafta küçük resmi"
   },
   "errors": {
     "editDenied": "Bu paftayı değiştirmek için klasörde düzenleme yetkisi gerekir.",
@@ -14,7 +16,9 @@
     "unknownFolder": "Seçilen klasörlerden biri bu projede değil.",
     "notPdf": "Antet şablonu PDF paftalarda denenir.",
     "badTemplate": "Şablonu kaydetmeden önce antet dikdörtgenini pafta üzerinde çizin.",
-    "badFormat": "format csv ya da xlsx olmalı."
+    "badFormat": "format csv ya da xlsx olmalı.",
+    "downloadDenied": "Bu paftayı indirme yetkiniz yok.",
+    "mergePdfOnly": "{{name}} PDF değil; yalnız PDF paftalar birleştirilir."
   },
   "export": {
     "listName": "pafta-listesi",

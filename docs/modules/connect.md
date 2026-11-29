@@ -3,6 +3,8 @@
 SiteKeep Connect contains the enterprise connections:
 - record sync with Autodesk Forma / ACC (issues, reviews, forms, RFIs, submittals, locations, users),
 - file import through APS,
+- two-way sync from 0.7.0: folder mappings in either direction, issues / comments / new RFIs written to ACC, conflict
+  rules, and the **Connect to ACC / Forma** step of the new-project wizard ([Forma Sync → Two-way](../features/FORMA_SYNC.md#two-way-sync-connect-070)),
 - editing office files in the browser (WOPI for ONLYOFFICE / Collabora),
 - Revit `.rvt` models in the model viewer, converted on the server without Autodesk (from 0.5.0).
 
@@ -13,8 +15,8 @@ Feature documents: [Forma Sync](../features/FORMA_SYNC.md).
 |---|---|
 | Repository | [sitekeephq/sitekeep-connect](https://github.com/sitekeephq/sitekeep-connect) (private); local clone `~/Desktop/7dimensions/sitekeep-connect` |
 | Package | `@sitekeephq/sitekeep-ee-connect` (GitHub Packages) |
-| Version in this repository | `0.5.1` (`apps/server/package.json`, `apps/web/package.json`) |
-| SDK used | `@sitekeephq/sitekeep-sdk` `>=0.17.0 <1.0.0` |
+| Version in this repository | `0.7.0` (`apps/server/package.json`, `apps/web/package.json`) |
+| SDK used | `@sitekeephq/sitekeep-sdk` `>=0.23.0 <1.0.0` (0.7.0: wizard step, retryable jobs, `cdeStateOf`, `issueComments`) |
 | ID | `connect` (`SITEKEEP_MODULES`) |
 
 The history before the move is in this repository. On the server: `apps/server/src/integrations/autodesk`,
@@ -50,6 +52,8 @@ if Field is missing, they are skipped.
 | `web/` | Forma Sync page and Administration section, editor page, "Edit" button, lock note (`connect.ui`) |
 | `migrations/0000_connect` | Own journal `drizzle.__drizzle_migrations_connect`; idempotent, from the core's 0031, 0040, 0041 |
 | `migrations/0001_connect_reauth_region_sync` | `reauth_reason`, `reauth_notified_at`, `authorized_by`, `region`, `region_source`; sync runs: `kinds`, `full` (0.6.0) |
+| `migrations/0002_connect_two_way` | Two-way: connection directions, rule, policy, push kinds, `outbound_enabled_at/by`; `autodesk_folder_mappings`, `autodesk_file_pushes`, `autodesk_conflicts`, `autodesk_setup_grants` (0.7.0) |
+| `server/autodesk/{setup,two-way-routes,push-records,push-files,links}.ts`, `shared/two-way.ts` | Wizard step and sign-in, two-way routes, record and file pushes, sync marks and conflicts, shared rules (0.7.0; `shared/` is built to `dist/shared`) |
 
 ## Revit models
 
@@ -103,13 +107,16 @@ End-to-end test with the real program: `e2e/specs/revit-model.spec.ts` (`RVT_SAM
 | Field forms | `field.externalForms` |
 | Model viewer for `.rvt` | `ServerModule.modelFormats`, `WebModule.modelExtensions` (SDK 0.17.0) |
 | Privacy Centre → External Connections: `autodesk` | `registerPrivacyConnection` (SDK 0.15.0); older releases are declared by the core (`privacy/legacy-connections.ts`) |
+| Privacy Centre: `autodesk-push` (SiteKeep → ACC) | `registerPrivacyConnection` (0.7.0) |
+| New-project wizard: Connect to ACC / Forma | `ServerModule.projectSetup`, `WebModule.projectSetupSteps` (SDK 0.23.0) |
+| Two-way jobs | `register(kind, handler, { lane, retryable: true })` (SDK 0.23.0) |
 
 ## Tests
 
 | Location | What |
 |---|---|
 | `sitekeep-connect`: `npm test` | Boundary check, Forma Sync status rules |
-| `apps/server/test/modules/connect/` | Autodesk sync and file import, WOPI and Office settings |
+| `apps/server/test/modules/connect/` | Autodesk sync and file import, two-way (`autodesk-two-way.test.ts`), WOPI and Office settings |
 | `apps/server/test/platform/admin-status.test.ts` | Forma Sync endpoint with `hasConnect` |
 
 ## What stays in the core

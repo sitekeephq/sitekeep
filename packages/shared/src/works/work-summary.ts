@@ -26,6 +26,10 @@ export interface WorkSummaryDto {
   createdAt: string;
   updatedAt: string;
   sentAt: string | null;
+  /** Companies whose turn it is ("Sıradaki taraf"); lists only. */
+  ballCompanyIds?: string[];
+  /** Name of the responsible person; lists only. */
+  assigneeName?: string;
   /** Parent package or meeting. */
   parentWorkId?: string | null;
 }

@@ -5,7 +5,11 @@ export type StatusLevel = "ok" | "warn" | "danger";
 export interface AdminStatusDto {
   level: StatusLevel;
   checkedAt: string;
-  app: { ok: boolean; version: string | null; node: string; uptimeSeconds: number };
+  /**
+   * `version`: the running release (SITEKEEP_VERSION), null for a development build — the same rule
+   * as Yönetim → Yeni Sürümler (#206: one presentation). `commit`: the build's commit when known.
+   */
+  app: { ok: boolean; version: string | null; commit: string | null; node: string; uptimeSeconds: number };
   database: { ok: boolean; kind: string };
   cpu: { usedRatio: number } | null;
   disk: { path: string; totalBytes: number; freeBytes: number; usedRatio: number } | null;
@@ -34,7 +38,10 @@ export interface AdminStatusDto {
 /** One group of failed background jobs: same kind and same error text (GET /admin/failed-jobs/groups). */
 export interface FailedJobGroupDto {
   kind: string;
+  /** The stored error (the group key, sent back to select the group). */
   error: string;
+  /** The error as people read it: errors stored before they were made readable (a WebAssembly exception's "[object …]") are replaced. */
+  message: string;
   count: number;
   lastFinishedAt: string | null;
   /** The kind can be run again (not every kind is safe to repeat). */
@@ -46,6 +53,8 @@ export interface FailedJobDto {
   id: string;
   kind: string;
   error: string;
+  /** Readable text of `error` (see FailedJobGroupDto.message). */
+  message: string;
   attempts: number;
   createdAt: string;
   finishedAt: string | null;

@@ -158,7 +158,10 @@
       "newInModel": "New Issue in Model",
       "report": "Report",
       "exportBcfCount": "Export as BCF ({{n}})",
-      "new": "+ New Issue"
+      "new": "+ New Issue",
+      "bulkEdit": "Edit selected ({{count}})",
+      "exportExcel": "Excel",
+      "exportExcelCount": "Excel ({{count}})"
     },
     "empty": "No issues yet. Create one with \"+ New\" or with \"📍 Issue from Pin\" in Model → Viewer.",
     "columns": {
@@ -168,7 +171,11 @@
       "priority": "Priority",
       "assignee": "Assignee",
       "due": "Due Date",
-      "updated": "Updated"
+      "updated": "Updated",
+      "nextParty": "Next party",
+      "responsible": "Responsible",
+      "responsibleFirm": "Responsible firm",
+      "type": "Type"
     },
     "selectIssue": "Select Issue",
     "form": {
@@ -176,6 +183,25 @@
       "addDocument": "Link Document",
       "removeDocument": "Remove {{name}}",
       "hint": "For a viewpoint or a pin, create the issue in the model viewer."
+    },
+    "filters": {
+      "search": "Search issues…",
+      "nextParty": "Next party",
+      "responsible": "Responsible",
+      "all": "All",
+      "clear": "Clear",
+      "chipNextParty": "Next party: {{name}}",
+      "chipResponsible": "Responsible: {{name}}",
+      "chipStatus": "Status: {{name}}"
+    },
+    "noMatch": "No issue matches the search or filters.",
+    "assignee": {
+      "people": "People",
+      "companies": "Companies",
+      "company": "{{name}} (company)",
+      "imported": "{{email}} (BCF, no match)",
+      "formerMember": "Not a project member",
+      "notMember": "{{name}} (not on the project)"
     }
   },
   "issue": {
@@ -256,9 +282,9 @@
     "newTitle": "New Model Set",
     "namePlaceholder": "e.g. Block A — all disciplines",
     "fields": {
-      "ifcFiles": "IFC Files"
+      "ifcFiles": "Models"
     },
-    "noIfc": "The project has no IFC files.",
+    "noIfc": "The project has no model files.",
     "options": {
       "latest": "Latest Version (V{{version}})",
       "pinned": "V{{version}} Fixed · {{date}}"
@@ -385,5 +411,104 @@
     "pinAdded": "Pin location added.",
     "sectionsSaved": "Sections are saved too.",
     "measurementsSaved": "{{n}} measurements are saved too."
+  },
+  "bulk": {
+    "title": "Edit {{count}} issues",
+    "hint": "Only the fields you fill in change.",
+    "unchanged": "— unchanged —",
+    "apply": "Apply to {{count}} issues",
+    "done": "{{count}} issues updated.",
+    "skipped": "{{count}} were skipped because you may not edit them."
+  },
+  "issueFields": {
+    "firm": "Assigned firm",
+    "role": "Assigned role",
+    "watchers": "Watchers",
+    "addWatcher": "Add watcher…",
+    "removeWatcher": "Remove {{name}}",
+    "location": "Location",
+    "rootCause": "Root cause",
+    "photos": "Photos",
+    "photo": "Photo",
+    "addPhoto": "📷 Add photo",
+    "removePhoto": "Remove photo",
+    "photoFailed": "The photo could not be read."
+  },
+  "sheetPreview": {
+    "alt": "Sheet {{file}}, page {{page}}, with the issue marked",
+    "unavailable": "The sheet preview could not be loaded."
+  },
+  "noPreview": {
+    "label": "No preview",
+    "reasons": {
+      "format": "The viewer cannot show this file format.",
+      "none": "No viewer data has been produced for this version yet.",
+      "pending": "Viewer data is waiting to be prepared.",
+      "processing": "Viewer data is being prepared.",
+      "failed": "Viewer data could not be produced; the model failed to convert."
+    }
+  },
+  "folderBinding": {
+    "label": "Bound folders",
+    "help": "Models in these folders (including subfolders) are added to the set automatically, latest version. A file leaves the set when it leaves the folder. You only see models you have access to.",
+    "none": "No folder bound.",
+    "add": "Bind a folder…",
+    "remove": "Remove folder binding: {{path}}",
+    "viaFolder": "from folder"
+  },
+  "issueFieldSettings": {
+    "heading": "Issue Fields",
+    "hint": "Custom fields added to issues, in the order of the issue form. A field that issues hold values for cannot be removed or change type; deactivate it instead.",
+    "empty": "No custom fields yet. Add the first one.",
+    "name": "Field name",
+    "type": "Type",
+    "options": "Options (one per line)",
+    "required": "Required",
+    "active": "Active",
+    "inactive": "inactive",
+    "add": "Add field",
+    "saved": "Issue fields saved.",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "inUse_one": "{{count}} issue has a value.",
+    "inUse_other": "{{count}} issues have a value.",
+    "types": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date",
+      "list": "List (select)",
+      "checkbox": "Checkbox"
+    }
+  },
+  "photos": {
+    "title": "Photos",
+    "intro": "Issue photos and image files of the document store in one place; filter by date, location and tag.",
+    "source": "Source",
+    "allSources": "All sources",
+    "sources": {
+      "issue": "Issue photo",
+      "file": "Image file"
+    },
+    "from": "From",
+    "to": "To",
+    "tag": "Tag",
+    "allTags": "All tags",
+    "location": "Location",
+    "allLocations": "All locations",
+    "empty": "No photos.",
+    "emptyHint": "Add photos to issues or upload images to the document store.",
+    "emptyFiltered": "No photos match these filters.",
+    "truncated": "Showing the first {{count}} photos; narrow the filters.",
+    "open": "Open the record",
+    "tags": "Tags",
+    "tagsPlaceholder": "Separate with commas",
+    "saveTags": "Save tags",
+    "tagsSaved": "Tags saved.",
+    "close": "Close",
+    "previous": "Previous",
+    "next": "Next",
+    "count_one": "{{count}} photo",
+    "count_other": "{{count}} photos",
+    "noLocation": "No location"
   }
 }

@@ -420,6 +420,21 @@ export function ViewerPage() {
           ? "all"
           : (loaded.find((id) => id !== cmpFrom) ?? loaded[0] ?? null);
   const showAsk = askOpen && !!askTarget;
+  // Esc closes the open tool panel (Görünürlük, Kesit, Ölçüm…), like every other panel.
+  const toolPanel = viewerTools.panel;
+  const setToolPanel = viewerTools.setPanel;
+  useEffect(() => {
+    if (!toolPanel) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && (el as HTMLInputElement).type !== "checkbox") return;
+      setToolPanel(null);
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [toolPanel, setToolPanel]);
+
   const rightOpen = !!(selected || comparing || clash || showAsk || markupsOpen);
 
   const byFolder = groupBy(models ?? [], (m) => m.folderPath);
@@ -659,7 +674,7 @@ function ModelRow({
   const { t } = useTranslation(["coordination", "common"]);
   return (
     <label className="model-item" style={{ margin: 0, color: "inherit", fontSize: 13 }}>
-      <input type="checkbox" checked={checked} onChange={(e) => onToggle(e.target.checked)} disabled={model.derivativeStatus !== "ready"} />
+      <input type="checkbox" aria-label={`${model.fileName} V${model.version}`} checked={checked} onChange={(e) => onToggle(e.target.checked)} disabled={model.derivativeStatus !== "ready"} />
       <div>
         <div style={{ wordBreak: "break-all" }}>{model.fileName}</div>
         <div className="muted small">

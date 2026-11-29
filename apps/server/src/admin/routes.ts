@@ -1,11 +1,11 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, max } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { companyCodeProblem, normalizeCompanyCode, normalizeGoogleDomain } from "@sitekeep/shared";
 import type { AppDeps } from "../app/deps.js";
 import { audit } from "../core/platform/audit.js";
 import { hashPassword, passwordProblem } from "../core/security/auth.js";
-import { companies, projectCompanies, projects, users, userTwoFactor } from "../db/schema.js";
+import { auditLog, companies, projectCompanies, projects, users, userTwoFactor } from "../db/schema.js";
 import { projectAccess } from "../core/security/access.js";
 import { linkProjectCompanies, listProjectCompanies, visibleCompanyIds, visibleUserIds } from "../projects/companies.js";
 import { badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
@@ -14,6 +14,7 @@ import { endSessions } from "../auth/sign-in-security.js";
 import { canReadSecurityRecords } from "../core/security/system-roles.js";
 import { getGoogleAuthSettings, putGoogleAuthSettings } from "../auth/google-settings.js";
 import { adminSettingsRoutes } from "./settings.js";
+import { offlineSettingsRoutes } from "../offline/settings.js";
 import { adminStatus } from "./status.js";
 import { clearFailedJobs, failedJobGroups, failedJobPage, retryFailedJobs } from "./failed-jobs.js";
 import { capacityRoutes } from "./capacity/routes.js";
@@ -26,6 +27,7 @@ function requireAdmin(req: FastifyRequest) {
 
 export async function adminRoutes(api: FastifyInstance, deps: AppDeps) {
   await adminSettingsRoutes(api, deps.db);
+  await offlineSettingsRoutes(api, deps.db);
   const { db } = deps;
 
   api.get("/admin/status", async (req) => {
@@ -247,7 +249,13 @@ export async function adminRoutes(api: FastifyInstance, deps: AppDeps) {
     const withTwoFactor = new Set(
       (await db.select({ id: userTwoFactor.userId }).from(userTwoFactor).where(isNotNull(userTwoFactor.enabledAt))).map((r) => r.id),
     );
-    return rows.map((u) => ({ ...toUserDto(u), twoFactor: withTwoFactor.has(u.id) }));
+    // "Son giriş": the newest successful sign-in on the audit log (admins and auditors only).
+    const logins = new Map(
+      (await db.select({ id: auditLog.userId, at: max(auditLog.at) }).from(auditLog).where(eq(auditLog.action, "auth.login")).groupBy(auditLog.userId))
+        .filter((r) => r.id && r.at)
+        .map((r) => [r.id!, r.at!.toISOString()] as const),
+    );
+    return rows.map((u) => ({ ...toUserDto(u), twoFactor: withTwoFactor.has(u.id), lastLoginAt: logins.get(u.id) ?? null }));
   });
 
   api.post("/users", async (req) => {

@@ -46,7 +46,7 @@ const busy = (p?: PreviewDto) => p?.status === "pending" || p?.status === "proce
 export function partialNotice(cad: CadCheck | undefined): string | null {
   if (cad?.status !== "partial") return null;
   if (cad.aeccClasses > 0) return i18n.t("viewers:cad.notices.civil3dPartial");
-  return i18n.t("viewers:cad.notices.converterPartial", { count: cad.converterErrors });
+  return i18n.t("viewers:cad.notices.converterPartial", { count: cad.converterEntityErrors ?? cad.converterErrors });
 }
 
 /** What to show for a drawing whose DXF preview is ready. */

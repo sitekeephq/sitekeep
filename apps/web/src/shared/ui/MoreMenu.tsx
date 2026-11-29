@@ -43,7 +43,14 @@ export function MoreMenu<K extends string>({
       const button = ref.current!.getBoundingClientRect();
       const width = list.current!.offsetWidth;
       const left = Math.min(Math.max(EDGE, button.right - width), window.innerWidth - width - EDGE);
-      setPos({ position: "fixed", top: button.bottom + 6, left, right: "auto" });
+      // A long menu low on a phone screen (e.g. under the bulk toolbar) opens upwards when there is more room
+      // above, and scrolls inside itself instead of running off the screen.
+      const height = list.current!.scrollHeight;
+      const below = window.innerHeight - button.bottom - 6 - EDGE;
+      const above = button.top - 6 - EDGE;
+      if (height > below && above > below)
+        setPos({ position: "fixed", top: "auto", bottom: window.innerHeight - button.top + 6, left, right: "auto", maxHeight: above, overflowY: "auto" });
+      else setPos({ position: "fixed", top: button.bottom + 6, left, right: "auto", maxHeight: Math.max(below, 120), overflowY: "auto" });
     };
     place();
     window.addEventListener("resize", place);

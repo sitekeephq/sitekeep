@@ -28,6 +28,14 @@ export const SETUP_STEPS = [
 ] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
+/** A module's step in the wizard's list ("module:connect.autodesk"). */
+export const moduleStepKey = (id: string) => `module:${id}`;
+
+/** The wizard's steps: the core's, the modules' offered steps (SDK 0.23.0), then the summary. */
+export function wizardSteps(moduleStepIds: readonly string[]): string[] {
+  return [...SETUP_STEPS.slice(0, -1), ...moduleStepIds.map(moduleStepKey), "summary"];
+}
+
 /** Languages a project's content can be set up in (template families exist in both). */
 export const PROJECT_LANGUAGES = ["en", "tr"] as const;
 

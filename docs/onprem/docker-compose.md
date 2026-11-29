@@ -26,7 +26,9 @@ Data lives in two volumes: `pgdata` (database) and `cdedata` (files and model de
 
 ### HTTPS
 
-Put a reverse proxy in front (Caddy, nginx, IIS ARR) and set `SECURE_COOKIES=1` and `CDE_TRUST_PROXY=1` in `.env`.
+Put a reverse proxy in front (Caddy, nginx, IIS ARR) and set `SECURE_COOKIES=1` in `.env`. A proxy on the
+same host is trusted for the client IP by default; for one elsewhere set `CDE_TRUST_PROXY`, and keep port 8080
+private ([Reverse proxy and the client IP](reverse-proxy.md)).
 The installation bundle installs Caddy itself.
 
 ### Office services (optional)
@@ -122,6 +124,29 @@ docker run --rm -v sitekeep_cdedata:/data -v "$PWD":/yedek alpine tar -czf /yede
 The volume name starts with the Compose project name (the folder name; `docker volume ls`). The database and the files are only meaningful
 together. With files on object storage (below) copy the bucket as well:
 `docker compose run --rm --no-deps -u 0 -v "$PWD/objects":/backup app node apps/server/dist/scripts/storage.js pull /backup`. The installation bundle handles the nightly backup and restore itself ([backups.md](backups.md)).
+
+## E-mail (SMTP)
+
+SiteKeep sends invitations, [security alerts](../features/SECURITY_LOG.md#e-mail), official letters and
+[workflow e-mails](../features/WORKFLOW_EMAIL.md) through one SMTP server. Set it in the browser, no server access and no
+restart needed: **Administration → E-mail (SMTP)**.
+
+- **Fields:** server, port, security (none / STARTTLS / SSL), authentication (none / user name and password), sender name
+  and address, optional Reply-To. The password is stored encrypted with the installation's secret key
+  (`CDE_SECRET_KEY` or `DATA_DIR/secret.key`, back it up with the database) and is never shown again; you can only change or
+  remove it.
+- **Send test e-mail:** sends one e-mail to the address you type (and to nobody else) with the values on the screen, even
+  before saving, and shows the result or the SMTP server's error. At most 5 tests a minute per administrator, 15 seconds each.
+- **Saving applies at once:** the mail connection is rebuilt, nothing restarts. Saving never sends anything that was queued
+  earlier: an invitation is mailed only when it is created or resent, workflow e-mails only for new events and only to active
+  people.
+- **Environment variables win (backwards compatible):** when both `CDE_SMTP_URL` (for example
+  `smtp://user:password@mail.example.com:587`, `smtps://` for SSL) and `CDE_SMTP_FROM` are set in `.env` / the compose file, they
+  are used, the screen says "From environment" and its fields are locked. Remove the variables and restart once to manage the
+  settings in the browser.
+- **On/off** stays in Administration → Privacy Centre → External Connections ("Email server (SMTP)"); it applies to whichever
+  source is in use. Changes are recorded in the audit log as `admin.smtp.updated` (without the password); test e-mails as
+  `admin.smtp.tested`.
 
 ## Object storage (optional)
 

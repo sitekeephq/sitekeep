@@ -134,6 +134,7 @@ function TypeEditor({ type, onClose, onSaved }: { type: WorkTypeDto | null; onCl
   const [fields, setFields] = useState<WorkFieldDef[]>(type?.fields ?? []);
   const [msg, setMsg] = useState<string | null>(null);
   const [dueDays, setDueDays] = useState(type?.settings.dueDays ? String(type.settings.dueDays) : "");
+  const [autoResubmit, setAutoResubmit] = useState(!!type?.settings.autoResubmit);
   const problems = checkNumberingPattern(pattern, fields, i18n.language);
 
   function setField(i: number, patch: Partial<WorkFieldDef>) {
@@ -149,7 +150,7 @@ function TypeEditor({ type, onClose, onSaved }: { type: WorkTypeDto | null; onCl
       numberingPattern: pattern,
       counterGroup: counterGroup.trim() || null,
       fields: fields.map((f) => ({ ...f, options: f.type === "list" ? (f.options ?? []).filter((o) => o.trim()) : undefined })),
-      settings: { ...(type?.settings ?? {}), incoming, dueDays: dueDays ? Number(dueDays) : null },
+      settings: { ...(type?.settings ?? {}), incoming, dueDays: dueDays ? Number(dueDays) : null, ...(category === "submittal" ? { autoResubmit } : {}) },
       defaultWorkflowTemplateId: workflowId || null,
       icon: icon || null,
       color: color || null,
@@ -223,6 +224,11 @@ function TypeEditor({ type, onClose, onSaved }: { type: WorkTypeDto | null; onCl
           <input type="number" min={0} max={365} style={{ width: 90 }} value={dueDays} onChange={(e) => setDueDays(e.target.value)} />
           <span className="muted small">{tr("workTypes.editor.dueDaysHint")}</span>
         </div>
+      )}
+      {category === "submittal" && (
+        <label className="check">
+          <input type="checkbox" checked={autoResubmit} onChange={(e) => setAutoResubmit(e.target.checked)} data-testid="type-auto-resubmit" /> {tr("workTypes.editor.options.autoResubmit")}
+        </label>
       )}
       {category === "correspondence" && (
         <label className="check">

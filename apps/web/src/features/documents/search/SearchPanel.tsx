@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   OUTCOME_CODES,
@@ -17,6 +17,7 @@ import { useLabel } from "../../../i18n";
 import { Icon } from "../../../shared/ui/Icon";
 import { documentsApi } from "../api";
 import { FolderMultiPicker } from "./FolderMultiPicker";
+import { NameFieldFilters } from "./NameFieldFilters";
 import { SavedSearchShareDialog } from "./SavedSearchShareDialog";
 
 export type SearchScope = "folder" | "all" | "folders";
@@ -89,6 +90,18 @@ export function SearchPanel({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [sharing, setSharing] = useState<SavedSearchDto | null>(null);
   const [savedError, setSavedError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  /** A link that opens Documents and runs this saved search (for the people it is shared with). */
+  async function copyLink(s: SavedSearchDto) {
+    const url = `${window.location.origin}/projects/${projectId}/files?arama=${s.id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(s.id);
+      setTimeout(() => setCopied((c) => (c === s.id ? null : c)), 2000);
+    } catch {
+      setSavedError(url);
+    }
+  }
   const [extText, setExtText] = useState("");
   const scope = scopeOf(params);
   const filterCount = searchFilterCount(params);
@@ -134,6 +147,17 @@ export function SearchPanel({
       setSavedError((e as Error).message);
     }
   }
+
+  // Escape closes the panel (not while one of its own dialogs is open: that one takes the key).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || picking || sharing) return;
+      if (document.querySelector("[role='dialog'], [role='menu']")) return;
+      onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose, picking, sharing]);
 
   const field = (title: string, children: ReactNode, testId?: string) => (
     <div className="search-panel-field" data-testid={testId}>
@@ -322,6 +346,8 @@ export function SearchPanel({
               "filter-ext",
             )}
 
+            <NameFieldFilters projectId={projectId} value={params.codes} onChange={(codes) => set({ codes })} />
+
             {field(
               t("searchPanel.filters.state"),
               <div className="seg wrap">
@@ -399,7 +425,7 @@ export function SearchPanel({
                 <input placeholder={t("searchPanel.filters.versionPlaceholder")} value={params.version ?? ""} onChange={(e) => set({ version: e.target.value || undefined })} />,
                 "filter-version",
               )}
-              <label className="row" style={{ gap: 6, margin: "22px 0 0", fontWeight: 400 }}>
+              <label className="row search-panel-locked" style={{ gap: 6, margin: "22px 0 0", fontWeight: 400 }}>
                 <input type="checkbox" style={{ width: "auto" }} checked={!!params.locked} onChange={(e) => set({ locked: e.target.checked || undefined })} />
                 <Icon name="lock" size={14} />
                 {t("searchPanel.filters.locked")}
@@ -540,11 +566,14 @@ export function SearchPanel({
                   )}
                 </div>
                 <div className="row" style={{ gap: 4 }}>
-                  {isProjectAdmin && (
-                    <button type="button" className="small" onClick={() => setSharing(s)}>
+                  {(isProjectAdmin || s.mine) && (
+                    <button type="button" className="small" onClick={() => setSharing(s)} data-testid="saved-share">
                       {t("searchPanel.saved.share")}
                     </button>
                   )}
+                  <button type="button" className="small ghost" onClick={() => void copyLink(s)} title={t("searchPanel.saved.copyLinkHint")} data-testid="saved-copy-link">
+                    {copied === s.id ? t("searchPanel.saved.copied") : t("searchPanel.saved.copyLink")}
+                  </button>
                   {(s.mine || isProjectAdmin) && (
                     <button type="button" className="small ghost" onClick={() => void remove(s)} aria-label={t("searchPanel.saved.delete", { name: s.name })}>
                       <Icon name="trash" size={14} />
@@ -554,7 +583,7 @@ export function SearchPanel({
               </li>
             ))}
           </ul>
-          {!isProjectAdmin && <p className="muted small">{t("searchPanel.saved.shareHint")}</p>}
+          {!isProjectAdmin && <p className="muted small">{t("searchPanel.saved.shareHintOwner")}</p>}
         </div>
       )}
 
@@ -576,6 +605,7 @@ export function SearchPanel({
         <SavedSearchShareDialog
           projectId={projectId}
           search={sharing}
+          peopleOnly={!isProjectAdmin}
           onClose={() => setSharing(null)}
           onSaved={() => {
             setSharing(null);

@@ -1,8 +1,9 @@
-import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { FileDto, FolderDto } from "@sitekeep/shared";
 import { intlLocale } from "../../shared/lib/format";
 import { Icon } from "../../shared/ui/Icon";
+import { documentsApi } from "./api";
 
 export type SortKey = "name" | "description" | "version" | "size" | "user" | "date" | `attr:${string}`;
 export interface DocsSort {
@@ -11,10 +12,11 @@ export interface DocsSort {
 }
 
 const WIDTHS_KEY = "docs.columnWidths";
+const HIDDEN_KEY = "docs.hiddenColumns";
 const MIN_WIDTH = 60;
 const DEFAULT_WIDTHS: Record<string, number> = {
   check: 40,
-  name: 320,
+  name: 420,
   description: 240,
   version: 112,
   size: 100,
@@ -24,23 +26,57 @@ const DEFAULT_WIDTHS: Record<string, number> = {
   status: 150,
 };
 const ATTRIBUTE_WIDTH = 140;
+/** Columns that are always shown: the checkbox and the name. */
+export const FIXED_COLUMNS = ["check", "name"];
 
-/** Column widths the user dragged, remembered per browser. */
+function readLocal<T>(key: string, fallback: T): T {
+  try {
+    return (JSON.parse(localStorage.getItem(key) ?? "null") as T | null) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Column widths the user dragged and the columns the user switched off. Remembered per user on the server
+ * (users.prefs, so they follow the person to another browser); this browser keeps a copy so the list does not
+ * jump while the server's answer is on its way, and when the server cannot be reached.
+ */
 export function useColumnWidths() {
-  const [widths, setWidths] = useState<Record<string, number>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(WIDTHS_KEY) ?? "{}") as Record<string, number>;
-    } catch {
-      return {};
-    }
-  });
+  const [widths, setWidths] = useState<Record<string, number>>(() => readLocal(WIDTHS_KEY, {}));
+  const [hidden, setHidden] = useState<string[]>(() => readLocal(HIDDEN_KEY, []));
+  const synced = useRef(false);
+  useEffect(() => {
+    let alive = true;
+    documentsApi.viewPrefs().then(
+      (p) => {
+        if (!alive) return;
+        // A fresh account has nothing on the server yet: keep what this browser had and store it.
+        if (p.hidden.length || Object.keys(p.widths).length) {
+          setWidths(p.widths);
+          setHidden(p.hidden);
+        }
+        synced.current = true;
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
   useEffect(() => {
     try {
       localStorage.setItem(WIDTHS_KEY, JSON.stringify(widths));
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
     } catch {
-      // Private mode: widths just stop persisting.
+      // Private mode: the choice just stops persisting in this browser.
     }
-  }, [widths]);
+    if (!synced.current) return;
+    const timer = setTimeout(() => {
+      documentsApi.saveViewPrefs({ hidden, widths }).catch(() => undefined);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [widths, hidden]);
   const width = (key: string) => widths[key] ?? DEFAULT_WIDTHS[key] ?? ATTRIBUTE_WIDTH;
   const resize = (key: string, w: number | null) =>
     setWidths((prev) => {
@@ -49,7 +85,17 @@ export function useColumnWidths() {
       else next[key] = Math.max(MIN_WIDTH, Math.round(w));
       return next;
     });
-  return { width, resize };
+  const shown = (key: string) => FIXED_COLUMNS.includes(key) || !hidden.includes(key);
+  const toggle = (key: string) =>
+    setHidden((h) => {
+      if (FIXED_COLUMNS.includes(key)) return h;
+      return h.includes(key) ? h.filter((k) => k !== key) : [...h, key];
+    });
+  const reset = () => {
+    setWidths({});
+    setHidden([]);
+  };
+  return { width, resize, shown, toggle, reset, hidden };
 }
 
 let collatorCache: { locale: string; collator: Intl.Collator } | null = null;

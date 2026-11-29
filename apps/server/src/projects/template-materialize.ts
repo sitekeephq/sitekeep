@@ -91,6 +91,7 @@ export async function materializeFolders(
           state: source.state ?? null,
           stateLabel: source.stateLabel ?? null,
           namingStandardId: source.namingStandardId ?? null,
+          namingMode: source.namingStandardId ? "standard" : source.namingMode === "none" ? "none" : "inherit",
           createdBy: access.user.id,
         });
         if (source.grants?.length) await tx.insert(folderGrants).values(source.grants.map((grant) => ({ folderId: id, ...grant })));

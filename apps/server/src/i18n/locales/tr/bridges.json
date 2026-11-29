@@ -1,0 +1,14 @@
+{
+  "entities": {
+    "bridge": "Köprü",
+    "project": "Proje",
+    "folder": "Klasör",
+    "issue": "Sorun",
+    "file": "Dosya"
+  },
+  "errors": {
+    "adminBoth": "Köprüyü yalnız iki projenin de yöneticisi kurabilir ya da kaldırabilir.",
+    "sameProject": "Hedef proje kaynak projeden farklı olmalı.",
+    "exists": "Bu öğe bu projeye zaten paylaşılıyor."
+  }
+}

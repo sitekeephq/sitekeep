@@ -399,7 +399,7 @@ function TemplateEditor({
 
       <h3 style={{ marginTop: 16 }}>{t("workflows.editor.finalHeading")}</h3>
       <p className="muted small" style={{ marginTop: 0 }}>
-        {t("workflows.editor.finalHint")}
+        {t("workflows.editor.finalHint", { approved: labelOf("outcome", "approved"), approvedWithComments: labelOf("outcome", "approved_with_comments") })}
       </p>
       <div className="row wrap">
         {lastOutcomes.map((o) => (

@@ -101,6 +101,11 @@ export interface TemplateFolder {
   stateLabel?: string;
   /** Name of a naming standard in `namingStandards`; applies to the folder and its subfolders. */
   naming?: string;
+  /**
+   * No naming standard here nor in the subfolders that do not set their own: cuts the inherited
+   * one and the container standard (#213). Ignored when `naming` is set.
+   */
+  noNaming?: boolean;
   /** Names of attribute definitions bound to the folder (inherited by subfolders). */
   attributes?: string[];
   grants?: TemplateGrant[];
@@ -113,7 +118,7 @@ export interface TemplateFolder {
   skeleton?: TemplateSkeleton;
 }
 
-export type TemplateRootSettings = Pick<TemplateFolder, "naming" | "attributes" | "grants" | "gate">;
+export type TemplateRootSettings = Pick<TemplateFolder, "naming" | "noNaming" | "attributes" | "grants" | "gate">;
 
 /** A slot (its company), a built-in workflow role, or a project role of the template (`roles[].key`, v2). */
 export type TemplateAssignee = { slot: string } | { role: WorkflowRole } | { projectRole: string };
@@ -206,6 +211,7 @@ export interface ExpandedFolder {
   state?: FolderState;
   stateLabel?: string;
   naming?: string;
+  noNaming?: boolean;
   attributes?: string[];
   grants?: TemplateGrant[];
   gate?: boolean;
@@ -220,6 +226,8 @@ export interface VirtualFolderSpec {
   state?: FolderState;
   stateLabel?: string;
   namingStandardId?: string;
+  /** "none": no naming standard (#213). */
+  namingMode?: "none";
   attributeDefinitionIds?: string[];
   grants?: { subjectType: "company"; subjectId: string; level: PermissionLevel }[];
   gate?: boolean;
@@ -274,6 +282,7 @@ export interface PreviewFolderDto {
   state?: FolderState;
   stateLabel?: string;
   naming?: string;
+  noNaming?: boolean;
   gate?: boolean;
   grants?: TemplateGrant[];
   children?: PreviewFolderDto[];
@@ -434,6 +443,7 @@ export function expandProjectTemplate(
     if (f.state) out.state = f.state;
     if (f.stateLabel) out.stateLabel = f.stateLabel;
     if (f.naming) out.naming = f.naming;
+    else if (f.noNaming) out.noNaming = true;
     if (f.attributes?.length) out.attributes = f.attributes;
     if (f.grants?.length) out.grants = f.grants;
     if (f.gate) out.gate = true;
@@ -662,6 +672,7 @@ export function previewTree(folders: readonly ExpandedFolder[]): PreviewFolderDt
       if (f.state) out.state = f.state;
       if (f.stateLabel) out.stateLabel = f.stateLabel;
       if (f.naming) out.naming = f.naming;
+      else if (f.noNaming) out.noNaming = true;
       if (f.gate) out.gate = true;
       if (f.grants?.length) out.grants = f.grants;
       const real = previewTree(f.children);
@@ -753,4 +764,30 @@ export function namingUsesToken(standards: readonly NamingStandard[] | undefined
         : f.type === "text" && (!!f.fixed?.includes(mark) || !!f.suggestions?.some((v) => v.code.includes(mark))),
     ),
   );
+}
+
+/** One row of Administration -> Projects (GET /admin/projects). */
+export interface AdminProjectDto {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  archived: boolean;
+  closedAt: string | null;
+  createdAt: string;
+  createdBy: string | null;
+  memberCount: number;
+}
+
+/** A template of the company's project template library (GET /admin/project-templates). */
+export interface CompanyProjectTemplateDto {
+  id: string;
+  name: string;
+  description: string | null;
+  sourceProjectId: string | null;
+  sourceProjectCode: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  summary: TemplateSummaryDto;
 }

@@ -87,6 +87,17 @@ straight to the wizard and says it was restored; **Start Over** discards it. The
 the project is created. Storage that is blocked or full is ignored; the wizard works without it.
 Nothing is stored on the server before **Create Project**.
 
+### Module steps
+
+An installed module that is on may add its own step after **ISO 19650 rules** and before the summary (SDK 0.23.0,
+[modules](../modules/README.md#set-up-wizard-steps-sdk-0230)). Today: Connect's **Connect to ACC / Forma** (only when
+Autodesk is configured; [Forma Sync](FORMA_SYNC.md#new-project-wizard)). The step's choices are kept in the draft
+(`extensions`), checked by the module in the dry run (its errors block **Create Project**, its warnings are listed),
+shown in the summary and applied by the module once the project exists; the report lists each module step with
+**Applied**, **Partly Applied**, **Skipped** or **Failed** and its notes. A step that sends the person to another site
+(an Autodesk sign-in) returns to `/home?newProject=1`, which opens the wizard again on that step with the draft.
+Without modules (Community) the wizard has its eleven steps and the request carries no `extensions`.
+
 ## Server
 
 The wizard's choices are a `setup` object (`ProjectSetupOverrides`,
@@ -144,6 +155,7 @@ invitation has its own `invitation.created` row.
 | Request schema (`setup`, `details`, `people`) | `apps/server/src/projects/template-schemas.ts` |
 | Applying the choices, dry run, people, one transaction | `apps/server/src/projects/template-apply.ts` (`requestTemplate`, `dryRunProjectSetup`, `createProjectFromTemplate`) |
 | Routes | `apps/server/src/templates/routes.ts` |
+| Module steps (check, apply, report) | `apps/server/src/projects/setup-extensions.ts`; web `ProjectSetupWizard.tsx` (`webModules[].projectSetupSteps`) |
 | New Project dialog, quick create | `apps/web/src/features/projects/components/NewProjectWizard.tsx` |
 | Wizard, steps, draft | `apps/web/src/features/projects/setup/` |
 | People from CSV / Excel: columns, matching, row checks | `packages/shared/src/platform/people-import.ts`, `apps/web/src/features/projects/setup/PeopleImport.tsx` |
@@ -154,7 +166,8 @@ invitation has its own `invitation.created` row.
 | What | Test |
 |---|---|
 | Choices applied to a copy, refused outside the limits, references checked; dry run (choices, code taken, accounts, administrators only); create with choices: task teams from parties and the lead, people in their party's company, team and roles, CDE settings, document code standard and codes, approvers, transition workflow, folders, details, part report with a switched-off module, audit; a request without choices equals a template request | `apps/server/test/projects/setup-wizard.test.ts` |
-| Step validation, request built from the draft, template change, code proposal, browser draft | `apps/web/test/projects/setup-wizard.test.ts` |
+| Step validation, request built from the draft, template change, code proposal, browser draft; module steps (order, values sent, folder states) | `apps/web/test/projects/setup-wizard.test.ts` |
+| Module steps: dry-run check with the template's folders, apply after create with folder ids and states, a failing step keeps the project, an unknown step is skipped, a request without steps unchanged | `apps/server/test/projects/setup-extensions.test.ts` |
 | ÇŞB 2026 profile: EK-1 code in the basics step and the request, sample name | `apps/web/test/projects/setup-csb.test.ts`; server side `apps/server/test/projects/naming-csb2026.test.ts` |
 | The full wizard with the English construction template (teams, lead, people, folder, codes profile, approver, ISO rules, part report with and without modules); the draft after a reload; quick create | `e2e/specs/project-setup-wizard.spec.ts` |
 | iPhone: every step without sideways scrolling, a project created | `e2e/specs/mobile-project-setup-wizard.spec.ts` |

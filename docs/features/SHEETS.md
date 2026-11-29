@@ -116,7 +116,8 @@ Scanned sheets (PDF pages without any text) get their title block read with OCR,
 - **Switches**: the project's switch (Project Settings → CDE → Sheets, **Read Scanned Drawings with
   OCR**, default on), the installation's switch (Administration → Privacy, system administrators,
   `GET`/`PUT /admin/sheets-ocr`, audit `settings.sheets_ocr_updated`, default on) and
-  `SITEKEEP_SHEETS_OCR=off` on the server, which wins over both.
+  `SITEKEEP_SHEETS_OCR=off` on the server, which wins over both. The installation's switch and `SITEKEEP_SHEETS_OCR=off`
+  also stop the OCR of scanned PDFs for search ([document search](DOCUMENT_SEARCH.md#ocr)).
 - **Checking**: a sheet read by OCR shows **Read by OCR – check (87 %)** (*OCR ile okundu – kontrol
   edin*) on its card, in the list and in the sheet dialog: the mean word confidence; red below 75 %.
   The mark goes when a person edits the sheet.

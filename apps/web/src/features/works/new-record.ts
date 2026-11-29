@@ -23,3 +23,14 @@ export function quickGuess(text: string, ctx: DraftContext): NewRecordGuess {
 export async function draftFromSentence(text: string, ctx: DraftContext): Promise<NewRecordGuess> {
   return quickGuess(text, ctx);
 }
+
+/** A numbering pattern as an example for a choice card: "{Bölüm}-{00} {Disiplin}" → "Bölüm-01 Disiplin" (never raw braces). */
+export function numberExample(pattern: string, now = new Date()): string {
+  return pattern.replace(/\{([^}]+)\}/g, (_m, token: string) => {
+    if (/^0+$/.test(token)) return "1".padStart(token.length, "0");
+    if (/^Y{4}$/i.test(token)) return String(now.getFullYear());
+    if (/^Y{2}$/i.test(token)) return String(now.getFullYear()).slice(2);
+    if (/^M{2}$/.test(token)) return String(now.getMonth() + 1).padStart(2, "0");
+    return token;
+  });
+}

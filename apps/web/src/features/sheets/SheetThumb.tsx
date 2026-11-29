@@ -1,12 +1,16 @@
 /**
- * Sheet thumbnail: the page rendered in the browser with pdf.js from the version's PDF (the same
- * file the PDF viewer opens), when the card scrolls into view. Documents are shared between the
- * pages of one version and rendered two at a time; DWG/DXF sheets show their format instead.
+ * Sheet thumbnail: the image the server made of the page (sheets/thumbnails.ts) when it exists.
+ * Otherwise (not made yet, or the image fails) the page is rendered in the browser with pdf.js from
+ * the version's PDF (the same file the PDF viewer opens), when the card scrolls into view. Documents
+ * are shared between the pages of one version and rendered two at a time; DWG/DXF sheets show their
+ * format instead.
  */
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { DrawingSheetDto } from "@sitekeep/shared";
 import { openPdf, renderPage } from "../../pdf/pdfjs";
 import { viewersApi } from "../../shared/api/api-viewers";
+import { sheetsApi } from "./api";
 
 type OpenDoc = Awaited<ReturnType<typeof openPdf>>;
 
@@ -32,11 +36,34 @@ export function releaseThumbnails(): void {
   docs.clear();
 }
 
+/** A PDF that does not open or render in this time ends in the placeholder instead of an empty frame. */
+const THUMB_TIMEOUT_MS = 25_000;
+
+function withTimeout<T>(p: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("thumbnail timeout")), THUMB_TIMEOUT_MS);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
 async function thumbnail(pid: string, sheet: DrawingSheetDto, width: number): Promise<string> {
   const key = `${sheet.versionId}:${sheet.page}:${width}`;
   const hit = images.get(key);
   if (hit) return hit;
-  return slot(async () => {
+  return slot(() => withTimeout(render(pid, sheet, width, key)));
+}
+
+async function render(pid: string, sheet: DrawingSheetDto, width: number, key: string): Promise<string> {
+  {
     let doc = docs.get(sheet.versionId);
     if (!doc) {
       doc = openPdf(viewersApi.pdfUrl(pid, sheet.versionId));
@@ -51,17 +78,21 @@ async function thumbnail(pid: string, sheet: DrawingSheetDto, width: number): Pr
     const url = canvas.toDataURL("image/jpeg", 0.8);
     images.set(key, url);
     return url;
-  });
+  }
 }
 
 export function SheetThumb({ pid, sheet, width = 220 }: { pid: string; sheet: DrawingSheetDto; width?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [src, setSrc] = useState<string | null>(images.get(`${sheet.versionId}:${sheet.page}:${width}`) ?? null);
   const [failed, setFailed] = useState(false);
+  // The server's image first; on an error the browser renders the page instead.
+  const [serverFailed, setServerFailed] = useState(false);
+  const server = sheet.thumbnail && !serverFailed;
   const pdf = sheet.format === "pdf";
+  const { t } = useTranslation("sheets");
 
   useEffect(() => {
-    if (!pdf || src) return;
+    if (!pdf || src || server) return;
     const el = ref.current;
     if (!el) return;
     let alive = true;
@@ -81,11 +112,23 @@ export function SheetThumb({ pid, sheet, width = 220 }: { pid: string; sheet: Dr
       alive = false;
       io.disconnect();
     };
-  }, [pid, sheet, width, pdf, src]);
+  }, [pid, sheet, width, pdf, src, server]);
 
   return (
     <div ref={ref} className="sheet-thumb" data-testid="sheet-thumb">
-      {src ? <img src={src} alt="" /> : <span className="sheet-thumb-format">{failed || !pdf ? sheet.format.toUpperCase() : ""}</span>}
+      {server ? (
+        <img src={sheetsApi.thumbnailUrl(pid, sheet.id)} alt="" loading="lazy" decoding="async" data-source="server" onError={() => setServerFailed(true)} />
+      ) : src ? (
+        <img src={src} alt="" />
+      ) : (
+        <span
+          className={`sheet-thumb-placeholder${pdf && !failed ? " loading skeleton" : ""}`}
+          title={failed ? t("thumb.unavailable") : undefined}
+        >
+          <span aria-hidden="true">{pdf ? "📕" : "📐"}</span>
+          <span className="sheet-thumb-format">{sheet.format.toUpperCase()}</span>
+        </span>
+      )}
     </div>
   );
 }

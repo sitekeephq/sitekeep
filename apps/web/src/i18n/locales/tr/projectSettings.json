@@ -34,7 +34,8 @@
         "attribute_unbound": "Klasörden öznitelik kaldırıldı",
         "settings_updated": "Klasör ayarı değişti",
         "materialized": "Klasör oluşturuldu (ilk dosya)",
-        "owner_team_set": "Sahip görev ekibi değişti"
+        "owner_team_set": "Sahip görev ekibi değişti",
+        "naming_changed": "Klasörün isimlendirme standardı değişti"
       },
       "naming": {
         "created": "İsimlendirme standardı eklendi",
@@ -298,7 +299,8 @@
         "mcp_updated": "MCP ayarları değişti",
         "office_updated": "Ofis ayarları değişti",
         "office_tested": "Ofis bağlantısı denendi",
-        "sheets_ocr_updated": "Pafta metin tanıma ayarları değişti"
+        "sheets_ocr_updated": "Pafta metin tanıma ayarları değişti",
+        "offline_updated": "Çevrimdışı mod değişti"
       },
       "oauth": {
         "authorize": "OAuth yetkilendirmesi istendi",
@@ -324,6 +326,16 @@
       },
       "trash": {
         "auto_purged": "Çöp kutusu otomatik boşaltıldı"
+      },
+      "auto_review": {
+        "started": "Otomatik kural inceleme başlattı",
+        "denied": "Otomatik inceleme reddedildi (yetki)",
+        "failed": "Otomatik inceleme başlatılamadı"
+      },
+      "auto_review_rule": {
+        "created": "Otomatik inceleme kuralı oluşturuldu",
+        "updated": "Otomatik inceleme kuralı değişti",
+        "deleted": "Otomatik inceleme kuralı silindi"
       }
     },
     "columns": {
@@ -332,7 +344,65 @@
       "action": "İşlem",
       "details": "Ayrıntı"
     },
-    "onBehalfOf": "{{name}} adına (vekâleten)"
+    "onBehalfOf": "{{name}} adına (vekâleten)",
+    "detailKeys": {
+      "tool": "Araç",
+      "name": "Ad",
+      "title": "Başlık",
+      "number": "Numara",
+      "version": "Sürüm",
+      "email": "E-posta",
+      "count": "Adet",
+      "provider": "Giriş yöntemi",
+      "provisioned": "Hesap oluşturuldu",
+      "scopes": "Kapsamlar",
+      "scope": "Kapsam",
+      "kind": "Tür",
+      "type": "Tür",
+      "via": "Yol",
+      "remembered": "Hatırlanan cihaz",
+      "isAdmin": "Sistem yöneticisi",
+      "grantType": "İzin türü",
+      "error": "Hata",
+      "reason": "Neden",
+      "code": "Kod",
+      "domain": "Alan adı",
+      "domains": "Alan adları",
+      "domainAllowlistEnabled": "Alan adı listesi açık",
+      "language": "Dil",
+      "issuer": "Sağlayıcı adresi",
+      "sessionsEnded": "Kapatılan oturumlar",
+      "byAdmin": "Yönetici tarafından",
+      "atSignIn": "Girişte",
+      "pending": "Bekliyor",
+      "demo": "Örnek",
+      "includeFiles": "Dosyalar dahil",
+      "rows": "Satır",
+      "removed": "Kaldırılan",
+      "from": "Önceki",
+      "to": "Yeni",
+      "expiresAt": "Bitiş",
+      "invitation": "Davet",
+      "self": "Kendisi",
+      "password": "Parola",
+      "clientSecretChanged": "İstemci sırrı değişti",
+      "redirectUris": "Yönlendirme adresleri",
+      "group": "Grup",
+      "address": "Adres",
+      "skipped": "Atlanan",
+      "mode": "Kip",
+      "method": "Yöntem"
+    },
+    "detailValues": {
+      "provider": {
+        "google": "Google",
+        "oidc": "Kurumsal giriş (OIDC)",
+        "password": "Parola",
+        "autodesk": "Autodesk",
+        "totp": "Doğrulama uygulaması",
+        "recovery": "Kurtarma kodu"
+      }
+    }
   },
   "modules": {
     "help": {
@@ -374,10 +444,17 @@
     "add": {
       "heading": "Üye Ekle",
       "options": {
-        "chooseUser": "Kullanıcı Seçin…"
+        "chooseUser": "Kullanıcı Seçin…",
+        "noneInScope": "Seçilebilecek kişi yok — e-postayla ekleyin"
       },
       "roleLabel": "Rol",
-      "hint": "Projelerinizdeki kişilerden birini seçin; diğer herkesi aşağıdan e-postayla ekleyin (hesabı olan kişi davetsiz, hemen eklenir)."
+      "searchPlaceholder": "Ad veya e-posta ile ara…",
+      "emailPlaceholder": "veya tam e-posta adresi",
+      "hintScope": {
+        "company": "Listede firmanızdaki kişiler var. Başka birini tam e-posta adresiyle ekleyin (hesabı yoksa aşağıdan davet edin).",
+        "projects": "Listede firmanızdaki ve yönettiğiniz projelerdeki kişiler var. Başka birini tam e-posta adresiyle ekleyin (hesabı yoksa aşağıdan davet edin).",
+        "everyone": "Listede sunucudaki tüm etkin hesaplar var. Hesabı olmayan birini aşağıdan davet edin."
+      }
     },
     "pending": "Davetli",
     "pendingHint": "Daveti henüz kabul etmedi; giriş yapamaz.",
@@ -420,6 +497,35 @@
       "revoke": "Geri Çek",
       "revokeTitle": "Daveti Geri Çek",
       "revokeConfirm": "{{email}} adresine gönderilen davet geri çekilsin mi? Bağlantı çalışmaz ve kişi projeden çıkarılır."
+    },
+    "search": "Ad veya e-posta ara",
+    "filter": {
+      "company": "Tüm firmalar",
+      "role": "Tüm roller",
+      "state": "Tüm üyeler",
+      "pending": "Davet edilen, henüz kabul etmeyen",
+      "admin": "Proje yöneticileri"
+    },
+    "bulk": {
+      "label": "Toplu işlemler",
+      "selected_one": "{{count}} üye seçildi",
+      "selected_other": "{{count}} üye seçildi",
+      "company": "Firma…",
+      "setCompany": "Firmayı ata",
+      "role": "Rol…",
+      "addRole": "Rol ekle",
+      "removeRole": "Rolü kaldır",
+      "clear": "Seçimi temizle",
+      "selectAll": "Gösterilen tüm üyeleri seç",
+      "selectOne": "{{name}} seç",
+      "selectAllText": "Gösterilenlerin Tümünü Seç"
+    },
+    "csv": {
+      "open": "CSV ile davet et",
+      "title": "CSV'den kişi davet et",
+      "hint": "Sütunlar: e-posta, ad, firma, rol. Hesabı olanlar hemen eklenir, diğerlerine davet gider. Düğmeye basana kadar hiçbir şey gönderilmez.",
+      "action_one": "{{count}} kişiyi davet et",
+      "action_other": "{{count}} kişiyi davet et"
     }
   },
   "naming": {
@@ -453,6 +559,7 @@
     }
   },
   "roles": {
+    "builtInHint": "Varsayılan roller silinemez.",
     "remove": {
       "title": "Rolü Sil",
       "confirm": "\"{{name}}\" rolü silinsin mi? Rolün klasör yetkileri de kaldırılır."
@@ -564,6 +671,10 @@
         "required": "Zorunlu (bağlı klasörlere yüklemede boş bırakılamaz)"
       },
       "renameNotice": "Ad değişince projedeki dosyalarda bu özniteliğin anahtarı da yeni adla güncellenir."
+    },
+    "freeAttributes": {
+      "label": "Serbest öznitelikler",
+      "hint": "Açıkken dosyalara tanımsız öznitelik de eklenebilir. Kapalıyken yalnız yukarıdaki tanımlı öznitelikler kabul edilir; dosyalardaki mevcut değerler korunur."
     }
   },
   "ai": {
@@ -628,7 +739,8 @@
       "counterGroupPlaceholder": "(yok)",
       "dueDaysHint": "Onaya gönderilince termin bugün + bu kadar gün olur. İş akışı yoksa gereği firması tek adımda cevaplar.",
       "options": {
-        "incoming": "Gelen Kayıt (gönderilmez, alındı olarak kaydedilir)"
+        "incoming": "Gelen Kayıt (gönderilmez, alındı olarak kaydedilir)",
+        "autoResubmit": "Otomatik Tekrar Gönder (revize edilen teknik onay hemen aynı onay akışına gider; her seferinde değiştirilebilir)"
       },
       "fieldsHeading": "Alanlar",
       "columns": {
@@ -800,7 +912,7 @@
         "copyToBase": "Alanı Eksik Dosyayı Hedef Klasörün Kendisine Kopyala (yoksa kopyalanmaz, raporlanır)"
       },
       "finalHeading": "Son Adımın Sonucu → Dosyanın Onay Durumu",
-      "finalHint": "Varsayılan: aynı kod. \"Onaylandı\" ve \"Notlu Onaylandı\" durumundaki dosyalar hedef klasöre kopyalanır.",
+      "finalHint": "Varsayılan: aynı kod. \"{{approved}}\" ve \"{{approvedWithComments}}\" durumundaki dosyalar hedef klasöre kopyalanır.",
       "finalMap": "{{outcome}} →"
     },
     "step": {
@@ -964,6 +1076,14 @@
       "title": "Firmayı Kaldır",
       "confirm": "{{name}} bu projeden kaldırılsın mı? Firma listesinde kalır.",
       "action": "Kaldır"
+    },
+    "gaps": {
+      "none": "Bu projede firma yok. Üye firmaları, görev ekipleri, izinler ve kayıt alıcıları için önce firmaları ekleyin.",
+      "withoutCode_one": "{{count}} firmanın kısa kodu yok ({{names}}): numaralarda addan üretilen kod kullanılır. Kodu Yönetim → Firmalar'dan bir yönetici verir.",
+      "withoutCode_other": "{{count}} firmanın kısa kodu yok ({{names}}): numaralarda addan üretilen kod kullanılır. Kodu Yönetim → Firmalar'dan bir yönetici verir.",
+      "membersWithoutCompany_one": "{{count}} üyenin firması seçilmemiş.",
+      "membersWithoutCompany_other": "{{count}} üyenin firması seçilmemiş.",
+      "noCodeBadge": "Kod yok"
     }
   },
   "export": {
@@ -1002,6 +1122,99 @@
       "done": "Hazır",
       "problems_one": "Hazır, {{count}} dosya eksik veya değişmiş",
       "problems_other": "Hazır, {{count}} dosya eksik veya değişmiş"
+    }
+  },
+  "menuAccess": {
+    "title": "Menü ve İzinler",
+    "help": "Projenin menüsündeki her bölüm: menüde görünsün mü, her proje rolü ve diğer üyeler için hangi düzeyde açılsın. Kısıtlama sunucuda da uygulanır; klasör ve modül izinleri geçerliliğini korur. Proje yöneticileri kısıtlanmaz.",
+    "others": "Diğer Üyeler",
+    "columns": {
+      "entry": "Bölüm",
+      "inMenu": "Menüde"
+    },
+    "inMenuOf": "{{name}} menüde görünsün",
+    "levelOf": "{{entry}}: {{role}} erişimi",
+    "levels": {
+      "edit": "Düzenleyebilir",
+      "view": "Görüntüleyebilir",
+      "none": "Erişemez"
+    },
+    "alwaysOn": "Her zaman açık (dokümanlarda klasör izinleri geçerlidir).",
+    "adminsOnly": "Yalnız proje yöneticileri görür.",
+    "integrationHint": "Bu projede kurulu değilse menüde görünmez.",
+    "alwaysShow": "Kurulu Olmasa da Göster",
+    "unsaved": "Kaydedilmemiş değişiklikler var."
+  },
+  "autoReviews": {
+    "description": "Kural, klasörlerine dosya geldiğinde bir inceleme şablonuyla inceleme başlatır: yeni dosya yükleme, yeni sürüm, klasöre kopyalama ya da taşıma. 60 saniye içinde gelen dosyalar tek inceleme olur (başlatan kişi başına bir). Forma Eşitleme ile gelen dosyalar kuralları tetiklemez.",
+    "empty": "Henüz otomatik inceleme kuralı yok.",
+    "actions": {
+      "add": "Kural Ekle",
+      "edit": "Düzenle",
+      "enable": "Aç",
+      "disable": "Kapat",
+      "delete": "Sil",
+      "test": "Dene",
+      "runs": "Son Çalışmalar",
+      "addFolder": "Seçili Klasörü Ekle",
+      "findFolders": "Bul",
+      "addFound": "{{count}} Klasörü Ekle",
+      "remove": "Çıkar"
+    },
+    "remove": {
+      "title": "Kuralı Sil",
+      "confirm": "\"{{name}}\" kuralı silinsin mi? Başlattığı incelemeler kalır."
+    },
+    "fields": {
+      "name": "Kural Adı",
+      "folders": "Klasörler",
+      "includeSubfolders": "Alt Klasörler de",
+      "events": "Olaylar",
+      "template": "İnceleme Şablonu",
+      "title": "İnceleme Başlığı",
+      "initiator": "Başlatan",
+      "enabled": "Açık"
+    },
+    "events": {
+      "upload": "Yükleme (yeni dosya)",
+      "version": "Yeni sürüm",
+      "copy": "Klasöre kopyalama",
+      "move": "Klasöre taşıma"
+    },
+    "initiator": {
+      "uploader": "Dosyayı yükleyen / kopyalayan / taşıyan kişi",
+      "owner": "Kuralın sahibi ({{name}})",
+      "ownerYou": "Kuralın sahibi (siz)"
+    },
+    "titleHelp": "Yer tutucular: {discipline}, {file}, {folder}, {date}, {count}, {rule} ve {Disiplin} gibi isimlendirme alanları. Boşsa şablonun inceleme numarası, o da yoksa kural adı.",
+    "pathHelp": "Proje kökünden yoluna göre çok sayıda klasörü birden ekleyin: * klasör adı içinde her şey, ** herhangi sayıda klasör. Örnek: **/01-Paylaşılan*/**/ARC, adı 01-Paylaşılan ile başlayan klasörlerin altındaki ARC klasörlerini seçer.",
+    "pathPlaceholder": "**/01-Paylaşılan*/**",
+    "foundFolders": "{{count}} klasör eşleşti.",
+    "noFolders": "En az bir klasör seçin.",
+    "noTemplates": "Henüz inceleme şablonu yok: önce İş Akışları altında ekleyin.",
+    "summary": "{{folders}} klasör · {{events}} · {{template}}",
+    "owner": "Sahibi: {{name}}",
+    "off": "Kapalı",
+    "lastRun": "Son çalışma {{at}}: {{status}} ({{count}} dosya)",
+    "status": {
+      "pending": "bekliyor",
+      "started": "inceleme başladı",
+      "denied": "reddedildi (yetki)",
+      "failed": "başlatılamadı",
+      "skipped": "atlandı"
+    },
+    "test": {
+      "title": "Neler Tetikler",
+      "folders": "{{count}} klasör",
+      "files": "Bu klasörlerde şu an {{count}} dosya var (herhangi birinin yeni sürümü inceleme başlatır).",
+      "sampleTitle": "İnceleme başlığı: {{title}}",
+      "noTitle": "İnceleme başlığı: şablonun numarası",
+      "none": "Klasör yok."
+    },
+    "runs": {
+      "title": "Son Çalışmalar",
+      "empty": "Kural henüz dosya almadı.",
+      "openReview": "İncelemeyi aç"
     }
   }
 }

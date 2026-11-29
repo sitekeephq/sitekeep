@@ -18,7 +18,7 @@ test("coordination routes show their tabs and deterministic empty states", async
 
   await page.getByRole("button", { name: "+ Yeni Model Seti", exact: true }).click();
   const modelSetDialog = page.getByRole("dialog", { name: "Yeni Model Seti" });
-  await expect(modelSetDialog.getByText("Projede IFC dosyası yok.")).toBeVisible();
+  await expect(modelSetDialog.getByText("Projede model dosyası yok.")).toBeVisible();
   await expect(modelSetDialog.getByRole("button", { name: "Kaydet" })).toBeDisabled();
   await modelSetDialog.getByRole("button", { name: "Vazgeç" }).click();
 

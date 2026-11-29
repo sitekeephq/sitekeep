@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import type { TodayWorkDto } from "@sitekeep/shared";
 import { useLabel } from "../../../i18n";
-import { intlLocale } from "../../../shared/lib/format";
+import { formatDay, intlLocale } from "../../../shared/lib/format";
 import { worksApi } from "../../../shared/api/api-works";
 import { useLoad } from "../../../app/context/project";
 import { WorkStatusBadge, dueClass } from "../components/work-status";
@@ -145,7 +145,7 @@ function WorkGroup({ title, items }: { title: string; items: TodayWorkDto[] }) {
                 <WorkStatusBadge w={w} />
               </td>
               <td style={{ width: 100 }} className={`small${dueClass(w)}`}>
-                {w.dueDate ?? "—"}
+                {w.dueDate ? formatDay(w.dueDate.slice(0, 10)) : "—"}
               </td>
             </tr>
           ))}

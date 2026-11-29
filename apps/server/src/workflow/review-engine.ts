@@ -4,7 +4,7 @@ import { audit } from "../core/platform/audit.js";
 import { badRequest, conflict, forbidden, notFound } from "../core/platform/http.js";
 import type { ProjectAccess } from "../core/security/access.js";
 import type { Db } from "../db/index.js";
-import { DEFAULT_LANGUAGE, intlLocale, msg, tFor } from "../i18n/index.js";
+import { DEFAULT_LANGUAGE, dateParam, intlLocale, msg, tFor } from "../i18n/index.js";
 import {
   attributeDefinitions,
   files,
@@ -525,7 +525,7 @@ export async function notifyStepAssignees(db: Db, review: ReviewRow, instance: I
     kind: "review.assigned",
     title: msg("workflow:notifications.stepAssigned", { review: reviewLabel(review), step: step.name }),
     body: instance.stepDueAt
-      ? msg("workflow:notifications.due", { date: instance.stepDueAt.toLocaleDateString(intlLocale(DEFAULT_LANGUAGE)) })
+      ? msg("workflow:notifications.due", { date: dateParam(instance.stepDueAt) })
       : null,
     link: reviewLink(review.projectId, review.id),
     due: instance.stepDueAt,

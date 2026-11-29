@@ -19,6 +19,8 @@
     "connectionDisabled": "This connection was turned off in the Privacy Centre ({{purpose}}, {{host}}). It can be turned on under Administration → Privacy Centre → External Connections."
   },
   "data": {
+    "localDiskKind": "Local disk",
+    "objectStorageKind": "Object storage",
     "localDisk": "Local disk: {{root}}",
     "configuredStorage": "Configured storage",
     "objectStorage": "Object storage (the operator's bucket): {{location}}",
@@ -69,7 +71,15 @@
     "oidcProviderOff": "Provider turned off under Sign-in Security",
     "updates": "Update Check",
     "updatesSends": "Asks GitHub once a day for the number of the latest release; nothing about this installation is sent (no installation id, no counts)",
-    "updatesNotUsed": "Not used: the automatic update check is off (an administrator can still press \"Check for updates\")"
+    "updatesNotUsed": "Not used: the automatic update check is off (an administrator can still press \"Check for updates\")",
+    "bridges": "Bridges Between Projects",
+    "bridgesNotes": "A folder or an issue of one project is shown read-only in another. Made by someone who administers both projects, revocable from either side; every step and download is audited.",
+    "odata": "Data Connector (OData, Power BI and Excel)",
+    "odataNotes": "Read-only. Clients connect with a personal API key and read only the projects, documents and issues the key's owner can see. Every read is written to the audit log.",
+    "share": "External Document Links",
+    "shareLinks_one": "{{count}} link open",
+    "shareLinks_other": "{{count}} links open",
+    "shareManaged": "Switch under Administration. Links carry random tokens (stored hashed), expire and can be revoked; downloads are in the audit log"
   },
   "csv": {
     "fileName": "outbound-connection-log.csv",

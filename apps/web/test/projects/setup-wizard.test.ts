@@ -15,7 +15,8 @@ import {
   withTemplate,
   type SetupDraft,
 } from "../../src/features/projects/setup/draft";
-import { SETUP_STEPS, firstBlockedStep, stepProblems } from "../../src/features/projects/setup/steps";
+import { SETUP_STEPS, firstBlockedStep, moduleStepKey, stepProblems, wizardSteps } from "../../src/features/projects/setup/steps";
+import { expandProjectTemplate, setupFolderStates } from "@sitekeep/shared";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const template = localizeTemplate(
@@ -105,6 +106,31 @@ describe("set-up wizard steps", () => {
     expect(firstBlockedStep(bad, template, "en")).toBe(2);
     expect(problems("summary", bad)).toEqual(['"40-ARCHIVED" carries an ISO 19650 state or generated folders and cannot be left out.']);
     expect(firstBlockedStep(draft(), template, "en")).toBeNull();
+  });
+});
+
+describe("module steps (SDK 0.23.0)", () => {
+  it("puts the offered module steps before the summary; without modules the core's eleven steps", () => {
+    expect(wizardSteps([])).toEqual([...SETUP_STEPS]);
+    const steps = wizardSteps(["connect.autodesk"]);
+    expect(steps.at(-2)).toBe(moduleStepKey("connect.autodesk"));
+    expect(steps.at(-1)).toBe("summary");
+    expect(steps.indexOf("rules")).toBe(SETUP_STEPS.indexOf("rules"));
+  });
+
+  it("sends the values of offered steps only", () => {
+    const d = draft({ extensions: { "connect.autodesk": { hubId: "b.1" }, "gone.step": { x: 1 }, "empty.step": null } });
+    expect(toRequest(d, template, ["connect.autodesk", "empty.step"]).extensions).toEqual({ "connect.autodesk": { hubId: "b.1" } });
+    expect(toRequest(d, template).extensions).toBeUndefined();
+  });
+
+  it("lists the project's real folders with their inherited ISO 19650 state", () => {
+    const list = setupFolderStates(expandProjectTemplate(template, {}, "en").folders);
+    const shared = list.find((f) => f.state === "shared")!;
+    expect(shared).toBeTruthy();
+    expect(list.filter((f) => f.path.startsWith(`${shared.path}/`)).every((f) => f.state === "shared")).toBe(true);
+    expect(list.some((f) => f.state === "published")).toBe(true);
+    expect(list.some((f) => f.state === "wip")).toBe(true);
   });
 });
 

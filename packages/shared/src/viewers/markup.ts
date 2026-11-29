@@ -16,9 +16,72 @@ export type MarkupShape =
   | (ShapeBase & { type: "rect"; from: PdfPoint; to: PdfPoint })
   | (ShapeBase & { type: "cloud"; from: PdfPoint; to: PdfPoint })
   | (ShapeBase & { type: "arrow"; from: PdfPoint; to: PdfPoint })
-  | (ShapeBase & { type: "text"; at: PdfPoint; text: string; size: number });
+  | (ShapeBase & { type: "text"; at: PdfPoint; text: string; size: number })
+  /** A pin at a point: where an issue sits on the sheet. */
+  | (ShapeBase & { type: "pin"; at: PdfPoint })
+  /** Highlighter: a wide, see-through freehand stroke. */
+  | (ShapeBase & { type: "highlight"; points: PdfPoint[] })
+  /** Polyline (open) or polygon (`closed`), drawn point by point. */
+  | (ShapeBase & { type: "polyline"; points: PdfPoint[]; closed?: boolean })
+  /** A stamp: a framed word ("Onaylandı" …) with who stamped it and when. */
+  | (ShapeBase & { type: "stamp"; at: PdfPoint; stamp: MarkupStamp; note: string; size: number })
+  /** Measurement: two points = distance, more = path length, `area` = closed polygon area. */
+  | (ShapeBase & { type: "measure"; points: PdfPoint[]; area?: boolean })
+  /**
+   * Page scale (calibration). Two points and their real length, or a drawing scale 1:`ratio`
+   * without points. The newest scale markup on a page sets the scale of its measurements.
+   */
+  | (ShapeBase & { type: "scale"; metresPerUnit: number; from?: PdfPoint; to?: PdfPoint; ratio?: number });
 
 export type MarkupShapeType = MarkupShape["type"];
+
+export const MARKUP_STAMPS = ["approved", "approved_with_comments", "rejected", "reviewed", "for_information", "void"] as const;
+export type MarkupStamp = (typeof MARKUP_STAMPS)[number];
+
+/** Metres in one PDF point on paper (1/72 inch). */
+export const METRES_PER_PDF_POINT = 0.0254 / 72;
+
+/** Metres per PDF point for a drawing scale 1:`ratio` (paper size as printed). */
+export function metresPerUnitForRatio(ratio: number): number {
+  return METRES_PER_PDF_POINT * ratio;
+}
+
+/** Metres per PDF point from a calibration line of `realMetres`. Null for a zero-length line. */
+export function metresPerUnitFromLine(from: PdfPoint, to: PdfPoint, realMetres: number): number | null {
+  const d = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  return d > 0 && realMetres > 0 ? realMetres / d : null;
+}
+
+/** Scale of a page: the newest scale shape among the given markups (ordered oldest first). */
+export function pageScale(markups: readonly { shapes: readonly MarkupShape[] }[]): Extract<MarkupShape, { type: "scale" }> | null {
+  let found: Extract<MarkupShape, { type: "scale" }> | null = null;
+  for (const m of markups) for (const s of m.shapes) if (s.type === "scale") found = s;
+  return found;
+}
+
+/**
+ * Value of a measurement: metres (length) or square metres (area) with a scale; without one, the
+ * size on paper in millimetres (length) or square millimetres (area).
+ */
+export function measureValue(
+  shape: Extract<MarkupShape, { type: "measure" }>,
+  metresPerUnit: number | null,
+): { value: number; unit: "m" | "m2" | "mm" | "mm2" } {
+  const pts = shape.points;
+  if (shape.area) {
+    let s = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i]!;
+      const b = pts[(i + 1) % pts.length]!;
+      s += a[0] * b[1] - b[0] * a[1];
+    }
+    const units2 = Math.abs(s) / 2;
+    return metresPerUnit ? { value: units2 * metresPerUnit ** 2, unit: "m2" } : { value: units2 * (METRES_PER_PDF_POINT * 1000) ** 2, unit: "mm2" };
+  }
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+  return metresPerUnit ? { value: len * metresPerUnit, unit: "m" } : { value: len * METRES_PER_PDF_POINT * 1000, unit: "mm" };
+}
 
 export interface MarkupDto {
   id: string;

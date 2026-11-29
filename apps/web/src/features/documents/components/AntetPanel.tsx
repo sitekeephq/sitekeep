@@ -91,7 +91,13 @@ export function AntetPanel({
   }
 
   if (error) return <p className="error small">{t("upload.suggestion.error", { error })}</p>;
-  if (!data) return null;
+  if (!data)
+    return (
+      <div className="drawer-skeleton" role="status" aria-busy="true" aria-label={t("common:status.loading")} data-testid="antet-skeleton">
+        <div className="skeleton" style={{ height: 18, width: "40%" }} />
+        <div className="skeleton" style={{ height: 64 }} />
+      </div>
+    );
   const suggestion = aiSuggestion ?? data.suggestion;
   const antet = data.antet;
   const attrUpdates = Object.fromEntries(

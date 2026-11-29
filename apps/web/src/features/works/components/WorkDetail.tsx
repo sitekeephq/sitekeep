@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   fieldValueLabel,
+  workPeople,
+  type MemberDto,
   type CompanyDto,
   type DeliveryStatus,
   type WorkDetailDto,
@@ -10,7 +12,7 @@ import {
   type WorkLinkDto,
   type WorkTypeDto,
 } from "@sitekeep/shared";
-import { api, formatDate, formatDay } from "../../../shared/api/api";
+import { api, formatDate, formatDay, formatNumber } from "../../../shared/api/api";
 import { worksApi } from "../../../shared/api/api-works";
 import { i18n, label, labelEntries, useLabel } from "../../../i18n";
 import { useLoad, useProject, useRevealOnNarrow } from "../../../app/context/project";
@@ -18,7 +20,9 @@ import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
 import { BuildPanel } from "./WorksBuild";
 import { LetterPanel } from "./WorksLetter";
 import { WorkStatusBadge } from "./work-status";
+import { MemberChips } from "./CreateWorkDialog";
 import { EditDialog, FilePickerDialog, LinkPickerDialog, SendDialog } from "./WorkDialogs";
+import { WorkExternalSends } from "./WorkExternalSends";
 
 export function WorkDetail({
   workId,
@@ -159,11 +163,12 @@ export function WorkDetail({
             </td>
           </tr>
           {type.fields.map((f) =>
-            w.fields[f.key] !== undefined && w.fields[f.key] !== "" ? (
+            // An RFI shows its question, proposed solution and official answer in the panel above.
+            w.build?.category === "rfi" && ["soru", "onerilen_cozum", "resmi_cevap"].includes(f.key) ? null : w.fields[f.key] !== undefined && w.fields[f.key] !== "" ? (
               <tr key={f.key}>
                 <td>{f.label}</td>
                 <td style={{ whiteSpace: "pre-wrap" }}>
-                  {typeof w.fields[f.key] === "boolean" ? (w.fields[f.key] ? t("common:actions.yes") : t("common:actions.no")) : fieldValueLabel(f, String(w.fields[f.key]))}
+                  {typeof w.fields[f.key] === "boolean" ? (w.fields[f.key] ? t("common:actions.yes") : t("common:actions.no")) : f.type === "date" && /^\d{4}-\d{2}-\d{2}/.test(String(w.fields[f.key])) ? formatDay(String(w.fields[f.key]).slice(0, 10)) : f.type === "number" && Number.isFinite(Number(w.fields[f.key])) ? formatNumber(Number(w.fields[f.key])) : fieldValueLabel(f, String(w.fields[f.key]))}
                 </td>
               </tr>
             ) : null,
@@ -215,6 +220,11 @@ export function WorkDetail({
           ))}
         </div>
       )}
+
+      {(w.category === "rfi" || w.category === "submittal") && (
+        <PeopleBox w={w} members={members ?? []} onSaved={(p) => { setData({ ...w, data: { ...w.data, ...p } }); onChanged(); }} />
+      )}
+      {w.category === "transmittal" && <WorkExternalSends projectId={project.id} workId={w.id} />}
 
       <div className="row" style={{ marginTop: 16 }}>
         <h3 style={{ margin: 0 }}>{t("common:fields.attachments")}</h3>
@@ -424,7 +434,7 @@ function LinkRow({ w, l, onRemove, onSigned }: { w: WorkDetailDto; l: WorkLinkDt
           {l.role === "kapak" && w.category === "correspondence" ? t("detail.links.officialLetterPdf") : label("workLinkRole", l.role)}
           {l.kind === "file_version" && ` · V${l.target.version}`}
           {l.target.revision && ` · Rev ${l.target.revision}`}
-          {l.target.status && ` · ${l.target.status}`}
+          {l.target.status && ` · ${l.kind === "issue" ? label("issueStatus", l.target.status) : l.target.status}`}
           {l.meta.reply && ` · ${t("detail.links.reply")}`}
           {l.meta.signed && ` · ${t("detail.links.signedPdf")}`}
         </div>
@@ -516,5 +526,57 @@ function Thread({ workId, count }: { workId: string; count?: number }) {
           </div>
         ))}
     </div>
+  );
+}
+
+/** Co-reviewers (advise with comments) and watchers (follow and are notified) of an RFI or submittal. */
+function PeopleBox({ w, members, onSaved }: { w: WorkDetailDto; members: MemberDto[]; onSaved(p: { coReviewerIds: string[]; watcherIds: string[] }): void }) {
+  const { t } = useTranslation(["works", "common"]);
+  const project = useProject();
+  const people = workPeople(w.data);
+  const [editing, setEditing] = useState(false);
+  const [co, setCo] = useState(people.coReviewerIds);
+  const [watch, setWatch] = useState(people.watcherIds);
+  const [msg, setMsg] = useState<string | null>(null);
+  const names = (ids: string[]) => ids.map((id) => members.find((m) => m.userId === id)?.name ?? "?").join(", ") || "—";
+  async function save() {
+    setMsg(null);
+    try {
+      const r = await worksApi.setPeople(project.id, w.id, { coReviewerIds: co, watcherIds: watch });
+      onSaved(r);
+      setEditing(false);
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+  return (
+    <section style={{ marginTop: 16 }} aria-label={t("detail.people.title")}>
+      <div className="row">
+        <h3 style={{ margin: 0 }}>{t("detail.people.title")}</h3>
+        <div className="spacer" />
+        {w.canEdit && !editing && (
+          <button className="small" onClick={() => { setCo(people.coReviewerIds); setWatch(people.watcherIds); setEditing(true); }}>
+            {t("common:actions.edit")}
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <>
+          <label>{t("createWork.fields.coReviewers")}</label>
+          <MemberChips members={members} value={co} onChange={setCo} exclude={watch} />
+          <label>{t("createWork.fields.watchers")}</label>
+          <MemberChips members={members} value={watch} onChange={setWatch} exclude={co} />
+          {msg && <p className="error">{msg}</p>}
+          <div className="dialog-actions">
+            <button onClick={() => setEditing(false)}>{t("common:actions.cancel")}</button>
+            <button className="primary" onClick={() => void save()}>{t("common:actions.save")}</button>
+          </div>
+        </>
+      ) : (
+        <p className="small">
+          <strong>{t("createWork.fields.coReviewers")}:</strong> {names(people.coReviewerIds)} · <strong>{t("createWork.fields.watchers")}:</strong> {names(people.watcherIds)}
+        </p>
+      )}
+    </section>
   );
 }

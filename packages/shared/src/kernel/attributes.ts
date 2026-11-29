@@ -100,6 +100,26 @@ export function validateAttributes(
   return errors;
 }
 
+/**
+ * Keys without a definition, when the project turned free-form attributes off
+ * (ProjectSettings.documents.freeAttributes = false). Keys in `keep` (already on the file, or
+ * the legacy ISO 19650 code names older clients send) and empty values (removals) pass.
+ */
+export function undefinedAttributeErrors(
+  defs: readonly AttributeDefinition[],
+  values: Readonly<Record<string, string>>,
+  options: { keep?: (key: string) => boolean; lang?: string } = {},
+): AttributeError[] {
+  const lang = options.lang ?? SHARED_DEFAULT_LANGUAGE;
+  const known = new Set(defs.map((d) => d.name));
+  const errors: AttributeError[] = [];
+  for (const [key, value] of Object.entries(values)) {
+    if (known.has(key) || !String(value ?? "").trim() || options.keep?.(key)) continue;
+    errors.push({ name: key, message: sharedText(lang, "attributes.notDefined", { name: key }) });
+  }
+  return errors;
+}
+
 /** Problems in a definition itself (empty name, list without options, duplicate options). */
 export function checkAttributeDefinition(def: AttributeDefinition, lang: string = SHARED_DEFAULT_LANGUAGE): string[] {
   const problems: string[] = [];

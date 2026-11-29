@@ -23,9 +23,17 @@
     "forma": "Forma Sync",
     "license": "Licence",
     "security": "Sign-in Security",
-    "securityLog": "Security Log"
+    "securityLog": "Security Log",
+    "projects": "Projects",
+    "smtp": "E-mail (SMTP)"
   },
   "users": {
+    "companyOf": "Company of {{name}}",
+    "pendingHint": "The invitation has not been accepted yet; available once accepted.",
+    "companyChange": {
+      "title": "Change company",
+      "message": "{{name}}'s company will be changed to \"{{company}}\". What they see in projects is affected. Continue?"
+    },
     "title": "Users",
     "actions": {
       "add": "+ User",
@@ -35,10 +43,13 @@
       "endSessions": "Sign Out Everywhere",
       "resetTwoFactor": "Reset Two-Factor",
       "makeAuditor": "Make Auditor",
-      "revokeAuditor": "Remove Auditor Rights"
+      "revokeAuditor": "Remove Auditor Rights",
+      "exportCsv": "Export CSV",
+      "importCsv": "Import CSV"
     },
     "columns": {
-      "systemAdmin": "System Administrator"
+      "systemAdmin": "System Administrator",
+      "lastLogin": "Last sign-in"
     },
     "passwordPrompt": "New password for {{name}} (at least 10 characters).",
     "pending": "Invited",
@@ -80,7 +91,25 @@
     "endSessionsConfirm": "All browser sessions of {{name}} end. Their API access tokens keep working.",
     "resetTwoFactorConfirm": "Two-factor authentication of {{name}} is removed and their sessions end. Where it is required, they set it up again at their next sign-in. This is recorded in the audit log.",
     "auditorBadge": "Auditor",
-    "auditorHelp": "Read-only auditor: security log, Privacy Centre and every project's audit log; no changes, no files."
+    "auditorHelp": "Read-only auditor: security log, Privacy Centre and every project's audit log; no changes, no files.",
+    "search": "Search name or e-mail",
+    "neverSignedIn": "Never",
+    "filter": {
+      "label": "Filter",
+      "company": "All firms",
+      "all": "Everyone",
+      "admin": "Administrators",
+      "auditor": "Auditors",
+      "pending": "Invited",
+      "twoFactor": "Two-factor on",
+      "neverSignedIn": "Never signed in"
+    },
+    "csv": {
+      "title": "Create users from CSV",
+      "hint": "Columns: e-mail, name, firm, password. The password is temporary; the person must change it at first sign-in. Nothing is created until you press the button.",
+      "action_one": "Create {{count}} user",
+      "action_other": "Create {{count}} users"
+    }
   },
   "companies": {
     "title": "Companies",
@@ -89,14 +118,8 @@
       "shortCode": "Short Code",
       "address": "Address",
       "people": "People",
-      "projects": "Projects"
-    },
-    "fields": {
-      "addressOf": "{{name}} Address",
-      "emailOf": "{{name}} E-mail"
-    },
-    "aria": {
-      "shortCode": "{{name}} short code"
+      "projects": "Projects",
+      "actions": "Actions"
     },
     "placeholder": {
       "name": "Company name",
@@ -106,6 +129,19 @@
       "label": "Project",
       "all": "All Companies",
       "none": "On no project"
+    },
+    "edit": {
+      "title": "Edit company: {{name}}",
+      "label": "Edit {{name}}",
+      "name": "Company name",
+      "codeHelp": "2–8 capital letters or digits. Used in numbers ({Gönderen}, {Alıcı}); left empty, a code is made from the name."
+    },
+    "gaps": {
+      "noCodeBadge": "No code",
+      "withoutCode_one": "{{count}} company has no short code ({{names}}). Numbers use a code made from its name; give it a code with Edit.",
+      "withoutCode_other": "{{count}} companies have no short code ({{names}}). Numbers use a code made from their names; give them a code with Edit.",
+      "peopleWithoutCompany_one": "{{count}} active user has no company and cannot be picked by company as an issue, RFI or letter recipient.",
+      "peopleWithoutCompany_other": "{{count}} active users have no company and cannot be picked by company as issue, RFI or letter recipients."
     }
   },
   "googleDomain": {
@@ -168,9 +204,9 @@
     "tierWithMax": "{{tier}} (≤ {{max}})",
     "tierUnbounded": "{{tier}} (500+)",
     "tierBelow": "below the smallest tier",
-    "summary": "Server: {{tier}} · {{registered}} registered, {{active}} active users (30 days).",
+    "summary": "Server: {{tier}} · {{registered}} active accounts now, {{active}} people signed in in the last 30 days.",
     "lastTest": "Last test {{date}} · {{mode}}.",
-    "lastTestWithResult": "Last test {{date}} · {{mode}} · ~{{concurrent}} concurrent / ~{{registered}} registered.",
+    "lastTestWithResult": "Last test {{date}} · {{mode}} · this server carries ~{{concurrent}} concurrent / ~{{registered}} registered users.",
     "noTest": "No capacity test has been run yet.",
     "actions": {
       "watchTest": "Watch Test",
@@ -200,7 +236,7 @@
     },
     "run": {
       "progressLabel": "Test progress",
-      "result": "~{{concurrent}} concurrent · ~{{registered}} registered users",
+      "result": "Capacity: ~{{concurrent}} concurrent · ~{{registered}} registered users",
       "stopReason": "Stop reason: {{reason}}.",
       "noLimit": "No limit was exceeded up to the top step.",
       "firstStepOver": "Even the first step was over the limit: {{reason}}.",
@@ -274,7 +310,7 @@
       "columns": {
         "test": "Test"
       },
-      "result": "~{{concurrent}} concurrent / ~{{registered}} registered",
+      "result": "Capacity ~{{concurrent}} concurrent / ~{{registered}} registered",
       "footnote": "Tests are deleted when the server restarts; a permanent report history will come in a later step."
     }
   },
@@ -303,13 +339,12 @@
       "hours": "{{n}} h",
       "hoursMinutes": "{{h}} h {{m}} min"
     },
-    "checked": "Last check {{time}}. Automatic backup is running; no Grafana or SSH needed.",
+    "checked": "Last check {{time}}. No Grafana or SSH needed.",
     "health": {
       "title": "Health",
       "app": "Application",
-      "appDetail": "version {{version}} · {{node}} · up {{uptime}}",
+      "appDetail": "{{version}} · {{node}} · up {{uptime}}",
       "database": "Database",
-      "databaseDetail": "{{kind}} · {{size}}",
       "databaseDown": "cannot connect",
       "licence": "Licence",
       "daysLeft_one": "{{count}} day left",
@@ -393,7 +428,9 @@
         "taken": "Taken"
       },
       "minutes": "{{n}} min",
-      "deleteConfirm": "Delete the backup of {{date}}? This cannot be undone."
+      "deleteConfirm": "Delete the backup of {{date}}? This cannot be undone.",
+      "summaryOn": "Automatic backup is scheduled.",
+      "summaryOff": "Automatic backup is not scheduled."
     },
     "maintenance": {
       "title": "Maintenance",
@@ -651,6 +688,11 @@
       "noVersion": "No text saved yet.",
       "newVersion": "Saving the changed text makes a new version. Its text is written to the audit log.",
       "newVersionReask": "Saving the changed text makes a new version; everyone accepts it again at their next sign-in. Its text is written to the audit log."
+    },
+    "offline": {
+      "title": "Offline Mode",
+      "description": "Phones and tablets can install SiteKeep as an app. Without a connection, the pages a user already opened stay readable, and new issues, issue changes and form entries are kept on the device and sent when the connection returns. What is kept belongs to the signed-in user only and is deleted on sign-out. Turned off, browsers remove the app files, the kept pages and anything waiting.",
+      "enabled": "Allow Offline Use"
     }
   },
   "ai": {
@@ -1025,7 +1067,16 @@
   "invitations": {
     "title": "Invitations",
     "description": "People without an account can be invited to a project by e-mail (Project Settings → Members and the set-up wizard). System administrators can always invite. Off by default: project administrators can only add people who already have an account.",
-    "projectAdmins": "Project Administrators May Invite People Without an Account"
+    "projectAdmins": "Project Administrators May Invite People Without an Account",
+    "pickerScope": {
+      "title": "People to pick when adding members",
+      "help": "Whom project administrators see in Project Settings → Members → Add Member. Anyone else is added by the exact e-mail address. System administrators always see everyone.",
+      "options": {
+        "company": "Only people of their own company (recommended)",
+        "projects": "Their own company and the members of the projects they administer",
+        "everyone": "Everyone on the server (names and e-mails are shown)"
+      }
+    }
   },
   "security": {
     "title": "Sign-in Security",
@@ -1282,6 +1333,134 @@
       "compose": "Docker Compose: set the new version in .env, then",
       "docs": "guide",
       "backup": "Take a backup before updating; database migrations run automatically at startup."
+    },
+    "release": "Version {{version}}",
+    "developmentCommit": "Development build ({{commit}})"
+  },
+  "projects": {
+    "title": "Projects",
+    "help": "Every project on this server. Archived projects are read-only and hidden from the normal project list; they can be restored at any time.",
+    "searchPlaceholder": "Search by code or name",
+    "searchLabel": "Search projects",
+    "statusLabel": "Show",
+    "status": {
+      "active": "Active",
+      "archived": "Archived",
+      "all": "All",
+      "closed": "Closed"
+    },
+    "columns": {
+      "project": "Project",
+      "status": "Status",
+      "members": "Members",
+      "created": "Created",
+      "actions": "Actions"
+    },
+    "empty": "No projects found.",
+    "archive": {
+      "title": "Archive Project",
+      "message": "Archive \"{{name}}\"? It becomes read-only and disappears from the project list. Nothing is deleted, and you can restore it here.",
+      "action": "Archive",
+      "label": "Archive {{name}}"
+    },
+    "unarchive": {
+      "title": "Restore Project",
+      "message": "Restore \"{{name}}\"? It returns to the project list and can be edited again.",
+      "action": "Restore",
+      "label": "Restore {{name}}"
     }
+  },
+  "templates": {
+    "title": "Project Template Library",
+    "help": "Templates of your company. Save a project's structure (folders, naming, roles, settings; no files or records) and start new projects from it in New Project.",
+    "columns": {
+      "name": "Template",
+      "source": "Saved from",
+      "contents": "Contents",
+      "created": "Created"
+    },
+    "counts": "{{folders}} folders, {{workflows}} workflows",
+    "empty": "No templates yet. Save a project as a template.",
+    "save": {
+      "open": "Save a Project as Template",
+      "title": "Save Project as Template",
+      "hint": "The template keeps the structure only: folders and permissions, naming, attributes, roles, workflows and settings.",
+      "project": "Project",
+      "chooseProject": "Choose a project",
+      "name": "Template name",
+      "description": "Description",
+      "noFiles": "Files, records and people of {{code}} are not saved."
+    },
+    "edit": {
+      "title": "Edit Template",
+      "label": "Edit {{name}}"
+    },
+    "delete": {
+      "title": "Delete Template",
+      "message": "Delete the template \"{{name}}\"? Projects already created from it are not affected.",
+      "label": "Delete {{name}}"
+    }
+  },
+  "smtp": {
+    "title": "E-mail (SMTP)",
+    "intro": "The server sends invitations, security alerts, official letters and workflow e-mails through this mail server. A change applies at once; no restart is needed. The on/off switch is the \"SMTP\" connection in the Privacy Centre.",
+    "source": {
+      "fromEnv": "From environment",
+      "fromSettings": "Set here",
+      "none": "Not configured"
+    },
+    "lockedNotice": "These settings come from the environment (<code>CDE_SMTP_URL</code>, <code>CDE_SMTP_FROM</code>) and take precedence. Remove the variables on the server to edit them here.",
+    "privacyOff": "The SMTP connection is switched off in the <link>Privacy Centre</link>: no e-mail is sent.",
+    "fields": {
+      "host": "Server",
+      "port": "Port",
+      "security": "Security",
+      "auth": "Authentication",
+      "user": "User name",
+      "password": "Password",
+      "fromName": "Sender name",
+      "fromAddress": "Sender address",
+      "replyTo": "Reply-To (optional)"
+    },
+    "security": {
+      "none": "None",
+      "starttls": "STARTTLS",
+      "ssl": "SSL/TLS"
+    },
+    "auth": {
+      "none": "None",
+      "password": "User name and password"
+    },
+    "passwordStored": "A password is saved and is not shown.",
+    "passwordRemoved": "The password will be removed when you save.",
+    "replyToPlaceholder": "Same as the sender",
+    "actions": {
+      "changePassword": "Change",
+      "removePassword": "Remove"
+    },
+    "saved": "Saved. The new settings are in use.",
+    "test": {
+      "title": "Send a test e-mail",
+      "help": "Sends one e-mail with the values above (a typed password is used even before saving) to this address only.",
+      "helpLocked": "Sends one e-mail with the environment settings to this address only.",
+      "placeholder": "you@example.com",
+      "send": "Send test e-mail",
+      "sending": "Sending…",
+      "ok": "The test e-mail was sent to {{to}}.",
+      "failed": "The test e-mail could not be sent: {{error}}"
+    },
+    "placeholder": {
+      "host": "smtp.example.com",
+      "fromName": "SiteKeep",
+      "fromAddress": "sitekeep@example.com"
+    }
+  },
+  "sharing": {
+    "title": "External document links",
+    "description": "People without an account can download files with a link that expires. Links carry a random key (only its fingerprint is stored), can have a password and can be revoked; every download is written to the audit log. Switch off to stop all external links; links already sent then stop working.",
+    "enabled": "Allow External Links and Transmittals by Link",
+    "maxDays": "Longest validity of a link:",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days"
   }
 }

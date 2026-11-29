@@ -110,9 +110,14 @@ describe("workflow e-mail", () => {
   it("maps the notification kinds to the preference types", () => {
     expect(mailTypeOf("review.assigned")).toBe("assigned");
     expect(mailTypeOf("work.sent")).toBe("assigned");
+    expect(mailTypeOf("form.assigned")).toBe("assigned");
+    expect(mailTypeOf("form.due_soon")).toBe("due_soon");
+    expect(mailTypeOf("form.overdue")).toBe("overdue");
     expect(mailTypeOf("review.overdue")).toBe("overdue");
     expect(mailTypeOf("work.due_soon")).toBe("due_soon");
     expect(mailTypeOf("review.completed")).toBe("outcome");
+    // Meeting minutes published to the participants (Manage, #207).
+    expect(mailTypeOf("meeting.minutes")).toBe("outcome");
     expect(mailTypeOf("review.step_completed")).toBeNull();
   });
 

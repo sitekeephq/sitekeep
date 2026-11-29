@@ -29,7 +29,8 @@ import {
 import { FolderTree, type ProjectAccess } from "../core/security/access.js";
 import { audit } from "../core/platform/audit.js";
 import type { Db } from "../db/index.js";
-import { fileVersions, files, issueComments, issueRelatedTopics, issueViewpoints, issues, projectMembers, users } from "../db/schema.js";
+import { fileVersions, files, issueComments, issueRelatedTopics, issueViewpoints, issues, locationLinks, projectMembers, users } from "../db/schema.js";
+import { locationMatcher, locationTexts } from "./location-match.js";
 import { guidFrom, readMarkup, readProject, readVersion, readVisinfo, type ParsedMarkup } from "./bcf-xml.js";
 import { sanitizeSnapshot, toDataUrl, type CleanImage } from "./image.js";
 import { primaryViewpointGuid } from "./topics.js";
@@ -427,6 +428,8 @@ export async function commitImport(
   const existing = await existingByGuid(db, a.project.id, pkg.topics.map((t) => t.markup.topic.guid));
   const only = mapping.topics?.length ? new Set(mapping.topics.map((g) => g.toLowerCase())) : null;
   const overwrite = mapping.conflicts === "overwrite";
+  const places = await locationMatcher(db, a.project.id);
+  let located = 0;
 
   const userFor = (email: string | null | undefined): string | null => {
     const k = emailKey(email);
@@ -605,6 +608,19 @@ export async function commitImport(
         addedComments++;
       }
 
+      // Location from the labels (#206): only while the issue has none, only an unambiguous match.
+      if ((!e || writeFields) && !places.empty) {
+        const locationId = places.match(locationTexts(fields));
+        if (locationId) {
+          const added = await tx
+            .insert(locationLinks)
+            .values({ projectId: a.project.id, kind: "issue", targetId: issueId, locationId, createdBy: a.user.id })
+            .onConflictDoNothing()
+            .returning({ id: locationLinks.id });
+          located += added.length;
+        }
+      }
+
       const relatedGuids = tp.related_topics.map((r) => r.related_topic_guid).filter((g) => g !== tp.guid);
       if (relatedGuids.length) {
         await tx
@@ -648,7 +664,7 @@ export async function commitImport(
     action: "issue.bcf_imported",
     targetType: "project",
     targetId: a.project.id,
-    details: { fileName, version: pkg.version, created: result.created, updated: result.updated, unchanged: result.unchanged, skipped: result.skipped, comments: result.comments, viewpoints: result.viewpoints },
+    details: { fileName, version: pkg.version, created: result.created, updated: result.updated, unchanged: result.unchanged, skipped: result.skipped, comments: result.comments, viewpoints: result.viewpoints, locations: located },
   });
   return result;
 }

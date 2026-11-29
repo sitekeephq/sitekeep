@@ -57,6 +57,7 @@ the [developer MCP guide](onboarding/DEVELOPER_MCP.md) and
 - [Invitations](features/INVITATIONS.md)
 - [Workflow e-mail](features/WORKFLOW_EMAIL.md)
 - [Approval delegation (vekâlet)](features/DELEGATION.md)
+- [Folder naming mode and automatic review rules](features/AUTO_REVIEWS.md)
 - [Companies](features/COMPANIES.md)
 - [Document search](features/DOCUMENT_SEARCH.md)
 - [Parameter Change](features/PARAMETER_CHANGE.md)

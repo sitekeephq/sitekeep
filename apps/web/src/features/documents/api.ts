@@ -1,4 +1,6 @@
 import type {
+  QuickFileDto,
+  QuickFileList,
   AttributeDefinition,
   CdeCodeWarningDto,
   AttributeDefinitionDto,
@@ -9,11 +11,14 @@ import type {
   EffectiveAttributeDto,
   FileDto,
   FileVersionDto,
+  DocumentsViewPrefs,
   FolderDto,
+  FolderSearchHitDto,
   FolderSettingsDto,
   GrantDto,
   NamingResult,
   NamingStandard,
+  SearchNameFieldsDto,
   SearchResultDto,
   SubjectType,
   PermissionLevel,
@@ -75,6 +80,21 @@ export interface DocumentCodeConflict {
   existingPath: string;
   existingFileId: string | null;
 }
+/** One file of the pre-upload preview (POST …/upload-preview). */
+export interface UploadPreviewRow {
+  dir: string[];
+  name: string;
+  /** The sub-folder does not exist yet: it is created on upload. */
+  newFolder: boolean;
+  nameErrors: string[];
+  invalidName: boolean;
+  /** The file exists in the target folder: it becomes this version. */
+  nextVersion: number | null;
+  requiredAttributes: string[];
+  /** Required attributes the existing file does not have yet (all of them for a new file). */
+  missingRequired: string[];
+}
+
 export interface UploadResult {
   standard: string | null;
   /**
@@ -113,6 +133,13 @@ export const documentsApi = {
       { signal },
     );
   },
+  folderSearch: (projectId: string, q: string, opts: { upload?: boolean; limit?: number } = {}, signal?: AbortSignal) =>
+    get<{ folders: FolderSearchHitDto[]; total: number }>(
+      `/projects/${projectId}/folders/search?q=${encodeURIComponent(q)}${opts.upload ? "&upload=1" : ""}${opts.limit ? `&limit=${opts.limit}` : ""}`,
+      { signal },
+    ),
+  viewPrefs: (signal?: AbortSignal) => get<DocumentsViewPrefs>("/me/documents-view", { signal }),
+  saveViewPrefs: (prefs: DocumentsViewPrefs) => put<DocumentsViewPrefs>("/me/documents-view", prefs),
   materializeFolder: (projectId: string, folderId: string, path: string[]) =>
     post<{ folder: FolderDto; created: string[] }>(`/projects/${projectId}/folders/${folderId}/materialize`, { path }),
   createFolder: (projectId: string, parentId: string, name: string) =>
@@ -120,7 +147,7 @@ export const documentsApi = {
   updateFolder: (
     projectId: string,
     folderId: string,
-    input: Partial<Pick<FolderDto, "name" | "description" | "state" | "namingStandardId">>,
+    input: Partial<Pick<FolderDto, "name" | "description" | "state" | "namingStandardId" | "namingMode">>,
   ) => patch<FolderDto>(`/projects/${projectId}/folders/${folderId}`, input),
   deleteFolder: (projectId: string, folderId: string) =>
     del(`/projects/${projectId}/folders/${folderId}`),
@@ -147,6 +174,10 @@ export const documentsApi = {
       `/projects/${projectId}/naming/validate`,
       { folderId, names },
     ),
+  uploadPreview: (projectId: string, folderId: string, items: { dir: string[]; name: string }[]) =>
+    post<{ standards: string[]; results: UploadPreviewRow[] }>(`/projects/${projectId}/folders/${folderId}/upload-preview`, { items }),
+  ensurePath: (projectId: string, folderId: string, paths: string[][]) =>
+    post<{ folders: { path: string[]; id: string }[]; created: number }>(`/projects/${projectId}/folders/${folderId}/ensure-path`, { paths }),
   upload: (
     projectId: string,
     folderId: string,
@@ -186,6 +217,19 @@ export const documentsApi = {
   /** Project administrators: convert every failed model version of the project again. */
   retryFailedConversions: (projectId: string) =>
     post<{ queued: number }>(`/projects/${projectId}/model-conversions/retry-failed`),
+  /** Quick access (#207 P2): favourites, recently opened, shared with me. */
+  quickFiles: (projectId: string, list: QuickFileList, signal?: AbortSignal) =>
+    get<QuickFileDto[]>(`/projects/${projectId}/quick-files/${list}`, { signal }),
+  favouriteIds: (projectId: string) => get<string[]>(`/projects/${projectId}/favourites`),
+  setFavourite: (projectId: string, fileId: string, on: boolean) =>
+    on ? put<{ favourite: boolean }>(`/projects/${projectId}/files/${fileId}/favourite`, {}) : del(`/projects/${projectId}/files/${fileId}/favourite`),
+  /** Makes an older version current again: a new version with its content. */
+  promoteVersion: (projectId: string, fileId: string, versionId: string, comment?: string) =>
+    post<{ fileId: string; version: number; versionId: string }>(`/projects/${projectId}/files/${fileId}/versions/${versionId}/promote`, comment ? { comment } : {}),
+  /** Documents switches of the project (free-form attributes on or off). */
+  documentSettings: (projectId: string) => get<{ freeAttributes: boolean }>(`/projects/${projectId}/document-settings`),
+  setDocumentSettings: (projectId: string, settings: { freeAttributes?: boolean }) =>
+    put<{ freeAttributes: boolean }>(`/projects/${projectId}/document-settings`, settings),
   attributeDefinitions: (projectId: string) =>
     get<AttributeDefinitionDto[]>(`/projects/${projectId}/attribute-definitions`),
   createAttributeDefinition: (projectId: string, definition: AttributeDefinition) =>
@@ -221,6 +265,8 @@ export const documentsApi = {
     const query = searchParamsToQuery({ ...params, ext });
     return get<SearchResultDto>(`/projects/${projectId}/search?${query.toString()}`, { signal });
   },
+  /** Naming standard fields the search can filter by (#191 B7). */
+  searchNameFields: (projectId: string, signal?: AbortSignal) => get<SearchNameFieldsDto>(`/projects/${projectId}/search/name-fields`, { signal }),
   savedSearches: (projectId: string) => get<SavedSearchDto[]>(`/projects/${projectId}/saved-searches`),
   createSavedSearch: (projectId: string, input: SavedSearchInput) =>
     post<SavedSearchDto>(`/projects/${projectId}/saved-searches`, input),

@@ -1,4 +1,6 @@
 import type {
+  TemplateIssueField,
+  PhotoListDto,
   BcfImportMapping,
   BcfImportPreview,
   BcfImportResult,
@@ -10,6 +12,7 @@ import type {
   ModelQueryResultDto,
   ModelVocabDto,
   AuditEntryDto,
+  MemberCandidatesDto,
   AdminStatusDto,
   FailedJobGroupDto,
   FailedJobPageDto,
@@ -31,6 +34,7 @@ import type {
   FinalOutcomeMap,
   IssueCommentDto,
   IssueDto,
+  IssuePhotoDto,
   IssueLinkDto,
   IssueLinkKind,
   MarkupDto,
@@ -40,6 +44,7 @@ import type {
   NamingStandard,
   NamingStandardDto,
   NotificationDto,
+  NotificationProjectCount,
   OutcomeCode,
   ProjectDto,
   ProjectRoleDto,
@@ -56,6 +61,7 @@ import type {
   ReviewChainConfig,
   VersionCompareDto,
   CreateFromTemplateRequest,
+  ProjectSetupExtensionReportDto,
   ProjectSetupPersonReportDto,
   ProjectSetupPreviewDto,
   ProjectSetupRequest,
@@ -64,6 +70,8 @@ import type {
   TemplateCounts,
   TemplatePreviewDto,
   TemplateSummaryDto,
+  AdminProjectDto,
+  CompanyProjectTemplateDto,
   VersionInfoDto,
   FormAttachmentDto,
   FormDetailDto,
@@ -91,6 +99,7 @@ import type {
   ClashTestDto,
   IdsReportDto,
   IssueViewpoint,
+  ModelNoPreviewReason,
   ModelSetDto,
   ModelSetItem,
   ModelSetViewDto,
@@ -120,8 +129,15 @@ export type ModelVersion = FileVersionDto & {
   folderId: string;
   folderPath: string;
   isLatest: boolean;
+  /** Why the viewer cannot show this version (null: it can). */
+  noPreview?: ModelNoPreviewReason | null;
 };
 export type TokenScope = "read" | "write";
+/** A custom issue field with the number of issues holding a value for it. */
+export interface IssueFieldSetting extends TemplateIssueField {
+  used?: number;
+}
+
 export interface ApiTokenDto {
   id: string;
   name: string;
@@ -440,7 +456,7 @@ export const api = {
   updateCompany: (id: string, c: { name?: string; code?: string | null; address?: string | null; email?: string | null }) =>
     patch<CompanyDto>(`/companies/${id}`, c),
   users: () => get<UserDto[]>("/users"),
-  createUser: (u: { email: string; name: string; password: string; companyId: string | null; isAdmin: boolean; isAuditor?: boolean }) =>
+  createUser: (u: { email: string; name: string; password: string; companyId: string | null; isAdmin: boolean; isAuditor?: boolean; mustChangePassword?: boolean }) =>
     post<UserDto>("/users", u),
   updateUser: (id: string, u: Partial<{ name: string; companyId: string | null; isAdmin: boolean; isAuditor: boolean; disabled: boolean; password: string }>) =>
     patch<UserDto>(`/users/${id}`, u),
@@ -522,6 +538,24 @@ export const api = {
   createProject: (p: { code: string; name: string; description?: string; template: "empty" | "iso19650" }) =>
     post<ProjectDto>("/projects", p),
   deleteProject: (pid: string) => del<{ ok: boolean }>(`/projects/${pid}`),
+  /** Administration -> Projects: every project, `status` active | archived | all. */
+  adminProjects: (q: { q?: string; status?: "active" | "archived" | "all" } = {}) => {
+    const p = new URLSearchParams();
+    if (q.q) p.set("q", q.q);
+    if (q.status) p.set("status", q.status);
+    return get<AdminProjectDto[]>(`/admin/projects${p.size ? `?${p}` : ""}`);
+  },
+  archiveProject: (id: string) => post<{ id: string; archived: boolean }>(`/admin/projects/${id}/archive`),
+  unarchiveProject: (id: string) => post<{ id: string; archived: boolean }>(`/admin/projects/${id}/unarchive`),
+  /** New project with the structure (and optionally the members) of an existing one. */
+  createProjectFromProject: (body: { sourceProjectId: string; code: string; name: string; description?: string; includeMembers?: boolean; language?: string }) =>
+    post<ProjectDto & { warnings: string[] }>("/projects/from-project", body),
+  projectTemplateLibrary: () => get<CompanyProjectTemplateDto[]>("/admin/project-templates"),
+  saveProjectTemplate: (body: { sourceProjectId: string; name: string; description?: string }) =>
+    post<CompanyProjectTemplateDto>("/admin/project-templates", body),
+  updateProjectTemplate: (id: string, body: { name?: string; description?: string | null }) =>
+    patch<CompanyProjectTemplateDto>(`/admin/project-templates/${id}`, body),
+  deleteProjectTemplate: (id: string) => del<{ ok: boolean }>(`/admin/project-templates/${id}`),
   templates: (language?: string) => get<TemplateSummaryDto[]>(`/templates${language ? `?language=${encodeURIComponent(language)}` : ""}`),
   template: (id: string, language?: string) =>
     get<ProjectTemplate>(`/templates/${encodeURIComponent(id)}${language ? `?language=${encodeURIComponent(language)}` : ""}`),
@@ -532,10 +566,19 @@ export const api = {
     post<TemplatePreviewDto>("/templates/preview", body),
   createProjectFromTemplate: (body: ProjectSetupRequest) =>
     post<
-      ProjectDto & { warnings: string[]; counts: TemplateCounts; parts: TemplatePartReportDto[]; people: ProjectSetupPersonReportDto[] }
+      ProjectDto & {
+        warnings: string[];
+        counts: TemplateCounts;
+        parts: TemplatePartReportDto[];
+        people: ProjectSetupPersonReportDto[];
+        extensions?: ProjectSetupExtensionReportDto[];
+      }
     >("/projects/from-template", body),
   exportTemplate: (pid: string) => get<ProjectTemplate>(`/projects/${pid}/export-template`),
   members: (pid: string) => get<MemberDto[]>(`/projects/${pid}/members`),
+  /** People a project administrator may pick (scope: Administration → Users); anyone else by exact e-mail. */
+  memberCandidates: (pid: string, q?: string) =>
+    get<MemberCandidatesDto>(`/projects/${pid}/member-candidates${q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
   addMember: (pid: string, m: { email: string; companyId?: string | null; isProjectAdmin: boolean; roleId?: string }) =>
     post(`/projects/${pid}/members`, m),
   updateMember: (pid: string, uid: string, m: { companyId?: string | null; isProjectAdmin?: boolean }) =>
@@ -557,6 +600,25 @@ export const api = {
   createIssue: (pid: string, i: Partial<IssueDto> & { title: string }) => post<IssueDto>(`/projects/${pid}/issues`, i),
   updateIssue: (pid: string, iid: string, i: Partial<IssueDto>) => patch<IssueDto>(`/projects/${pid}/issues/${iid}`, i),
   deleteIssue: (pid: string, iid: string) => del(`/projects/${pid}/issues/${iid}`),
+  bulkEditIssues: (pid: string, ids: string[], patch: Partial<Pick<IssueDto, "status" | "priority" | "assigneeUserId" | "assigneeCompanyId" | "dueDate">>) =>
+    post<{ updated: string[]; skipped: { id: string; number?: number; reason: string }[] }>(`/projects/${pid}/issues/bulk`, { ids, patch }),
+  /** Excel / CSV of the issue list: the picked rows, else everything matching the filters (applied server-side). */
+  issueExportUrl: (pid: string, o: { format: "xlsx" | "csv"; ids?: string[]; status?: string; q?: string; party?: string; responsible?: string }) => {
+    const p = new URLSearchParams({ format: o.format });
+    if (o.ids?.length) p.set("ids", o.ids.join(","));
+    if (o.status) p.set("status", o.status);
+    if (o.q?.trim()) p.set("q", o.q.trim());
+    if (o.party) p.set("party", o.party);
+    if (o.responsible) p.set("responsible", o.responsible);
+    return `/api/v1/projects/${pid}/issues/export?${p}`;
+  },
+  /** Custom issue fields of the project with how many issues use each (Proje Ayarları → Sorun Alanları). */
+  issueFields: (pid: string) => get<{ fields: IssueFieldSetting[] }>(`/projects/${pid}/issue-fields`),
+  saveIssueFields: (pid: string, fields: TemplateIssueField[]) => put<{ fields: IssueFieldSetting[] }>(`/projects/${pid}/issue-fields`, { fields }),
+  issuePhotos: (pid: string, iid: string) => get<IssuePhotoDto[]>(`/projects/${pid}/issues/${iid}/photos`),
+  addIssuePhoto: (pid: string, iid: string, dataUrl: string) => post<IssuePhotoDto>(`/projects/${pid}/issues/${iid}/photos`, { dataUrl }),
+  deleteIssuePhoto: (pid: string, iid: string, photoId: string) => del(`/projects/${pid}/issues/${iid}/photos/${photoId}`),
+  issuePhotoUrl: (pid: string, iid: string, photoId: string) => `/api/v1/projects/${pid}/issues/${iid}/photos/${photoId}`,
   comments: (pid: string, iid: string) => get<IssueCommentDto[]>(`/projects/${pid}/issues/${iid}/comments`),
   addComment: (pid: string, iid: string, body: string) =>
     post<IssueCommentDto>(`/projects/${pid}/issues/${iid}/comments`, { body }),
@@ -628,10 +690,13 @@ export const api = {
     post<ReviewDetailDto>(`/projects/${pid}/reviews/${rid}/reassign`, { assignees }),
   reviewFileDownloadUrl: (pid: string, rid: string, rfid: string) =>
     `/api/v1/projects/${pid}/reviews/${rid}/files/${rfid}/download`,
-  notifications: () => get<NotificationDto[]>("/notifications"),
+  /** Filters: project (id or "none"), state (unread/read), type (e-mail type or "other"); limit/offset page. */
+  notifications: (q: NotificationQuery = {}) => get<NotificationDto[]>(`/notifications${notificationQs(q)}`),
   notificationCount: () => get<{ unread: number }>("/notifications/count"),
+  notificationCountByProject: () => get<{ unread: number; byProject: NotificationProjectCount[] }>("/notifications/count?byProject=1"),
   readNotification: (id: string) => post<NotificationDto>(`/notifications/${id}/read`),
-  readAllNotifications: () => post("/notifications/read-all"),
+  /** Marks unread notifications read; project and type narrow it (the page's filter). */
+  readAllNotifications: (q: Pick<NotificationQuery, "project" | "type"> = {}) => post<{ marked: number }>(`/notifications/read-all${notificationQs(q)}`),
   myTasks: () => get<MyTaskDto[]>("/my-tasks"),
   // PDF viewer, markups and issue links
   contentUrl: (pid: string, vid: string) => `/api/v1/projects/${pid}/versions/${vid}/content`,
@@ -643,6 +708,8 @@ export const api = {
     patch<MarkupDto>(`/projects/${pid}/markups/${mid}`, m),
   deleteMarkup: (pid: string, mid: string) => del(`/projects/${pid}/markups/${mid}`),
   publishMarkup: (pid: string, mid: string) => post<MarkupDto>(`/projects/${pid}/markups/${mid}/publish`),
+  /** Publishes the caller's drafts on a version (all, or the given ones) in one call. */
+  publishMarkups: (pid: string, vid: string, ids?: string[]) => post<MarkupDto[]>(`/projects/${pid}/versions/${vid}/markups/publish`, ids ? { ids } : {}),
   versionIssueLinks: (pid: string, vid: string) => get<IssueLinkDto[]>(`/projects/${pid}/versions/${vid}/issue-links`),
   issueLinks: (pid: string, iid: string) => get<IssueLinkDto[]>(`/projects/${pid}/issues/${iid}/links`),
   linkIssue: (pid: string, iid: string, kind: IssueLinkKind, targetId: string) =>
@@ -719,6 +786,12 @@ export const api = {
 
   // Locations
   locations: (pid: string) => get<LocationDto[]>(`/projects/${pid}/locations`),
+  /** Fotoğraflar (#207): issue photos and image files; filters source, from, to, tag, location. */
+  photos: (pid: string, q: Record<string, string> = {}) => {
+    const s = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString();
+    return get<PhotoListDto>(`/projects/${pid}/photos${s ? `?${s}` : ""}`);
+  },
+  setPhotoTags: (pid: string, key: string, tags: string[]) => put<{ key: string; tags: string[] }>(`/projects/${pid}/photos/tags`, { key, tags }),
   createLocation: (pid: string, l: LocationInput) => post<LocationDto>(`/projects/${pid}/locations`, l),
   updateLocation: (pid: string, lid: string, l: Partial<LocationInput>) => patch<LocationDto>(`/projects/${pid}/locations/${lid}`, l),
   deleteLocation: (pid: string, lid: string, force = false) =>
@@ -793,10 +866,11 @@ export const api = {
 
   // Model coordination
   modelSets: (pid: string) => get<ModelSetDto[]>(`/projects/${pid}/model-sets`),
+  modelSetFolders: (pid: string) => get<{ id: string; path: string }[]>(`/projects/${pid}/model-set-folders`),
   modelSet: (pid: string, sid: string) => get<ModelSetDto>(`/projects/${pid}/model-sets/${sid}`),
-  createModelSet: (pid: string, s: { name: string; description?: string | null; items: ModelSetItem[] }) =>
+  createModelSet: (pid: string, s: { name: string; description?: string | null; items: ModelSetItem[]; folderIds?: string[] }) =>
     post<ModelSetDto>(`/projects/${pid}/model-sets`, s),
-  updateModelSet: (pid: string, sid: string, s: { name?: string; description?: string | null; items?: ModelSetItem[] }) =>
+  updateModelSet: (pid: string, sid: string, s: { name?: string; description?: string | null; items?: ModelSetItem[]; folderIds?: string[] }) =>
     patch<ModelSetDto>(`/projects/${pid}/model-sets/${sid}`, s),
   deleteModelSet: (pid: string, sid: string) => del(`/projects/${pid}/model-sets/${sid}`),
   saveModelSetView: (pid: string, sid: string, name: string, state: ModelSetViewState) =>
@@ -886,6 +960,20 @@ export interface ReviewPreview {
   files: { versionId: string; name: string; values: Record<string, string>; targetPath: string | null; unresolved: string[] }[];
   /** ISO 19650 state transition of the files (null: the target has no state). */
   cde?: ReviewCdePlanDto | null;
+}
+
+export interface NotificationQuery {
+  project?: string;
+  state?: "unread" | "read";
+  type?: string;
+  limit?: number;
+  offset?: number;
+}
+
+function notificationQs(q: NotificationQuery): string {
+  const qs = new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (v === undefined || v === "" ? [] : [[k, String(v)]])));
+  const s = qs.toString();
+  return s ? `?${s}` : "";
 }
 
 export { dataLocale, formatDate, formatDay, formatNumber, formatPercent, formatRelative, formatSize, intlLocale } from "../lib/format";

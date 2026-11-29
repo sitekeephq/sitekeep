@@ -51,6 +51,14 @@ test("FP-2 sheets: upload a multi-page PDF, create and publish a set, export the
   await expect
     .poll(async () => ((await (await page.request.get(`${api}/sheets?q=${run}`)).json()) as { total: number }).total, { timeout: 60_000 })
     .toBe(3);
+  // The server makes the thumbnails after reading the sheets (bulk lane).
+  await expect
+    .poll(
+      async () =>
+        ((await (await page.request.get(`${api}/sheets?q=${run}`)).json()) as { sheets: { thumbnail: boolean }[] }).sheets.every((s) => s.thumbnail),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
   await page.goto(`/projects/${project.id}/sheets`);
   await expect(page.getByRole("heading", { name: "Paftalar", level: 1 })).toBeVisible();
   await page.getByLabel("Numara, ad ya da dosya ara").fill(run);
@@ -58,13 +66,17 @@ test("FP-2 sheets: upload a multi-page PDF, create and publish a set, export the
   await expect(grid.getByTestId("sheet-card")).toHaveCount(3);
   await expect(grid.getByTestId("sheet-card").first()).toContainText(numbers[0]!);
   await expect(grid.getByTestId("sheet-card").first()).toContainText("P01");
-  // Thumbnails are rendered from the PDF page.
-  await expect(grid.getByTestId("sheet-thumb").first().locator("img")).toBeVisible({ timeout: 30_000 });
+  // Thumbnails are the images the server made of the PDF pages.
+  const thumb = grid.getByTestId("sheet-thumb").first().locator('img[data-source="server"]');
+  await expect(thumb).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(100);
 
   // List view.
   await page.getByRole("tab", { name: "Liste" }).click();
   await expect(page.getByTestId("sheets-table").getByRole("row")).toHaveCount(4);
   await expect(page.getByTestId("sheets-table")).toContainText("CATI PLANI");
+  // The date column is a date: dd.mm.yyyy, no time ("21.11.2026 03:00" was the time-zone bug).
+  await expect(page.getByTestId("sheets-table").getByRole("row").nth(1).getByRole("cell").nth(6)).toHaveText(/^\d{2}\.\d{2}\.\d{4}$/);
 
   // The sheet opens in the PDF viewer at its page.
   await page.getByTestId("sheets-table").getByRole("link", { name: numbers[1]! }).click();

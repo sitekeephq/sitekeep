@@ -129,6 +129,17 @@ function applyToDocument(code: string) {
   document.documentElement.dir = meta.dir;
 }
 
+/**
+ * Starts downloading the remembered language's files at once (main.tsx), while the module list is
+ * asked; initI18n then finds them loaded. Errors surface there, not here.
+ */
+export function preloadRememberedLanguage(): void {
+  const code = supportedLanguage(readStored()) ?? DEFAULT_LANGUAGE;
+  if (loaded.has(code)) return;
+  for (const [file, load] of Object.entries(loaders)) if (file.split("/")[2] === code) void load().catch(() => undefined);
+  for (const [file, load] of Object.entries(sharedLoaders)) if (file.split("/").slice(-2)[0] === code) void load().catch(() => undefined);
+}
+
 export async function initI18n(): Promise<void> {
   if (!i18n.isInitialized) {
     await i18n.use(initReactI18next).init({

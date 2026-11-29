@@ -10,6 +10,9 @@ import { Dialog } from "../../../shared/ui/Dialog";
 import { WhoCanSeeDialog } from "./WhoCanSeeDialog";
 import { OwnerTeamField } from "./OwnerTeamField";
 
+const INHERIT = "__inherit";
+const NO_STANDARD = "__none";
+
 export function FolderSettingsDialog({
   projectId,
   folder,
@@ -36,7 +39,9 @@ export function FolderSettingsDialog({
   const inheritedIds = new Set((effective ?? []).filter((d) => d.inherited).map((d) => d.id));
   const [name, setName] = useState(folder.name);
   const [state, setState] = useState<FolderState | "">(folder.state ?? "");
-  const [standardId, setStandardId] = useState(folder.namingStandardId ?? "");
+  // One choice for the naming mode (#213): "__inherit", "__none" or a standard's id.
+  const initialNaming = folder.namingMode === "none" ? NO_STANDARD : (folder.namingStandardId ?? INHERIT);
+  const [naming, setNaming] = useState(initialNaming);
   const { data: settings } = useLoad(() => documentsApi.folderSettings(projectId, folder.id), [projectId, folder.id]);
   const [gate, setGate] = useState(false);
   useEffect(() => setGate(!!settings?.requireApprovedReview), [settings]);
@@ -50,7 +55,13 @@ export function FolderSettingsDialog({
       await documentsApi.updateFolder(projectId, folder.id, {
         ...(isRoot || name === folder.name ? {} : { name }),
         state: state || null,
-        namingStandardId: standardId || null,
+        ...(naming === initialNaming
+          ? {}
+          : naming === NO_STANDARD
+            ? { namingMode: "none" as const }
+            : naming === INHERIT
+              ? { namingMode: "inherit" as const }
+              : { namingMode: "standard" as const, namingStandardId: naming }),
       });
       if (settings && gate !== settings.requireApprovedReview)
         await documentsApi.updateFolderSettings(projectId, folder.id, { requireApprovedReview: gate });
@@ -102,14 +113,20 @@ export function FolderSettingsDialog({
       </select>
       <OwnerTeamField folder={folder} onChanged={onChanged} />
       <label>{t("folderSettings.fields.standard")}</label>
-      <select value={standardId} onChange={(e) => setStandardId(e.target.value)}>
-        <option value="">{t("folderSettings.options.inheritStandard")}</option>
+      <select aria-label={t("folderSettings.fields.standard")} value={naming} onChange={(e) => setNaming(e.target.value)}>
+        <option value={INHERIT}>{t("folderSettings.options.inheritStandard")}</option>
+        <option value={NO_STANDARD}>{t("folderSettings.options.noStandard")}</option>
         {standards?.map((s) => (
           <option key={s.id} value={s.id}>
             {s.definition.name}
           </option>
         ))}
       </select>
+      {(naming === NO_STANDARD || naming === INHERIT) && (
+        <p className="muted small" style={{ marginTop: 2 }}>
+          {t(naming === NO_STANDARD ? "folderSettings.namingHelpNone" : "folderSettings.namingHelpInherit")}
+        </p>
+      )}
       {standards?.length === 0 && (
         <p className="muted small">{t("folderSettings.noStandards")}</p>
       )}

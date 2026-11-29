@@ -1,4 +1,5 @@
 // i18n-ok-file: built-in work types, statuses and fields are seeded into projects as data (i18n.md §8.2)
+import { approvalWorkStatusTr } from "../workflow/approval-vocabulary.js";
 /** Work type vocabulary and built-in catalog. */
 /** Behaviour family of a type. Built-in logic (reply chains, transmittal cover PDF) keys on this. */
 export const WORK_CATEGORIES = [
@@ -111,11 +112,11 @@ export const RFI_STATUSES: WorkStatusDef[] = [
 export const SUBMITTAL_STATUSES: WorkStatusDef[] = [
   { key: "taslak", label: "Taslak", tone: "" },
   { key: "incelemede", label: "İncelemede", tone: "warn" },
-  { key: "onaylandi", label: "Onaylandı", tone: "ok", closed: true },
-  { key: "notlu_onay", label: "Notlu Onaylandı", tone: "ok", closed: true },
-  { key: "goruldu", label: "Görüldü", tone: "info", closed: true },
-  { key: "revize", label: "Revize Et ve Tekrar Gönder", tone: "danger" },
-  { key: "reddedildi", label: "Reddedildi", tone: "danger", closed: true },
+  { key: "onaylandi", label: approvalWorkStatusTr("approved"), tone: "ok", closed: true },
+  { key: "notlu_onay", label: approvalWorkStatusTr("approved_with_comments"), tone: "ok", closed: true },
+  { key: "goruldu", label: approvalWorkStatusTr("reviewed"), tone: "info", closed: true },
+  { key: "revize", label: approvalWorkStatusTr("revise_resubmit"), tone: "danger" },
+  { key: "reddedildi", label: approvalWorkStatusTr("rejected"), tone: "danger", closed: true },
   { key: "kapandi", label: "Kapandı", tone: "ok", closed: true },
   { key: "iptal", label: "İptal", tone: "", closed: true },
 ];
@@ -183,6 +184,8 @@ export interface WorkTypeSettings {
   incoming?: boolean;
   /** RFI / submittal: the answer is due this many calendar days after submitting (sets the due date). */
   dueDays?: number | null;
+  /** Submittal: "Revize et" sends the new revision straight back into the same review (the default of the checkbox next to it). */
+  autoResubmit?: boolean;
   /** Status a work gets when it is submitted to its workflow (default "acik" for RFI, "incelemede" otherwise). */
   submittedStatus?: string | null;
   /** Status per final outcome kind when the work's workflow completes (approved, info, revise…). */

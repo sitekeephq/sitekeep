@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkAttributeDefinition, foldTr, validateAttributes, type AttributeDefinition } from "../src/index.js";
+import { checkAttributeDefinition, foldTr, freeAttributesAllowed, undefinedAttributeErrors, validateAttributes, type AttributeDefinition } from "../src/index.js";
 
 const defs: AttributeDefinition[] = [
   { name: "Durum", type: "list", options: ["S0", "S1", "S2"], required: true },
@@ -34,5 +34,19 @@ describe("attributes", () => {
     expect(foldTr("KIRIŞ")).toBe(foldTr("kiriş"));
     expect(foldTr("İNŞAAT")).toBe("inşaat");
     expect(foldTr("ıfc")).toBe("ifc");
+  });
+});
+
+describe("undefinedAttributeErrors (free-form attributes off, #207 P2)", () => {
+  const defs = [{ name: "Durum", type: "list" as const, options: ["S0"], required: false }];
+  it("refuses keys without a definition, except kept keys and removals", () => {
+    const errors = undefinedAttributeErrors(defs, { Durum: "S0", Renk: "mavi", Eski: "1", Bos: "" }, { keep: (k) => k === "Eski", lang: "tr" });
+    expect(errors.map((e) => e.name)).toEqual(["Renk"]);
+    expect(errors[0]!.message).toContain("serbest öznitelikleri kapattı");
+  });
+  it("freeAttributesAllowed defaults to on", () => {
+    expect(freeAttributesAllowed(undefined)).toBe(true);
+    expect(freeAttributesAllowed({ documents: {} })).toBe(true);
+    expect(freeAttributesAllowed({ documents: { freeAttributes: false } })).toBe(false);
   });
 });

@@ -61,7 +61,7 @@ docker compose up -d
 ```
 
 Open `http://your-server:8080` and sign in with the administrator account from `.env`. For HTTPS put a reverse
-proxy (Caddy, nginx, IIS ARR) in front and set `SECURE_COOKIES=1` and `CDE_TRUST_PROXY=1`.
+proxy (Caddy, nginx, IIS ARR) in front and set `SECURE_COOKIES=1` ([client IP behind a proxy](docs/onprem/reverse-proxy.md)).
 
 Back up the two volumes together: `pgdata` (database) and `cdedata` (files and model derivatives).
 

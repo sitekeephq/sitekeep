@@ -1,3 +1,4 @@
+import type { ProjectMenuSettings } from "./menu-access.js";
 /**
  * Module switches per project (docs/product/SIMPLIFICATION.md, 1. aşama): a project administrator turns
  * modules off in Proje Ayarları → Modüller. An off module disappears from the menu, the İşler
@@ -62,6 +63,21 @@ export interface ProjectSettings {
   paramChange?: Partial<ParamChangeSettings>;
   /** Start and end dates, location and client given in the project set-up wizard. */
   details?: ProjectSetupDetails;
+  /** Menu entries taken out of the menu and the module x permission level matrix (core/menu-access.ts). */
+  menu?: ProjectMenuSettings;
+  /** Documents switches set by project administrators (Proje Ayarları → Dokümanlar). */
+  documents?: ProjectDocumentSettings;
+}
+
+/** Documents switches of a project; a missing value keeps the default. */
+export interface ProjectDocumentSettings {
+  /** Attributes without a definition may be added to files (default true). */
+  freeAttributes?: boolean;
+}
+
+/** Free-form attributes are allowed unless the project administrator turned them off. */
+export function freeAttributesAllowed(settings: ProjectSettings | null | undefined): boolean {
+  return settings?.documents?.freeAttributes !== false;
 }
 
 /** Module a work category belongs to; generic works belong to none and are always available. */

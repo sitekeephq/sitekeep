@@ -93,5 +93,26 @@
     "generated": "Yapay zekâ ile üretildi",
     "title": "Bir yapay zekâ modeli yazdı. Güvenmeden önce kontrol edin.",
     "titleModel": "Bir yapay zekâ modeli yazdı ({{model}}). Güvenmeden önce kontrol edin."
+  },
+  "csvImport": {
+    "chooseFile": "CSV dosyası seç",
+    "line": "Satır",
+    "result": "Sonuç",
+    "ready": "Hazır",
+    "done": "Tamam",
+    "failed": "Başarısız",
+    "file": {
+      "empty": "Dosya boş ya da satır yok.",
+      "noEmailColumn": "E-posta sütunu yok. İlk satır sütun adlarını içermeli.",
+      "tooManyRows": "Yalnız ilk 500 satır okundu."
+    },
+    "errors": {
+      "emailMissing": "E-posta adresi yok",
+      "emailInvalid": "Geçersiz e-posta adresi: {{value}}",
+      "emailDuplicate": "İki kez yazılmış: {{value}}",
+      "companyUnknown": "Bilinmeyen firma: {{value}}",
+      "roleUnknown": "Bilinmeyen rol: {{value}}",
+      "passwordMissing": "Parola yok"
+    }
   }
 }

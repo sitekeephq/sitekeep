@@ -107,7 +107,8 @@ function renderWorkerPath(): string {
   return path.join(path.dirname(here), `ocr-render-worker${path.extname(here)}`);
 }
 
-function renderRegions(input: RenderInput): Promise<RenderedRegion[]> {
+/** Renders rectangles of PDF pages in a worker thread (OCR here, sheet thumbnails in thumbnails.ts). */
+export function renderRegions(input: RenderInput, timeoutMs = RENDER_TIMEOUT_MS): Promise<RenderedRegion[]> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(renderWorkerPath(), { workerData: input, resourceLimits: { maxOldGenerationSizeMb: 1024 } });
     let settled = false;
@@ -118,7 +119,7 @@ function renderRegions(input: RenderInput): Promise<RenderedRegion[]> {
       fn();
       void worker.terminate();
     };
-    const timer = setTimeout(() => finish(() => reject(new Error("OCR rendering timed out"))), RENDER_TIMEOUT_MS);
+    const timer = setTimeout(() => finish(() => reject(new Error("OCR rendering timed out"))), timeoutMs);
     worker.on("message", (m: { type: string; out?: RenderedRegion[]; message?: string }) => {
       if (m.type === "done") finish(() => resolve(m.out!));
       else finish(() => reject(new Error(m.message ?? "OCR rendering failed")));
@@ -205,11 +206,21 @@ export interface OcrRequest {
  * Reads the rectangles of scanned pages with OCR. Pages that fail or time out are left out; the
  * caller keeps their automatic numbers.
  */
-export async function ocrPdfPages(filePath: string, requests: OcrRequest[], log?: (msg: string) => void): Promise<Map<number, OcrPage>> {
+export async function ocrPdfPages(
+  filePath: string,
+  requests: OcrRequest[],
+  log?: (msg: string) => void,
+  /**
+   * Search OCR (#191 B8): its own page limit, a deadline for the whole file (epoch ms; the page
+   * being read when it passes is left out) and `onStop` told why reading stopped early.
+   */
+  opts: { maxPages?: number; deadline?: number; onStop?: (reason: "deadline" | "error" | "unavailable") => void } = {},
+): Promise<Map<number, OcrPage>> {
   const result = new Map<number, OcrPage>();
-  const pages: RenderRequest[] = requests.slice(0, OCR_MAX_PAGES).map((r) => ({ n: r.n, box: r.box }));
+  const pages: RenderRequest[] = requests.slice(0, opts.maxPages ?? OCR_MAX_PAGES).map((r) => ({ n: r.n, box: r.box }));
   if (!pages.length) return result;
   const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  const left = () => (opts.deadline ? opts.deadline - Date.now() : Infinity);
   let worker: Tesseract.Worker;
   try {
     const { default: Tesseract } = await import("tesseract.js");
@@ -223,11 +234,16 @@ export async function ocrPdfPages(filePath: string, requests: OcrRequest[], log?
   } catch (err) {
     // The engine or its language data cannot be loaded: the pages are numbered without OCR.
     log?.(`OCR unavailable: ${text(err)}`);
+    opts.onStop?.("unavailable");
     return result;
   }
   try {
     // A few pages at a time: rendered images are not all held in memory at once.
     for (let i = 0; i < pages.length; i += RENDER_BATCH) {
+      if (left() <= 0) {
+        opts.onStop?.("deadline");
+        break;
+      }
       const regions = await renderRegions({
         filePath,
         pages: pages.slice(i, i + RENDER_BATCH),
@@ -236,8 +252,12 @@ export async function ocrPdfPages(filePath: string, requests: OcrRequest[], log?
         maxImagePixels: OCR_MAX_IMAGE_PIXELS,
       });
       for (const region of regions) {
+        if (left() <= 0) {
+          opts.onStop?.("deadline");
+          return result;
+        }
         await worker.setParameters({ user_defined_dpi: String(Math.round(region.scale * 72)) });
-        const r = await withTimeout(worker.recognize(Buffer.from(region.png), {}, { blocks: true }), PAGE_TIMEOUT_MS, `OCR of page ${region.n}`);
+        const r = await withTimeout(worker.recognize(Buffer.from(region.png), {}, { blocks: true }), Math.min(PAGE_TIMEOUT_MS, left()), `OCR of page ${region.n}`);
         const lines = (r.data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
         result.set(region.n, wordsToItems(region, lines));
       }
@@ -245,6 +265,7 @@ export async function ocrPdfPages(filePath: string, requests: OcrRequest[], log?
   } catch (err) {
     // A page that cannot be rendered or read in time stops the OCR of this drawing; pages read so far count.
     log?.(`OCR stopped: ${text(err)}`);
+    opts.onStop?.(left() <= 0 ? "deadline" : "error");
   } finally {
     await worker.terminate().catch(() => undefined);
   }

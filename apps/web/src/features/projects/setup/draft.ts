@@ -81,6 +81,8 @@ export interface SetupDraft {
   wipPolicy?: CdeWipPolicy;
   adminSeesWip?: boolean;
   modules: Partial<Record<ProjectModule, boolean>>;
+  /** Values of the modules' wizard steps by step id (SDK 0.23.0); drafts saved before lack it. */
+  extensions?: Record<string, unknown>;
 }
 
 export function emptyDraft(language: string): SetupDraft {
@@ -203,8 +205,15 @@ export function dimensionOverrides(draft: SetupDraft, template: ProjectTemplate)
   return out;
 }
 
-/** The create (or dry-run) request of the draft. */
-export function toRequest(draft: SetupDraft, template: ProjectTemplate): ProjectSetupRequest {
+/** The values of the module steps offered now (a step whose module is off is left out). */
+export function extensionValues(draft: SetupDraft, stepIds: readonly string[]): Record<string, unknown> | undefined {
+  const values = Object.entries(draft.extensions ?? {}).filter(([id, v]) => stepIds.includes(id) && v !== undefined && v !== null);
+  return values.length ? Object.fromEntries(values) : undefined;
+}
+
+/** The create (or dry-run) request of the draft; `stepIds`: the module steps the wizard offers. */
+export function toRequest(draft: SetupDraft, template: ProjectTemplate, stepIds: readonly string[] = []): ProjectSetupRequest {
+  const extensions = extensionValues(draft, stepIds);
   const ref =
     draft.template?.kind === "file" ? { template: draft.template.json as ProjectTemplate } : { templateId: draft.template?.kind === "builtin" ? draft.template.id : "" };
   const details: Record<string, string> = Object.fromEntries(
@@ -237,6 +246,7 @@ export function toRequest(draft: SetupDraft, template: ProjectTemplate): Project
         }
       : {}),
     ...(draft.invite && draft.people.length ? { invite: draft.inviteLanguage ? { language: draft.inviteLanguage } : {} } : {}),
+    ...(extensions ? { extensions } : {}),
   };
 }
 

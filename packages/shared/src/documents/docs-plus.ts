@@ -45,10 +45,27 @@ export interface SearchHitDto extends FileDto {
   snippet?: string;
   /** PDF page of the excerpt (1-based), when the match is in a PDF's text. */
   page?: number;
+  /** The excerpt's text was read by OCR from a scanned page (#191 B8): shown with an "OCR" badge. */
+  ocr?: boolean;
   /** Where the query matched (empty for a search with filters only). */
   matchedIn?: SearchMatchPlace[];
   /** Recycle bin search: when the file was deleted. */
   deletedAt?: string;
+}
+
+/** OCR of a scanned PDF version for search (#191 B8). */
+export type PdfOcrStatus = "queued" | "done" | "partial" | "skipped" | "failed";
+
+/** `GET /projects/:pid/search/ocr`: OCR state of the project's PDFs (project administrators). */
+export interface PdfOcrSummaryDto {
+  /** Versions by OCR status. */
+  counts: Partial<Record<PdfOcrStatus, number>>;
+  /** Pages read by OCR in all. */
+  pages: number;
+  /** The installation runs OCR (server switch and the administrators' switch). */
+  enabled: boolean;
+  /** Limits per file: scanned pages read, file size (MB), time (seconds). */
+  limits: { pages: number; megabytes: number; seconds: number };
 }
 
 export interface SearchResultDto {
@@ -71,3 +88,22 @@ export interface ZipRequest {
 
 /** Name of the report added to a zip when some requested files were left out. */
 export const ZIP_MISSING_FILE = "_eksikler.txt";
+
+/** Quick access lists in Documents (#207 P2): favourites, recently opened, shared with me. */
+export type QuickFileList = "favourites" | "recent" | "shared";
+
+export interface QuickFileDto {
+  id: string;
+  name: string;
+  folderId: string;
+  /** "Proje / 01 WIP / Mimari" */
+  folderPath: string;
+  version: number;
+  /** The current version (to open it in a viewer). */
+  versionId: string;
+  /** Added to favourites, last opened, or sent (shared). */
+  at: string;
+  favourite: boolean;
+  /** Shared: number of the work it came with ("DEMO-TRN-0004"). */
+  via?: string;
+}

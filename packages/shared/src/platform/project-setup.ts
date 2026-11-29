@@ -18,6 +18,7 @@ import {
   checkProjectTemplate,
   folderNode,
   type CreateFromTemplateRequest,
+  type ExpandedFolder,
   type ProjectTemplate,
   type TemplateAssignee,
   type TemplatePreviewDto,
@@ -142,6 +143,42 @@ export interface ProjectSetupRequest extends CreateFromTemplateRequest {
   details?: ProjectSetupDetails;
   people?: ProjectSetupPerson[];
   invite?: ProjectSetupInvite;
+  /** Values of the modules' set-up steps by step id (SDK 0.23.0); each module checks its own. */
+  extensions?: Record<string, unknown>;
+}
+
+/** A real folder of the project to be created, by path, with its own or inherited ISO 19650 state. */
+export interface SetupFolderState {
+  path: string;
+  state: "wip" | "shared" | "published" | "archived" | null;
+}
+
+/**
+ * The template's real (not on-demand) folders by path ("01-SHARED/ARC") with their own or inherited
+ * state: what a module's set-up step offers to map (SDK 0.23.0). Server and wizard use the same list.
+ */
+export function setupFolderStates(list: readonly ExpandedFolder[]): SetupFolderState[] {
+  const out: SetupFolderState[] = [];
+  const walk = (folders: readonly ExpandedFolder[], parentPath: string, inherited: SetupFolderState["state"]) => {
+    for (const f of folders) {
+      if (f.virtual) continue;
+      const path = parentPath ? `${parentPath}/${f.name}` : f.name;
+      const state = f.state ?? inherited;
+      out.push({ path, state });
+      walk(f.children, path, state);
+    }
+  };
+  walk(list, "", null);
+  return out;
+}
+
+/** What a module's set-up step did after the project was created (create answer `extensions`). */
+export interface ProjectSetupExtensionReportDto {
+  id: string;
+  /** The module that applied it; null when no module that is on has the step. */
+  module: string | null;
+  status: "applied" | "partial" | "skipped" | "failed";
+  notes?: string[];
 }
 
 /** The dry run of the wizard (`POST /projects/setup/preview`): the template preview plus the people. */

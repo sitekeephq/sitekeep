@@ -74,14 +74,21 @@ export function nextReviewStep(
 
 /** Transition settings and the first folder of each state below the project root. */
 export function useCdeFlow(projectId: string, rootFolderId: string | null | undefined) {
-  const { data: settings, reload } = useLoad(() => cdeApi.settings(projectId).catch(() => null), [projectId]);
+  // A failed request still counts as loaded (null), so `loaded` tells "not here yet" from "not available".
+  const { data: settings, reload } = useLoad(
+    () => cdeApi.settings(projectId).then((s) => ({ s }), () => ({ s: null })),
+    [projectId],
+  );
   const { data: root } = useLoad(
-    () => (rootFolderId ? documentsApi.contents(projectId, rootFolderId).catch(() => null) : Promise.resolve(null)),
+    () =>
+      rootFolderId
+        ? documentsApi.contents(projectId, rootFolderId).then((c) => ({ c }), () => ({ c: null }))
+        : Promise.resolve({ c: null }),
     [projectId, rootFolderId],
   );
   const roots: Partial<Record<CdeState, string>> = {};
-  for (const f of root?.folders ?? []) if (f.state && !roots[f.state as CdeState]) roots[f.state as CdeState] = f.id;
-  return { settings: settings ?? null, roots, reload };
+  for (const f of root?.c?.folders ?? []) if (f.state && !roots[f.state as CdeState]) roots[f.state as CdeState] = f.id;
+  return { settings: settings?.s ?? null, roots, reload, loaded: !!settings && !!root };
 }
 
 /** Button text of a review step: "Send to Shared" / "Publish". */
@@ -91,15 +98,27 @@ export function stepLabelKey(step: ReviewStep): "transitions.sendToShared" | "tr
 
 /** File drawer: send the document one state further through review; the administrator override. */
 export function FileTransitionPanel({ projectId, file, onChanged }: FileCdeSlotProps) {
-  const { t } = useTranslation("cde");
+  const { t } = useTranslation(["cde", "common"]);
   const project = useContext(ProjectContext);
   const rootFolderId = project?.rootFolderId ?? null;
-  const { settings, roots } = useCdeFlow(projectId, rootFolderId);
-  const { data: folder } = useLoad(() => documentsApi.folder(projectId, file.folderId).catch(() => null), [projectId, file.folderId]);
+  const { settings, roots, loaded } = useCdeFlow(projectId, rootFolderId);
+  const { data: folderLoad } = useLoad(
+    () => documentsApi.folder(projectId, file.folderId).then((f) => ({ f }), () => ({ f: null })),
+    [projectId, file.folderId],
+  );
+  const folder = folderLoad?.f ?? null;
   const [dialog, setDialog] = useState<"review" | "override" | null>(null);
   const state = stateOfPath(folder?.path ?? (folder ? [folder] : undefined));
   const step = nextReviewStep(settings, roots, state);
   const isAdmin = !!project?.isProjectAdmin;
+  // Settings and folder arrive after the drawer: hold the place so the sections below do not jump.
+  if (!loaded || !folderLoad)
+    return (
+      <div className="drawer-skeleton" role="status" aria-busy="true" aria-label={t("common:status.loading")} data-testid="transitions-skeleton">
+        <div className="skeleton" style={{ height: 18, width: "45%" }} />
+        <div className="skeleton" style={{ height: 32 }} />
+      </div>
+    );
   if (!state && !isAdmin) return null;
   if (!step && !(isAdmin && settings?.enforceTransitions)) return null;
   return (

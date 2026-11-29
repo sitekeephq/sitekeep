@@ -7,7 +7,7 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { officeShow, viewerLabel, type PreviewDto, type PreviewKind, type VersionPreviewDto } from "@sitekeep/shared";
 import { api, formatDate, formatSize } from "../shared/api/api";
 import { documentsApi } from "../features/documents/api";
@@ -15,8 +15,11 @@ import { viewersApi } from "../shared/api/api-viewers";
 import { useAuth } from "../app/context/auth";
 import { useProject } from "../app/context/project";
 import { LoadingIndicator } from "../shared/ui/LoadingIndicator";
+import { ViewerHeader } from "./ViewerHeader";
 import "./viewers.css";
 
+// PDFs (and a document's PDF rendition, ?as=pdf) open in the PDF viewer with markups, at this same URL.
+const PdfViewerPage = lazy(() => import("../features/documents/pages/PdfViewer").then((m) => ({ default: m.PdfViewerPage })));
 const DocumentViewer = lazy(() => import("./DocumentViewer"));
 const SheetViewer = lazy(() => import("./SheetViewer"));
 const SlidesViewer = lazy(() => import("./SlidesViewer"));
@@ -40,6 +43,8 @@ export default function OpenPage() {
   const project = useProject();
   const { versionId } = useParams();
   const vid = versionId!;
+  const [params] = useSearchParams();
+  const asPdf = params.get("as") === "pdf";
   const [info, setInfo] = useState<VersionPreviewDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -65,12 +70,17 @@ export default function OpenPage() {
 
   if (error) return <div className="page error">{error}</div>;
   if (!info) return <LoadingIndicator className="page" />;
-  if (info.viewer === "pdf") return <Navigate replace to={`/projects/${project.id}/view/${vid}`} />;
+  const pdfPage = (
+    <Suspense fallback={<LoadingIndicator className="page" />}>
+      <PdfViewerPage />
+    </Suspense>
+  );
+  if (info.viewer === "pdf" || asPdf) return pdfPage;
   if (info.viewer === "ifc") return <Navigate replace to={`/projects/${project.id}/viewer?v=${vid}`} />;
 
   const office = info.viewer === "document" || info.viewer === "slides" ? officeShow(info) : null;
   // Legacy formats (.doc, .rtf) with a converter's PDF: the PDF viewer, as before.
-  if (info.viewer === "document" && office?.show === "pdf") return <Navigate replace to={`/projects/${project.id}/view/${vid}`} />;
+  if (info.viewer === "document" && office?.show === "pdf") return pdfPage;
   const need = NEEDS[info.viewer] ?? (office?.show === "wait" || office?.show === "convert" ? "pdf" : undefined);
   const preview = need ? info.previews.find((p) => p.kind === need) : undefined;
 
@@ -128,26 +138,19 @@ export default function OpenPage() {
 }
 
 function ViewerBar({ info }: { info: VersionPreviewDto }) {
-  const { t, i18n } = useTranslation(["viewers", "common"]);
-  const project = useProject();
+  const { i18n } = useTranslation(["viewers", "common"]);
   return (
-    <div className="vw-bar">
-      <Link className="btn small" to={`/projects/${project.id}/files/${info.folderId}?file=${info.fileId}`} title={t("open.bar.backHint")}>
-        ← {t("open.bar.actions.folder")}
-      </Link>
-      <span className="vw-title" title={info.fileName}>
-        {info.fileName}
-      </span>
-      <span className="badge">V{info.version}</span>
-      {info.version !== info.currentVersion && <span className="badge warn">{t("open.badges.oldVersion")}</span>}
+    <ViewerHeader
+      fileId={info.fileId}
+      fileName={info.fileName}
+      folderId={info.folderId}
+      version={info.version}
+      currentVersion={info.currentVersion}
+      versionId={info.versionId}
+      canDownload={info.canDownload}
+    >
       <span className="badge info">{viewerLabel(info.viewer, i18n.language)}</span>
-      <div className="spacer" />
-      {info.canDownload && (
-        <a className="btn small" href={documentsApi.downloadUrl(project.id, info.versionId)}>
-          ⬇ {t("common:actions.download")}
-        </a>
-      )}
-    </div>
+    </ViewerHeader>
   );
 }
 function PreviewState({ info, preview, onRetry }: { info: VersionPreviewDto; preview?: PreviewDto; onRetry(): void }) {

@@ -1,0 +1,14 @@
+{
+  "entities": {
+    "bridge": "Bridge",
+    "project": "Project",
+    "folder": "Folder",
+    "issue": "Issue",
+    "file": "File"
+  },
+  "errors": {
+    "adminBoth": "Only someone who administers both projects can make or revoke a bridge.",
+    "sameProject": "The target project must differ from the source project.",
+    "exists": "This item is already shared into that project."
+  }
+}

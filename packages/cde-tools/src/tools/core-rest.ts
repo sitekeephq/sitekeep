@@ -60,7 +60,8 @@ tool(
   "cde_documents_search",
   "Searches the project's files by name, attribute values and text content (PDF, Office, drawings), with filters. " +
     "Query language: words are ANDed; AND / OR / NOT, parentheses, * wildcard, \"exact phrase\"; codes like DOC-01-A are split. " +
-    "Returns only files the caller can see, with folder path, where it matched (name/attribute/content), a text excerpt and the PDF page.",
+    "Filters by naming standard fields too (codes: Disiplin, Aşama…). " +
+    "Returns only files the caller can see, with folder path, where it matched (name/attribute/content), a text excerpt and the PDF page (ocr: true when the excerpt was read by OCR from a scanned page).",
   {
     projectId: pid,
     q: z.string().max(200).optional().describe("Search text (see the query language)."),
@@ -68,6 +69,13 @@ tool(
     content: z.boolean().default(true).describe("Also search inside the files' text."),
     ext: z.array(z.string().max(20)).max(20).optional().describe("File extensions without the dot, e.g. [\"pdf\", \"dwg\"]."),
     attributes: z.record(z.string(), z.string()).optional().describe("Attribute filters: name → value."),
+    codes: z
+      .record(z.string().max(80), z.array(z.string().max(80)).max(50))
+      .optional()
+      .describe(
+        "Naming standard fields read from the file names: field name → codes, e.g. {\"Disiplin\": [\"01\"], \"Aşama\": [\"K\"]}. " +
+          "Codes of one field are ORed, fields ANDed. Field names and codes: cde_naming_standards_list.",
+      ),
     states: z.array(z.enum(["wip", "shared", "published", "archived"])).optional().describe("ISO 19650 state of the folder."),
     suitability: z.array(z.string().max(10)).max(20).optional().describe("Suitability codes, e.g. [\"S2\"]."),
     revision: z.string().max(40).optional().describe("Revision code; * allowed, e.g. P01*."),
@@ -88,6 +96,7 @@ tool(
       content: a.content,
       ext: a.ext,
       attrs: a.attributes,
+      codes: a.codes,
       states: a.states,
       suitability: a.suitability,
       revision: a.revision,
@@ -108,6 +117,7 @@ tool(
       latest: { id: string; uploadedAt: string; suitabilityCode?: string | null; revisionCode?: string | null };
       snippet?: string;
       page?: number;
+      ocr?: boolean;
       matchedIn?: string[];
     };
     const r = await call<{ results: Hit[]; total?: number; truncated: boolean }>("GET", `/projects/${a.projectId}/search?${qs}`);
@@ -128,6 +138,48 @@ tool(
         ...(h.matchedIn?.length ? { matchedIn: h.matchedIn } : {}),
         ...(h.snippet ? { excerpt: h.snippet } : {}),
         ...(h.page ? { page: h.page } : {}),
+        ...(h.ocr ? { ocr: true } : {}),
+      })),
+    };
+  },
+);
+
+tool(
+  "cde_model_elements_search",
+  "Finds IFC model elements by a property value across the project's models (current versions the caller can see): " +
+    "property is 'Pset_DoorCommon.FireRating' or just 'FireRating'; op '=' (case, spaces and dashes ignored; numbers by value) or 'contains'. " +
+    "Returns the elements with their model file; models without a usable element index are listed in `skipped` (never indexed by this call).",
+  {
+    projectId: pid,
+    property: z.string().min(1).max(120).describe("Property key 'Pset.Name' or the property name alone."),
+    op: z.enum(["=", "contains"]).default("="),
+    value: z.string().min(1).max(200),
+    limit: z.number().int().min(1).max(500).default(50),
+  },
+  async (a) => {
+    type R = {
+      results: { guid: string; name: string | null; cls: string; storey: string | null; property: string; value: unknown; fileName: string; folderPath: string; versionId: string; version: number }[];
+      total: number;
+      truncated: boolean;
+      models: number;
+      skipped: { fileName: string; reason: string }[];
+    };
+    const qs = new URLSearchParams({ property: a.property, op: a.op, value: a.value, limit: String(a.limit) });
+    const r = await call<R>("GET", `/projects/${a.projectId}/search/elements?${qs}`);
+    return {
+      total: r.total,
+      more: r.truncated,
+      models: r.models,
+      ...(r.skipped.length ? { skipped: r.skipped.map((s) => `${s.fileName} (${s.reason})`) } : {}),
+      results: r.results.map((e) => ({
+        guid: e.guid,
+        name: e.name,
+        class: e.cls,
+        ...(e.storey ? { storey: e.storey } : {}),
+        [e.property]: e.value,
+        model: `${e.fileName} V${e.version}`,
+        path: e.folderPath,
+        versionId: e.versionId,
       })),
     };
   },
@@ -135,7 +187,7 @@ tool(
 
 tool(
   "cde_folder_tree",
-  "Folder tree (names, ids, ISO 19650 state, naming standard, caller's level, number of files directly in each folder) down to a depth. Use cde_folder_contents to list the files.",
+  "Folder tree (names, ids, ISO 19650 state, naming standard and naming mode, caller's level, number of files directly in each folder) down to a depth. Use cde_folder_contents to list the files.",
   { projectId: pid, folderId: id("Start folder id").optional(), depth: z.number().int().min(1).max(10).default(3) },
   async (a) => {
     type Node = {
@@ -143,6 +195,7 @@ tool(
       name: string;
       state: string | null;
       namingStandardId: string | null;
+      namingMode?: string;
       myLevel?: string;
       fileCount?: number;
       children?: Node[];
@@ -154,6 +207,7 @@ tool(
         name: c.folder.name,
         state: c.folder.state,
         namingStandardId: c.folder.namingStandardId,
+        namingMode: c.folder.namingMode,
         myLevel: c.folder.myLevel,
         fileCount: c.files?.length ?? 0,
       };
@@ -174,16 +228,24 @@ tool(
 
 tool(
   "cde_folder_update",
-  "Renames a folder, sets its ISO 19650 state (wip/shared/published/archived) or binds a naming standard (null to unbind).",
+  "Renames a folder, sets its ISO 19650 state (wip/shared/published/archived) or its naming: namingStandardId binds a standard " +
+    "(null to unbind = inherit); namingMode inherit = the parent's standard (else the container standard), standard = its own " +
+    "(needs namingStandardId), none = no standard here and in the subfolders that inherit (no container standard either).",
   {
     projectId: pid,
     folderId: id("Folder id"),
     name: z.string().optional(),
     state: z.enum(["wip", "shared", "published", "archived"]).nullable().optional(),
     namingStandardId: z.string().uuid().nullable().optional(),
+    namingMode: z.enum(["inherit", "none", "standard"]).optional(),
   },
   (a) =>
-    call("PATCH", `/projects/${a.projectId}/folders/${a.folderId}`, { name: a.name, state: a.state, namingStandardId: a.namingStandardId }),
+    call("PATCH", `/projects/${a.projectId}/folders/${a.folderId}`, {
+      name: a.name,
+      state: a.state,
+      namingStandardId: a.namingStandardId,
+      namingMode: a.namingMode,
+    }),
   { write: true },
 );
 

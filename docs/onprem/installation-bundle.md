@@ -124,8 +124,8 @@ readability but does not provide confidentiality. The real protection is the sig
 | `off` | `:80` | HTTP only, `SECURE_COOKIES=0` |
 
 The application listens only on the internal Docker network (it publishes no ports); only Caddy is exposed.
-With `CDE_TRUST_PROXY=1`, the client IP (login attempt limit, logs) and the HTTPS information are read
-from the proxy.
+With `CDE_TRUST_PROXY=1` (private ranges), the client IP (login attempt limit, logs) and the HTTPS
+information are read from Caddy ([Reverse proxy and the client IP](reverse-proxy.md)).
 
 ## 4. Management command (`sitekeep`)
 
@@ -208,7 +208,7 @@ In order of priority. The Linux bundle (`v1.0.0-rc1`) is ready end to end; these
 | 6 | **Office editing** (optional) | ONLYOFFICE / Collabora are not in the bundle; a profile in `compose.yml` and an "office editing" question in the wizard. | none |
 | 7 | **arm64 bundle** (optional) | For customers who want an ARM server; a second platform in the workflow. | none |
 | 8 | **Stronger code protection** (optional) | V8 bytecode if minification is not enough; compatibility work with the Node version and the workers (§2). | decision |
-| 9 | **Zero-touch installation: missing wizard steps** | Decision (09.11.2026): the team does not handle installations, and requests outside the wizard are paid (pricing document §3.3). To add to the wizard: SMTP (with a test email), off-server backup target (with a test write; together with #3), SSO/LDAP in Enterprise (with a connection test), summary and confirmation screen. The licence step is in #2. | none |
+| 9 | **Zero-touch installation: missing wizard steps** | Decision (09.11.2026): the team does not handle installations, and requests outside the wizard are paid (pricing document §3.3). To add to the wizard: SMTP (a test email; until then the customer sets it afterwards in Administration → E-mail (SMTP), see [docker-compose.md](docker-compose.md#e-mail-smtp)), off-server backup target (with a test write; together with #3), SSO/LDAP in Enterprise (with a connection test), summary and confirmation screen. The licence step is in #2. | none |
 | 10 | **Self smoke test and installation report** | At the end of the installation, a short check on the customer server (health, login, file upload/download, IFC preview, backup) and a PDF installation report; optionally sent to 7Dimensions. | none |
 | 11 | **First-run wizard (web)** | On the administrator's first login: organisation details, user invitation / CSV / LDAP import, first project template (ISO 19650 UK NA, ÇŞB 2026 (Turkish ministry standard), blank) with automatic setup of project code, task teams, folders, naming and approval workflow, quick capacity check. | none |
 | 12 | **Automatic provisioning for hosting** | Form on the product website → answers file → server provisioning (Hetzner API) → `install.sh --answers` → first-run data. No manual intervention. | none |

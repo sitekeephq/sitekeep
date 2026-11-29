@@ -74,6 +74,23 @@ Release: the handler needs SDK 0.13.0 (`TemplateApplyContext`). Publish the SDK,
 `devDependencies` / `peerDependencies`, release the module and pin it here.
 `apps/server/test/modules/field/template-apply.test.ts` runs once the installed version has the handler.
 
+## Assigned and recurring forms (Field 0.8.0)
+
+A form has an assignee (**Sorumlu**) and a due date (**Termin**). The assignee may fill the draft; only a project
+administrator or the author assigns, re-assigns or deletes it (audit `form.assigned`, in-app and e-mail notification
+`form.assigned`, `form.due_soon`, `form.overdue`; see [WORKFLOW_EMAIL](../features/WORKFLOW_EMAIL.md)). The assignee
+must be a member of the project. Bugün lists the user's draft forms (made by them and not assigned to somebody else,
+or assigned to them) with the due date, through `field.forms` `drafts` (`FormSummary.dueDate`, SDK 0.24.0).
+
+A template can have a **repeat schedule** (every day, every weekday, weekly on a weekday, monthly on a day 1-28; assignee;
+due after N days; start date), set by a project administrator (audit `form.template_schedule`). The module's
+`reminders` hook (the daily and periodic reminder run) makes one draft form per template and day, unique in the
+database (`forms_scheduled`), assigned to the schedule's person, and sends the due reminders.
+
+The forms list has search, the Sorumlu and Sıradaki taraf (whose turn: the assignee or author of a draft, the current step's
+parties of a review) columns and filters, a column chooser, bulk edit of assignee / due date for drafts, and an Excel
+export (`GET /projects/:pid/forms-export`, same filters).
+
 ## Tests
 
 | Location | What |

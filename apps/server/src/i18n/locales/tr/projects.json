@@ -17,7 +17,13 @@
     "roleNotInTemplate": "\"{{key}}\" rolü şablonda yok.",
     "companyNotFound": "Seçilen firmalardan biri bulunamadı.",
     "companyNotInProject": "Firma bu projede değil. Firmaları projeye proje yöneticisi ekler.",
-    "companyInUse": "Firma bu projede hâlâ kullanılıyor (üyeler, roller, izinler ya da kayıtlar)."
+    "companyInUse": "Firma bu projede hâlâ kullanılıyor (üyeler, roller, izinler ya da kayıtlar).",
+    "adminOnly": "Sistem yöneticisi olmalısınız.",
+    "templateNameTaken": "Kitaplıkta \"{{name}}\" adında bir şablon zaten var.",
+    "menuHidden": "Bu bölüm bu projede sizin rolünüz için kapalı. Erişim için proje yöneticisine başvurun.",
+    "menuReadOnly": "Bu bölümde sizin rolünüz yalnız görüntüleyebilir. Değişiklik için proje yöneticisine başvurun.",
+    "menuAlwaysOn": "Bugün, Dokümanlar, Konumlar ve ayarlar kapatılamaz ya da kısıtlanamaz.",
+    "menuUnknownRole": "İzin tablosundaki bir rol bu projede yok. Sayfayı yenileyip yeniden deneyin."
   },
   "warnings": {
     "rolesWithoutCompany": "Firma atanmamış roller: {{roles}}. Bu rollerin klasör yetkileri ve akış adımları atlanır; sonradan elle eklenebilir.",

@@ -29,6 +29,8 @@ export const modelSets = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     items: jsonb("items").$type<ModelSetItem[]>().notNull().default([]),
+    /** Folders (with their subfolders) whose models belong to the set automatically, latest version each. */
+    folderIds: jsonb("folder_ids").$type<string[]>().notNull().default([]),
     createdBy: uuid("created_by").references(() => users.id),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
