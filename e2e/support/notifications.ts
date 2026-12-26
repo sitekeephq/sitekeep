@@ -1,6 +1,7 @@
 /**
  * Notifications for the admin account (notifications specs): a second person, member of two new
- * projects, assigns an action to the admin in each, so the admin gets one "work.assigned" per project.
+ * projects, assigns a transmittal to the admin in each, so the admin gets one "work.assigned" per project.
+ * Transmittals are part of SiteKeep Community; actions and meetings need the Enterprise module Manage.
  */
 import { randomUUID } from "node:crypto";
 import { request as playwrightRequest, type APIRequestContext } from "@playwright/test";
@@ -35,7 +36,7 @@ export async function seedNotifications(admin: APIRequestContext, baseURL: strin
     const titles: string[] = [];
     for (const p of projects) {
       const title = `Kontrol ${p.code}`;
-      await ok(await other.post(`/api/v1/projects/${p.id}/works`, { data: { typeKey: "aksiyon", title, assigneeUserId: me.id } }), "work");
+      await ok(await other.post(`/api/v1/projects/${p.id}/works`, { data: { typeKey: "transmittal", title, fields: { amac: "bilgi" }, assigneeUserId: me.id } }), "work");
       titles.push(title);
     }
     return { projects, titles };
