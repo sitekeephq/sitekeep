@@ -21,7 +21,9 @@
     "redirectUserInfo": "\"{{uri}}\": adreste kullanıcı adı veya şifre olamaz.",
     "redirectHttpLoopback": "\"{{uri}}\": http yalnız yerel adreslerde (127.0.0.1, localhost) kullanılabilir; diğer adresler https olmalı.",
     "redirectScheme": "\"{{uri}}\": yalnız https, yerel http ya da ters alan adı biçiminde uygulama adresi (ör. com.firma.uygulama:/geri) kullanılabilir.",
-    "tooManyAttempts": "Çok fazla hatalı deneme. Daha sonra yeniden deneyin."
+    "tooManyAttempts": "Çok fazla hatalı deneme. Daha sonra yeniden deneyin.",
+    "builtinOnlyEnable": "{{name}} yerleşik bir uygulamadır: yalnızca devre dışı bırakılabilir veya yeniden etkinleştirilebilir.",
+    "builtinNoDelete": "{{name}} yerleşik bir uygulamadır ve silinemez; devre dışı bırakabilirsiniz."
   },
   "entities": {
     "connectedApp": "Bağlı uygulama",

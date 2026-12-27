@@ -148,6 +148,7 @@ export async function opencdePageRoutes(api: FastifyInstance, deps: ResolvedDeps
                   }
                 : null,
             existingError: r.documentId && !f ? tReq(req)("opencde:errors.documentToUpdateMissing") : null,
+            metadata: r.metadata ?? null,
           };
         }),
     };

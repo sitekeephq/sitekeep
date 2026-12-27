@@ -1,4 +1,5 @@
 import { isApprovedOutcome, pathSegments, renderPattern, validateName } from "@sitekeep/shared";
+import { emitVersionAdded } from "../files/version-events.js";
 import { queueSheetsFor } from "../sheets/service.js";
 import { and, eq, isNull } from "drizzle-orm";
 import { audit } from "../core/platform/audit.js";
@@ -284,6 +285,17 @@ export async function copyApprovedFiles(ctx: ReviewCtx, review: ReviewRow, actor
         await jobs.enqueue("ifc_to_frag", { versionId: out.version.id });
       // Drawing sheets of the approved copy (FP-2): Shared and Published are scanned by default.
       if (out.created) await queueSheetsFor(jobs, out.version.id, out.file.name);
+      // Modules (Connect: send to Autodesk at once) learn about the new Shared / Published version.
+      if (out.created)
+        emitVersionAdded({
+          projectId: review.projectId,
+          folderId: out.file.folderId,
+          fileId: out.file.id,
+          versionId: out.version.id,
+          version: out.version.version,
+          name: out.file.name,
+          via: "review_copy",
+        });
       report.copied++;
       report.results.push({
         name,

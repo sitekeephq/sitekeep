@@ -13,7 +13,8 @@
       "switchAccount": "Başka Hesapla Giriş Yap"
     },
     "notYou": "Siz değil misiniz?",
-    "redirecting": "Yönlendiriliyor…"
+    "redirecting": "Yönlendiriliyor…",
+    "dynamic": "Bu uygulama kendini kaydetti; adı bir yönetici tarafından denetlenmedi. Bağlantıyı kendiniz başlattıysanız onaylayın, örneğin Claude → Ayarlar → Bağlayıcılar bölümünden."
   },
   "opencde": {
     "errors": {
@@ -68,7 +69,8 @@
         "emptyName": "Ad boş olamaz.",
         "keepExtension": "Uzantı .{{ext}} kalmalı."
       },
-      "footnote": "Dosyalar uygulamadan doğrudan bu sunucuya gönderilir; dışarıya veri çıkmaz. Yükleme normal yüklemeyle aynı kurallardan geçer (isimlendirme, öznitelikler, IFC modeli hazırlama, bildirimler, denetim kaydı)."
+      "footnote": "Dosyalar uygulamadan doğrudan bu sunucuya gönderilir; dışarıya veri çıkmaz. Yükleme normal yüklemeyle aynı kurallardan geçer (isimlendirme, öznitelikler, IFC modeli hazırlama, bildirimler, denetim kaydı).",
+      "prefilled": "Alanlar {{client}} tarafından gönderilen bilgilerle dolduruldu; göndermeden önce değiştirebilirsiniz."
     },
     "select": {
       "frameTitle": "Dış Uygulama İçin Belge Seç",

@@ -165,6 +165,8 @@ export interface McpSettings {
   allowWriteTokens: boolean;
   tokenCreators: TokenCreators;
   maxTokenDays: number | null;
+  /** MCP clients (Claude) may register themselves as OAuth clients (RFC 7591). */
+  allowClientRegistration: boolean;
 }
 export interface AiProviderDto {
   id: string;
@@ -463,9 +465,9 @@ export const api = {
   updateCompany: (id: string, c: { name?: string; code?: string | null; address?: string | null; email?: string | null }) =>
     patch<CompanyDto>(`/companies/${id}`, c),
   users: () => get<UserDto[]>("/users"),
-  createUser: (u: { email: string; name: string; password: string; companyId: string | null; isAdmin: boolean; isAuditor?: boolean; mustChangePassword?: boolean }) =>
+  createUser: (u: { email: string; name: string; password: string; companyId: string | null; isAdmin: boolean; isAuditor?: boolean; canCreateProjects?: boolean; mustChangePassword?: boolean }) =>
     post<UserDto>("/users", u),
-  updateUser: (id: string, u: Partial<{ name: string; companyId: string | null; isAdmin: boolean; isAuditor: boolean; disabled: boolean; password: string }>) =>
+  updateUser: (id: string, u: Partial<{ name: string; companyId: string | null; isAdmin: boolean; isAuditor: boolean; canCreateProjects: boolean; disabled: boolean; password: string }>) =>
     patch<UserDto>(`/users/${id}`, u),
 
   adminStatus: () => get<AdminStatusDto>("/admin/status"),

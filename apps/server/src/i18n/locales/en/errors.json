@@ -20,6 +20,7 @@
     "sessionRequired": "This action requires a browser session; it cannot be done with an API access token.",
     "tokensSessionOnly": "API access tokens can only be managed from a browser session.",
     "openCdeOnly": "This access token was issued only for the OpenCDE APIs (BCF, Documents); it has no read or write permission.",
+    "mcpOnly": "This access token was issued only for the MCP endpoint (/mcp) of an AI assistant; it cannot call the API directly.",
     "projectLimited": "This access token is limited to specific projects; it cannot make changes outside a project.",
     "readOnly": "This access token has read-only permission."
   },

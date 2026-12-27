@@ -141,6 +141,64 @@ const BROWSER_OFFICE: Record<string, BrowserOffice> = {
   ppsx: "pptx",
 };
 
+/**
+ * How the page behind an external link (and the share dialog's preview) shows a file: the PDF itself, an
+ * office file through its PDF (made by the configured converter), an image as itself; null for anything
+ * else (models, drawings, archives …), which is only downloaded.
+ */
+export function shareViewKind(fileName: string): "pdf" | "office" | "image" | null {
+  const spec = viewerFor(fileName);
+  if (spec.kind === "pdf") return "pdf";
+  if (spec.kind === "image") return "image";
+  if ((spec.kind === "document" || spec.kind === "slides" || spec.kind === "sheet") && spec.onDemand.includes("pdf")) return "office";
+  return null;
+}
+
+/**
+ * What **View** on the page behind an external link opens: the kinds of shareViewKind, and besides them a model
+ * (IFC, and the formats a module converts to IFC, such as Revit) in a read-only 3D viewer and a drawing (DWG, DXF)
+ * in a read-only 2D viewer. Models and drawings are shown from their viewer data only (the model's Fragments, the
+ * drawing's prebuilt 2D scene), never from the original file. The server decides (it knows the module formats);
+ * the page takes the kind the server lists with each file.
+ */
+export type ShareViewerKind = "pdf" | "office" | "image" | "model" | "drawing";
+
+export function shareViewerKind(fileName: string): ShareViewerKind | null {
+  const kind = shareViewKind(fileName);
+  if (kind) return kind;
+  const spec = viewerFor(fileName);
+  if (spec.kind === "ifc") return "model";
+  if (spec.kind === "cad") return "drawing";
+  return null;
+}
+
+/**
+ * Files whose card picture the server draws (GET …/versions/:vid/thumbnail): models (IFC and the formats
+ * modules convert to it) and drawings (DWG, DXF). PDFs, office files and images are drawn in the browser.
+ */
+export function fileThumbnailKind(fileName: string): "model" | "drawing" | null {
+  const kind = viewerFor(fileName).kind;
+  return kind === "ifc" ? "model" : kind === "cad" ? "drawing" : null;
+}
+
+/**
+ * The small picture of a file on the page behind an external link (POST /public/shares/thumbnail): models and
+ * drawings as fileThumbnailKind; PDFs and office files (through their PDF) as their first page; images scaled
+ * down (not SVG, which may carry anything). Drawn by the server, so the recipient's browser never gets the file.
+ */
+export type ShareThumbnailKind = "model" | "drawing" | "page" | "image";
+
+export function shareThumbnailKind(fileName: string): ShareThumbnailKind | null {
+  const drawn = fileThumbnailKind(fileName);
+  if (drawn) return drawn;
+  const kind = shareViewKind(fileName);
+  if (kind === "pdf" || kind === "office") return "page";
+  if (kind === "image") return SHARE_THUMB_IMAGES.has(splitExtension(fileName).extension.toLowerCase()) ? "image" : null;
+  return null;
+}
+/** Image types the server scales down for a share thumbnail (it reads their size before decoding them). */
+const SHARE_THUMB_IMAGES = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp"]);
+
 /** In-browser renderer of an office extension; null for legacy binary formats (.doc, .ppt, .rtf, .odp). */
 export function browserOffice(extension: string): BrowserOffice | null {
   return BROWSER_OFFICE[extension.trim().replace(/^\.+/, "").toLowerCase()] ?? null;
@@ -228,6 +286,24 @@ export interface PreviewMeta {
   sceneModelKey?: string;
   /** Sheet thumbnails (kind "thumbs", server side): each page's JPEG inside the stored object. */
   thumbs?: SheetThumbEntry[];
+  /** File thumbnail of a model or drawing (kind "thumb", server side): how it was made. */
+  fileThumb?: FileThumbMeta;
+}
+
+/** The stored file thumbnail (one WebP) of a model or a drawing (and, for external links, a page or an image). */
+export interface FileThumbMeta {
+  source: ShareThumbnailKind;
+  width: number;
+  height: number;
+  bytes: number;
+  /** Time to make it, ms. */
+  ms: number;
+  /** Triangles (model) or primitives (drawing) drawn. */
+  drawn: number;
+  /** Elements left out to stay in the budget (model), primitives over the budget (drawing). */
+  skipped?: number;
+  /** Drawing: drawn from the model-space-only scene. */
+  modelSpace?: boolean;
 }
 
 /** One page's thumbnail in the stored thumbnails of a version: its byte range. */
@@ -238,10 +314,11 @@ export interface SheetThumbEntry {
 }
 
 /**
- * Kinds stored in version_previews: the viewer previews and "thumbs", the sheet thumbnails the
- * server makes (served by the sheets API, not by the preview routes).
+ * Kinds stored in version_previews: the viewer previews, "thumbs", the sheet thumbnails the server
+ * makes (served by the sheets API), and "thumb", the file thumbnail of a model or drawing (served by
+ * GET …/versions/:vid/thumbnail). Neither is a preview the routes list.
  */
-export type StoredPreviewKind = PreviewKind | "thumbs";
+export type StoredPreviewKind = PreviewKind | "thumbs" | "thumb";
 
 /**
  * Result of the drawing check after conversion:

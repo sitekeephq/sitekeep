@@ -18,7 +18,7 @@ import type { FileOfficeDto, OfficeSessionDto } from "@sitekeep/shared";
 import { buildApp } from "../../../src/app/build-app.js";
 import { hashPassword } from "../../../src/core/security/auth.js";
 import { openDb, type DbHandle } from "../../../src/db/index.js";
-import { auditLog, projectMembers, systemSettings, users, versionPreviews, versionTexts, wopiLocks, wopiTokens } from "../../../src/db/schema.js";
+import { auditLog, files, projectMembers, systemSettings, users, versionPreviews, versionTexts, wopiLocks, wopiTokens } from "../../../src/db/schema.js";
 import { JobQueue } from "../../../src/jobs/queue.js";
 import { LocalStorage } from "../../../src/core/platform/storage.js";
 import { Converters } from "../../../src/previews/converters.js";
@@ -595,6 +595,38 @@ describe("office integration (WOPI)", () => {
     expect(r.statusCode).toBe(409);
     // A released lock does not block uploads.
     expect((await admin("GET", `/projects/${pid}/files/${fileId}/office`)).body.lock).toBeNull();
+  });
+
+  it("security classes: a hidden file is not found, a download-restricted one cannot be exported", async () => {
+    const { issueWopiToken } = await import("@sitekeephq/sitekeep-ee-connect/internal/office/wopi.js");
+    const { token } = await issueWopiToken(handle.db, {
+      userId: ids["ece@7d.test"]!,
+      projectId: pid,
+      fileId,
+      mode: "view",
+      permission: { level: "edit", canUpload: true, canDownload: true },
+      postMessageOrigin: ORIGIN,
+      editor: "collabora",
+      ttlMinutes: 10,
+    });
+    expect((await wopi("GET", `/wopi/files/${fileId}`, token)).json()).toMatchObject({ DisableExport: false });
+    // "Hassas" hides the file from members outside its allowed roles: the editor sees nothing.
+    await handle.db.update(files).set({ securityClass: "sensitive" }).where(eq(files.id, fileId));
+    try {
+      expect((await wopi("GET", `/wopi/files/${fileId}`, token)).statusCode).toBe(404);
+      expect((await wopi("GET", `/wopi/files/${fileId}/contents`, token)).statusCode).toBe(404);
+      expect((await ece("POST", `/projects/${pid}/files/${fileId}/office/session`, { mode: "view" })).status).toBe(404);
+      // A class that only restricts downloads: readable, but no export or print.
+      const list = (await admin("GET", `/projects/${pid}/security-classes`)).body as Array<Record<string, unknown>>;
+      const put = await admin("PUT", `/projects/${pid}/security-classes`, {
+        classes: list.map((c) => (c.code === "sensitive" ? { ...c, hideFromOthers: false, restrictDownload: true } : c)),
+      });
+      expect(put.status, JSON.stringify(put.body)).toBe(200);
+      expect((await wopi("GET", `/wopi/files/${fileId}`, token)).json()).toMatchObject({ DisableExport: true, DisablePrint: true });
+    } finally {
+      await handle.db.update(files).set({ securityClass: null }).where(eq(files.id, fileId));
+    }
+    expect((await wopi("GET", `/wopi/files/${fileId}`, token)).json()).toMatchObject({ DisableExport: false });
   });
 
   it("a read-only user cannot write, lock or export", async () => {

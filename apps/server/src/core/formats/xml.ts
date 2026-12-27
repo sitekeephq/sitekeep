@@ -12,6 +12,41 @@ export interface XmlNode {
   text: string;
 }
 
+/**
+ * Elements of one name in document order: the text between the tag name and ">" and the content up
+ * to the first closing tag (undefined when self-closing). One forward pass: a lazy regex would
+ * rescan the rest of the file for every unclosed tag.
+ */
+export function* xmlElements(xml: string, tag: string): Generator<{ attrs: string; inner: string | undefined }> {
+  const open = `<${tag}`;
+  const close = `</${tag}>`;
+  let at = 0;
+  for (;;) {
+    const start = xml.indexOf(open, at);
+    if (start < 0) return;
+    const from = start + open.length;
+    const next = xml[from];
+    if (next !== ">" && next !== "/" && !/\s/.test(next ?? "")) {
+      at = from;
+      continue;
+    }
+    const gt = xml.indexOf(">", from);
+    if (gt < 0) return;
+    if (xml[gt - 1] === "/") {
+      yield { attrs: xml.slice(from, gt - 1), inner: undefined };
+      at = gt + 1;
+      continue;
+    }
+    const end = xml.indexOf(close, gt + 1);
+    if (end < 0) return;
+    yield { attrs: xml.slice(from, gt), inner: xml.slice(gt + 1, end) };
+    at = end + close.length;
+  }
+}
+
+/** Elements one tree may hold: far above real project files, far below what fills the heap. */
+const MAX_NODES = 3_000_000;
+
 const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
 
 export function decodeEntities(s: string): string {
@@ -36,6 +71,7 @@ export function parseXml(src: string): XmlNode {
   const n = src.length;
   let i = 0;
   const top = () => stack[stack.length - 1]!;
+  let nodes = 0;
   while (i < n) {
     const lt = src.indexOf("<", i);
     if (lt < 0) {
@@ -95,8 +131,10 @@ export function parseXml(src: string): XmlNode {
       i = j + 1;
       continue;
     }
+    if (++nodes > MAX_NODES) throw new Error("XML document has too many elements.");
     const node: XmlNode = { name: localName(m[0]), attrs: {}, children: [], text: "" };
-    const attrRe = /([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    // The lookbehind keeps a long token without "=" from being retried at every position.
+    const attrRe = /(?<![^\s=])([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
     const rest = body.slice(m[0].length);
     let a: RegExpExecArray | null;
     while ((a = attrRe.exec(rest))) node.attrs[localName(a[1]!)] = decodeEntities(a[2] ?? a[3] ?? "");

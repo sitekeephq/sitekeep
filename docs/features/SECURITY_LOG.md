@@ -23,7 +23,7 @@ security events, newest first.
 | Sign-in | `auth.login`, `auth.oidc_login`, `auth.login_failed`, `auth.locked`, `auth.locks_cleared`, `auth.sessions_ended`, `auth.password_changed` |
 | Two-factor authentication | `auth.two_factor_*` |
 | Users | `user.created`, `user.updated` (name, company, disabled, rights), `user.anonymised`, `user.email_changed`, `user.data_exported`, `user.data_export_downloaded`, `audit.personal_erased`, `invitation.accepted` |
-| Permissions and roles | `member.*`, `role.*`, `role_package.applied`, `folder.permissions_set`, `folder.owner_team_set`, `invitation.created` / `resent` / `revoked`, and `user.created` / `user.updated` that set System Administrator or Auditor rights (`details.isAdmin`, `details.isAuditor`) |
+| Permissions and roles | `member.*`, `role.*`, `role_package.applied`, `folder.permissions_set`, `folder.owner_team_set`, `invitation.created` / `resent` / `revoked`, and `user.created` / `user.updated` that set System Administrator, Auditor or [Can Create Projects](PROJECT_CREATORS.md) rights (`details.isAdmin`, `details.isAuditor`, `details.canCreateProjects`) |
 | Settings | `auth.security_settings`, `auth.google_settings`, `auth.oidc_provider_*`, `settings.*` (privacy, MCP, office…), `invitation.settings`, `security.alert_settings`, `license.installed` / `removed`, `cde.settings_updated`, `project.modules_updated` |
 | External connections | `privacy.kill_switch_on`, `privacy.kill_switch_off`, `privacy.connection_updated` |
 | Access keys and OAuth | `auth.token_created`, `oauth.authorize`, `oauth.consent_granted` / `denied`, `oauth.revoked`, `oauth.client_*`, `oauth.code_reused`, `oauth.refresh_reused` (not every token issue or refresh) |

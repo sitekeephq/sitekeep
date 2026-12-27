@@ -26,7 +26,7 @@ code no longer in the list counts as the most restricted class, so removing a cl
 | `hideFromOthers` | do not see the folder or file at all: 404, left out of folder contents, search, reports, models, OpenCDE, ZIP |
 | `restrictDownload` | no download (original, IFC, PDF merge), no copy, no ZIP, no download of review or work attachments |
 | `restrictShare` | no public share link or external transmittal; a project bridge does not carry the file to the other project; a link made earlier stops serving it when the class was raised and its maker is not allowed |
-| `restrictOutbound` | the content does not go to outside connections: requests with an API token (the MCP server, scripts) or an OAuth client (OpenCDE) get metadata only; AI features (naming suggestion, specification register, comparison summary, model questions) fall back to their rule-based result; modules (Forma / ACC sync) check `requireClassAllows(…, "restrictOutbound")` from the SDK |
+| `restrictOutbound` | the content does not go to outside connections: requests with an API token (the MCP server, scripts) or an OAuth client (OpenCDE) get metadata only; AI features (naming suggestion, specification register, comparison summary, model questions) fall back to their rule-based result; modules (Forma / ACC sync) check `requireClassAllows(…, "restrictOutbound")` from the SDK; Connect 0.16.0 never pushes such a file to ACC, for anyone: the push is skipped, shown as a `security_class` conflict on Forma Eşitleme and audited (`autodesk.push_skipped`, [FORMA_SYNC.md](FORMA_SYNC.md#security-classes-connect-0160)) |
 
 and, for everyone:
 
@@ -76,6 +76,9 @@ log, watermark text), `apps/server/src/previews/watermark.ts` (PDF watermark).
 ## Limits
 
 - Watermarks are burnt into PDFs only; images, office files and models are watermarked on screen.
+- Office editing in the browser (Connect WOPI): `hideFromOthers` answers 404 to a member outside the allowed roles,
+  `restrictDownload` opens the file without export and print (`DisableExport`, `DisablePrint`). The office editor is
+  the installation's own server set by the administrator, so `restrictOutbound` does not stop it.
 - AI is refused for a restricted class whatever the model (also a local one); allow a role if a team
   needs it.
 - The class of a file attached to an existing review or work is checked when the attachment is

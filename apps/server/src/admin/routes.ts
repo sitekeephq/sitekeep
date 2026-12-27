@@ -268,6 +268,8 @@ export async function adminRoutes(api: FastifyInstance, deps: AppDeps) {
         companyId: z.string().uuid().nullable().optional(),
         isAdmin: z.boolean().optional(),
         isAuditor: z.boolean().optional(),
+        /** May create projects (docs/features/PROJECT_CREATORS.md). */
+        canCreateProjects: z.boolean().optional(),
         mustChangePassword: z.boolean().optional(),
       })
       .parse(req.body);
@@ -284,16 +286,22 @@ export async function adminRoutes(api: FastifyInstance, deps: AppDeps) {
         companyId: body.companyId ?? null,
         isAdmin: body.isAdmin ?? false,
         isAuditor: body.isAuditor ?? false,
+        canCreateProjects: body.canCreateProjects ?? false,
         prefs,
       })
       .returning();
-    // System roles given at creation are on the record (security log, the "new administrator" alert).
+    // System roles and rights given at creation are on the record (security log, the "new administrator" alert).
+    const rights = {
+      ...(row!.isAdmin && { isAdmin: true }),
+      ...(row!.isAuditor && { isAuditor: true }),
+      ...(row!.canCreateProjects && { canCreateProjects: true }),
+    };
     await audit(db, {
       userId: req.user!.id,
       action: "user.created",
       targetType: "user",
       targetId: row!.id,
-      ...((row!.isAdmin || row!.isAuditor) && { details: { ...(row!.isAdmin && { isAdmin: true }), ...(row!.isAuditor && { isAuditor: true }) } }),
+      ...(Object.keys(rights).length && { details: rights }),
     });
     await refreshSeats(db);
     return toUserDto(row!);
@@ -308,6 +316,8 @@ export async function adminRoutes(api: FastifyInstance, deps: AppDeps) {
         isAdmin: z.boolean().optional(),
         /** Read-only auditor (docs/features/SECURITY_LOG.md#auditor). */
         isAuditor: z.boolean().optional(),
+        /** May create projects without being a system administrator (docs/features/PROJECT_CREATORS.md). */
+        canCreateProjects: z.boolean().optional(),
         disabled: z.boolean().optional(),
         password: z.string().optional(),
       })
@@ -319,6 +329,7 @@ export async function adminRoutes(api: FastifyInstance, deps: AppDeps) {
       companyId: body.companyId,
       isAdmin: body.isAdmin,
       isAuditor: body.isAuditor,
+      canCreateProjects: body.canCreateProjects,
       disabled: body.disabled,
       // Enabling an invited account by hand ends its invitation (the person signs in with the password set here).
       ...(body.disabled === false ? { pending: false } : {}),

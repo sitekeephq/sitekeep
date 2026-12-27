@@ -57,6 +57,9 @@ test("metraj inventory, group elements, grouping, version difference and Excel e
     await page.getByRole("button", { name: "V1 İle Karşılaştır" }).click();
     await expect(page).toHaveURL(new RegExp(`from=${v1.versionId}`));
     await expect(page.getByText("V1 → V2: 4 grupta metraj değişti, 5 grup aynı.")).toBeVisible();
+    // Approving and suggesting work on one version: disabled with the reason while comparing (demo QA).
+    await expect(page.getByRole("button", { name: "Metrajı Onayla" })).toBeDisabled();
+    await expect(page.getByText(/Metraj onayı ve poz önerisi tek bir sürüm üzerinde çalışır/)).toBeVisible();
     const totals = page.getByLabel("Fark Toplamları");
     await expect(totals.locator(".metric").filter({ hasText: "Net Alan" })).toContainText("72,39 → 58,89");
     await expect(totals.locator(".metric").filter({ hasText: "Net Alan" })).toContainText("-13,5");
@@ -86,5 +89,6 @@ test("metraj inventory, group elements, grouping, version difference and Excel e
   await test.step("back to the inventory", async () => {
     await page.getByLabel("Karşılaştır", { exact: true }).selectOption("");
     await expect(page.getByLabel("Toplamlar")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Metrajı Onayla" })).toBeEnabled();
   });
 });

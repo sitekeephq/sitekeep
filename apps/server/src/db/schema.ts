@@ -65,6 +65,12 @@ export const users = pgTable("users", {
    * every project's audit log and the chain check; changes nothing, no file access of its own.
    */
   isAuditor: boolean("is_auditor").notNull().default(false),
+  /**
+   * May create projects without being a system administrator (docs/features/PROJECT_CREATORS.md):
+   * the creator becomes the new project's administrator; no Administration access. System
+   * administrators can always create projects.
+   */
+  canCreateProjects: boolean("can_create_projects").notNull().default(false),
   companyId: uuid("company_id").references(() => companies.id),
   disabled: boolean("disabled").notNull().default(false),
   /**
@@ -102,6 +108,8 @@ export const tokens = pgTable(
     oauthClientId: uuid("oauth_client_id").references((): AnyPgColumn => oauthClients.id, { onDelete: "cascade" }),
     oauthFamilyId: uuid("oauth_family_id"),
     oauthScopes: text("oauth_scopes").array().$type<OAuthScope[]>(),
+    /** OAuth access tokens: RFC 8707 resource (audience) the token is bound to; null = not asked. */
+    oauthResource: text("oauth_resource"),
   },
   (t) => [index("tokens_user_idx").on(t.userId), index("tokens_oauth_family_idx").on(t.oauthFamilyId)],
 );

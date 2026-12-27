@@ -31,6 +31,7 @@ export { LocationSelect } from "../shared/ui/LocationSelect";
 export { MoreMenu } from "../shared/ui/MoreMenu";
 // Field hints ("?" beside a label) and decimal fields that take "," or "." (SDK 0.28.0, #307)
 export { FieldLabel, hintId } from "../shared/ui/FieldLabel";
+export { DateInput } from "../shared/ui/DateInput";
 export { DecimalInput } from "../shared/ui/DecimalInput";
 // The list column chooser every list uses (SDK 0.25.0)
 export { ColumnChooser, useColumnPrefs, type ColumnDef } from "../shared/ui/ColumnChooser";

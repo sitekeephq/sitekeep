@@ -10,6 +10,7 @@
 import { inflateRawSync } from "node:zlib";
 import { ZipFile } from "yazl";
 import { currentLanguage, tFor } from "../../i18n/index.js";
+import { xmlElements } from "./xml.js";
 
 export type Cell = string | number | null | undefined;
 
@@ -112,9 +113,13 @@ export async function writeXlsx(sheets: Sheet[]): Promise<Buffer> {
 
 // ---- Reader -------------------------------------------------------------------------------------
 
-/** Entries of a zip file (stored or deflated), read through the central directory. */
+/**
+ * Entries of a zip file (stored or deflated), read through the central directory. `limit` bounds
+ * the bytes really produced: a declared size that differs from the content is a corrupt file.
+ */
 export function unzipEntries(buf: Buffer, limit = 50 * 1024 * 1024, lang: string = currentLanguage()): Map<string, Buffer> {
   const t = tFor(lang);
+  const corrupt = () => new Error(t("works:errors.zipCorrupt"));
   const out = new Map<string, Buffer>();
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--)
@@ -126,8 +131,9 @@ export function unzipEntries(buf: Buffer, limit = 50 * 1024 * 1024, lang: string
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
   let total = 0;
+  let packed = 0;
   for (let n = 0; n < count; n++) {
-    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error(t("works:errors.zipCorrupt"));
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw corrupt();
     const method = buf.readUInt16LE(p + 10);
     const csize = buf.readUInt32LE(p + 20);
     const usize = buf.readUInt32LE(p + 24);
@@ -139,12 +145,21 @@ export function unzipEntries(buf: Buffer, limit = 50 * 1024 * 1024, lang: string
     p += 46 + nlen + elen + clen;
     total += usize;
     if (total > limit) throw new Error(t("works:errors.xlsxTooLarge"));
-    const lnlen = buf.readUInt16LE(local + 26);
-    const lelen = buf.readUInt16LE(local + 28);
-    const start = local + 30 + lnlen + lelen;
+    if (local + 30 > buf.length) throw corrupt();
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    // Entries never share data, so together they fit in the file.
+    packed += csize;
+    if (start + csize > buf.length || packed > buf.length) throw corrupt();
+    if (method !== 0 && method !== 8) continue;
     const data = buf.subarray(start, start + csize);
-    if (method === 0) out.set(name, Buffer.from(data));
-    else if (method === 8) out.set(name, inflateRawSync(data));
+    let content: Buffer;
+    try {
+      content = method === 0 ? Buffer.from(data) : inflateRawSync(data, { maxOutputLength: Math.max(1, usize) });
+    } catch {
+      throw corrupt();
+    }
+    if (content.length !== usize) throw corrupt();
+    out.set(name, content);
   }
   return out;
 }
@@ -160,43 +175,73 @@ const unesc = (s: string) =>
     .replace(/&amp;/g, "&");
 
 function textOf(xml: string): string {
-  return [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unesc(m[1]!)).join("");
+  let out = "";
+  for (const t of xmlElements(xml, "t")) out += unesc(t.inner ?? "");
+  return out;
 }
 
-function colIndex(ref: string): number {
-  const letters = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
+/** The sheet limits of Excel (last column XFD). */
+export const XLSX_MAX_COLUMNS = 16_384;
+export const XLSX_MAX_ROWS = 1_048_576;
+/** Cells one register may produce, padding included. */
+const MAX_CELLS = 2_000_000;
+
+/** Zero-based column of a cell reference; null beyond the last column of a sheet. */
+export function colIndex(ref: string): number | null {
   let n = 0;
-  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
-  return n - 1;
+  for (let i = 0; i < ref.length; i++) {
+    const c = ref.charCodeAt(i) - 64;
+    if (c < 1 || c > 26) break;
+    n = n * 26 + c;
+    if (n > XLSX_MAX_COLUMNS) return null;
+  }
+  return Math.max(n - 1, 0);
+}
+
+/**
+ * The cells of one <row>, by column. `budget.cells` is what the caller may still produce;
+ * `tooLarge` is thrown for a reference outside the sheet or a spent budget.
+ */
+export function rowCells(xml: string, strings: string[], budget: { cells: number }, tooLarge: () => Error): string[] {
+  const row: string[] = [];
+  for (const c of xmlElements(xml, "c")) {
+    const inner = c.inner ?? "";
+    const ref = /\br="([A-Z]+)(\d+)"/.exec(c.attrs);
+    const t = /\bt="([^"]+)"/.exec(c.attrs)?.[1];
+    const v = xmlElements(inner, "v").next().value?.inner;
+    let value = "";
+    if (t === "s") value = strings[Number(v)] ?? "";
+    else if (t === "inlineStr") value = textOf(inner);
+    else if (v !== undefined) value = unesc(v);
+    const idx = ref ? colIndex(ref[1]!) : row.length;
+    if (idx === null || idx >= XLSX_MAX_COLUMNS || (ref && Number(ref[2]) > XLSX_MAX_ROWS)) throw tooLarge();
+    budget.cells -= Math.max(1, idx + 1 - row.length);
+    if (budget.cells < 0) throw tooLarge();
+    while (row.length < idx) row.push("");
+    row[idx] = value;
+  }
+  return row;
+}
+
+/** The shared string table of a workbook. */
+export function sharedStrings(xml: string): string[] {
+  return [...xmlElements(xml, "si")].map((si) => textOf(si.inner ?? ""));
 }
 
 /** First worksheet as rows of strings. */
 export function readXlsx(buf: Buffer, lang: string = currentLanguage()): string[][] {
   const files = unzipEntries(buf, undefined, lang);
-  const shared = files.get("xl/sharedStrings.xml")?.toString("utf8") ?? "";
-  const strings = [...shared.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]!));
+  const strings = sharedStrings(files.get("xl/sharedStrings.xml")?.toString("utf8") ?? "");
   const sheetName =
     [...files.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => Number(/\d+/.exec(a)![0]) - Number(/\d+/.exec(b)![0]))[0];
   if (!sheetName) throw new Error(tFor(lang)("works:errors.xlsxNoSheet"));
   const xml = files.get(sheetName)!.toString("utf8");
+  const tooLarge = () => new Error(tFor(lang)("works:errors.xlsxTooLarge"));
+  const budget = { cells: MAX_CELLS };
   const rows: string[][] = [];
-  for (const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
-    const row: string[] = [];
-    for (const cm of rm[1]!.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const attrs = cm[1]!;
-      const inner = cm[2] ?? "";
-      const ref = /\br="([A-Z]+\d+)"/.exec(attrs)?.[1];
-      const t = /\bt="([^"]+)"/.exec(attrs)?.[1];
-      const v = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
-      let value = "";
-      if (t === "s") value = strings[Number(v)] ?? "";
-      else if (t === "inlineStr") value = textOf(inner);
-      else if (v !== undefined) value = unesc(v);
-      const idx = ref ? colIndex(ref) : row.length;
-      while (row.length < idx) row.push("");
-      row[idx] = value;
-    }
-    rows.push(row);
+  for (const row of xmlElements(xml, "row")) {
+    if (rows.length >= XLSX_MAX_ROWS || Number(/\br="(\d+)"/.exec(row.attrs)?.[1] ?? 0) > XLSX_MAX_ROWS) throw tooLarge();
+    rows.push(rowCells(row.inner ?? "", strings, budget, tooLarge));
   }
   return rows;
 }

@@ -8,8 +8,8 @@ SiteKeep editions and modules.
 |---|---|
 | Repository | [sitekeephq/sitekeep-platform](https://github.com/sitekeephq/sitekeep-platform) (private); local clone `~/Desktop/7dimensions/sitekeep-platform` |
 | Package | `@sitekeephq/sitekeep-ee-platform` (GitHub Packages) |
-| Version in this repository | `0.8.1` (`apps/server/package.json`, `apps/web/package.json`) |
-| SDK used | `@sitekeephq/sitekeep-sdk` `>=0.34.0 <1.0.0` |
+| Version in this repository | `0.9.0` (`apps/server/package.json`, `apps/web/package.json`) |
+| SDK used | `@sitekeephq/sitekeep-sdk` `>=0.37.0 <1.0.0` |
 | ID | `platform` (`SITEKEEP_MODULES`, licence `modules`) |
 
 ## What moved and what stayed

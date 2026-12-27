@@ -11,3 +11,7 @@ declare module "opentype.js" {
   export default opentype;
   export const parse: unknown;
 }
+declare module "dxf-viewer/src/ColorTransform.js" {
+  /** Contrast correction of a drawing colour against the background (thumb-worker.ts). */
+  export function TransformColor(color: number, clearColor: number, colorCorrection: boolean, blackWhiteInversion: boolean): number;
+}

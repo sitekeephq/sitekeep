@@ -1,12 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { parseCsvTable } from "@sitekeep/shared";
+import { mayCreateProjects, parseCsvTable } from "@sitekeep/shared";
 import type { ResolvedDeps } from "../app/deps.js";
 import { publicBaseUrl } from "../oauth/config.js";
 import { decodeText } from "../core/formats/text.js";
 import { readXlsx } from "../core/formats/xlsx.js";
 import { FolderTree, projectAccess, requireProjectAdmin } from "../core/security/access.js";
-import { badRequest, forbidden, notFound } from "../core/platform/http.js";
+import { badRequest, notFound } from "../core/platform/http.js";
 import { msg, requestLanguage } from "../i18n/index.js";
 import {
   builtInTemplates,
@@ -19,6 +19,7 @@ import {
 } from "../projects/project-templates.js";
 import { toFolderDto } from "../modules/documents/public.js";
 import { toProjectDto } from "../projects/dto.js";
+import { requireProjectCreator } from "../core/security/system-roles.js";
 import { libraryTemplate, librarySummaries, resolveLibraryTemplate } from "../projects/admin-projects.js";
 
 const languageQuery = z.string().regex(/^[a-z]{2}$/);
@@ -37,14 +38,15 @@ export async function templateRoutes(api: FastifyInstance, deps: ResolvedDeps) {
    */
   api.get<{ Querystring: { language?: string } }>("/templates", async (req) => {
     const list = templateSummaries(templateLanguage(req));
-    // The company library (administrators create projects; anyone else sees the built-in ones only).
-    return req.user?.isAdmin ? [...list, ...(await librarySummaries(db))] : list;
+    // The company library (for those who create projects: system administrators and project
+    // creators; anyone else sees the built-in ones only).
+    return mayCreateProjects(req.user) ? [...list, ...(await librarySummaries(db))] : list;
   });
 
   /** The template JSON itself, per-language values resolved as for the list. */
   api.get<{ Params: { id: string }; Querystring: { language?: string } }>("/templates/:id", async (req) => {
     if (req.params.id.startsWith("lib:")) {
-      if (!req.user?.isAdmin) throw forbidden(msg("templates:errors.adminRequired"));
+      requireProjectCreator(req);
       return (await libraryTemplate(db, req.params.id))!.row.template;
     }
     const t = builtInTemplates(templateLanguage(req)).get(req.params.id);
@@ -61,7 +63,7 @@ export async function templateRoutes(api: FastifyInstance, deps: ResolvedDeps) {
    * creating a project.
    */
   api.post("/projects/setup/preview", async (req) => {
-    if (!req.user!.isAdmin) throw forbidden(msg("templates:errors.adminRequired"));
+    requireProjectCreator(req);
     return dryRunProjectSetup(db, await resolveLibraryTemplate(db, req.body), requestLanguage(req), req.user!);
   });
 
@@ -70,7 +72,7 @@ export async function templateRoutes(api: FastifyInstance, deps: ResolvedDeps) {
    * encoding) as a table of strings. The wizard matches the columns (people-import.ts in shared).
    */
   api.post("/projects/setup/people-file", async (req) => {
-    if (!req.user!.isAdmin) throw forbidden(msg("templates:errors.adminRequired"));
+    requireProjectCreator(req);
     const body = z
       .object({ fileName: z.string().trim().min(1).max(255), content: z.string().min(1).max(4_000_000) })
       .parse(req.body);
@@ -93,7 +95,7 @@ export async function templateRoutes(api: FastifyInstance, deps: ResolvedDeps) {
    * wizard's people in one transaction; the v2 parts are applied after it and reported.
    */
   api.post("/projects/from-template", async (req) => {
-    if (!req.user!.isAdmin) throw forbidden(msg("templates:errors.adminRequired"));
+    requireProjectCreator(req);
     const r = await createProjectFromTemplate(db, req.user!, await resolveLibraryTemplate(db, req.body), requestLanguage(req), {
       mailer: deps.mailer,
       baseUrl: publicBaseUrl(deps.oauth, req),

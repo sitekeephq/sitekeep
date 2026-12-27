@@ -1,5 +1,5 @@
 import type { FastifyRequest } from "fastify";
-import { oauthApiAccess } from "@sitekeep/shared";
+import { oauthApiAccess, oauthMcpAccess } from "@sitekeep/shared";
 import { tokenAllowsProject } from "./access.js";
 import { forbidden, notFound } from "../platform/http.js";
 import { msg } from "../../i18n/index.js";
@@ -58,6 +58,8 @@ const CONSENT = /^\/api\/v1\/oauth\//;
  * - project-restricted tokens get 404 for other projects and cannot change system-level data.
  * OAuth access tokens of OpenCDE clients (kind "oauth") follow the same rules; their read/write
  * scope maps to `scope`, and a token with only OpenCDE scopes (bcf, documents) cannot use /api/v1.
+ * A token with only MCP scopes (mcp:read, mcp:write: Claude connectors) cannot call /api/v1 either;
+ * the MCP tools reach it in-process through the bridge (`via: "mcp"`), with the MCP scope as access.
  * Session cookies are unaffected.
  */
 export function enforceTokenScope(req: FastifyRequest) {
@@ -75,8 +77,11 @@ export function enforceTokenScope(req: FastifyRequest) {
   if (SESSION_ONLY.some((r) => r.test(route)) && route.startsWith("/api/v1/auth/tokens"))
     throw forbidden(msg("errors:tokenScope.tokensSessionOnly"));
 
-  if (token.kind === "oauth" && !oauthApiAccess(token.oauthScopes ?? []))
-    throw forbidden(msg("errors:tokenScope.openCdeOnly"));
+  if (token.kind === "oauth") {
+    const scopes = token.oauthScopes ?? [];
+    if (token.via === "mcp" ? !oauthMcpAccess(scopes) : !oauthApiAccess(scopes))
+      throw forbidden(msg(oauthMcpAccess(scopes) ? "errors:tokenScope.mcpOnly" : "errors:tokenScope.openCdeOnly"));
+  }
 
   const pid = (req.params as { pid?: string } | undefined)?.pid;
   if (token.projectIds) {

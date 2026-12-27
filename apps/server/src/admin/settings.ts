@@ -57,6 +57,7 @@ export async function adminSettingsRoutes(api: FastifyInstance, db: Db) {
         allowWriteTokens: z.boolean().optional(),
         tokenCreators: z.enum(["everyone", "project_admins", "admins"]).optional(),
         maxTokenDays: z.number().int().min(1).max(3650).nullable().optional(),
+        allowClientRegistration: z.boolean().optional(),
       })
       .parse(req.body);
     const next = { ...(await getMcpSettings(db)), ...stripUndefined(body) };

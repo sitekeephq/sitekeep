@@ -5,7 +5,7 @@
  *   /admin/oauth-clients …                              Yönetim → OAuth Uygulamaları
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, count, eq, gt, isNull, max } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull, max } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -20,7 +20,7 @@ import { audit } from "../core/platform/audit.js";
 import { hashToken, newToken } from "../core/security/auth.js";
 import { oauthClients, oauthConsents, oauthRefreshTokens, tokens } from "../db/schema.js";
 import { HttpError, badRequest, forbidden, notFound } from "../core/platform/http.js";
-import { checkAuthorizeRequest } from "./authorize.js";
+import { authorizeContext, checkAuthorizeRequest } from "./authorize.js";
 import { oauthEndpoints } from "./config.js";
 import { redirectTarget, redirectUriProblem, withParams } from "./redirect.js";
 import { issueCode, rememberConsent, revokeUserClient, type OAuthClientRow } from "./service.js";
@@ -68,11 +68,11 @@ export async function oauthApiRoutes(api: FastifyInstance, deps: ResolvedDeps) {
 
   api.get("/oauth/authorize-info", async (req): Promise<OAuthConsentDto> => {
     requireSession(req);
-    const check = await checkAuthorizeRequest(db, req.query as Record<string, unknown>);
+    const check = await checkAuthorizeRequest(db, req.query as Record<string, unknown>, await authorizeContext(db, opts, req));
     if (!check.ok) throw new HttpError(400, "invalid_request", check.redirectTo ? msg("oauth:errors.invalidClientRequest") : check.message, { redirectTo: check.redirectTo });
     const { client, redirectUri, scopes: granted } = check.request;
     return {
-      client: { clientId: client.clientId, name: client.name, description: client.description, type: client.type },
+      client: { clientId: client.clientId, name: client.name, description: client.description, type: client.type, dynamic: client.dynamic },
       scopes: granted,
       redirectUri,
       redirectTarget: redirectTarget(redirectUri),
@@ -83,7 +83,7 @@ export async function oauthApiRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     requireSession(req);
     const body = z.object({ params: z.record(z.string(), z.string()), approve: z.boolean() }).parse(req.body);
     const user = req.user!;
-    const check = await checkAuthorizeRequest(db, body.params);
+    const check = await checkAuthorizeRequest(db, body.params, await authorizeContext(db, opts, req));
     if (!check.ok) {
       if (check.redirectTo) return { redirectTo: check.redirectTo };
       throw badRequest(check.message);
@@ -95,7 +95,7 @@ export async function oauthApiRoutes(api: FastifyInstance, deps: ResolvedDeps) {
       return { redirectTo: withParams(r.redirectUri, { error: "access_denied", error_description: "The user denied access.", state: r.state }) };
     }
     await rememberConsent(db, user.id, r.client.id, r.scopes);
-    const code = await issueCode(db, opts, { client: r.client, userId: user.id, redirectUri: r.redirectUri, scopes: r.scopes, codeChallenge: r.codeChallenge });
+    const code = await issueCode(db, opts, { client: r.client, userId: user.id, redirectUri: r.redirectUri, scopes: r.scopes, codeChallenge: r.codeChallenge, resource: r.resource });
     await audit(db, { userId: user.id, action: "oauth.consent_granted", ...target, details: { clientId: r.client.clientId, scopes: r.scopes } });
     await audit(db, { userId: user.id, action: "oauth.authorize", ...target, details: { clientId: r.client.clientId, scopes: r.scopes, remembered: false } });
     return { redirectTo: withParams(r.redirectUri, { code, state: r.state }) };
@@ -180,6 +180,8 @@ export async function oauthApiRoutes(api: FastifyInstance, deps: ResolvedDeps) {
       redirectUris: c.redirectUris,
       scopes: normalizeOAuthScopes(c.scopes),
       enabled: c.enabled,
+      dynamic: c.dynamic,
+      builtin: c.builtin,
       secretSetAt: iso(c.secretSetAt),
       createdAt: c.createdAt.toISOString(),
       userCount: Number(byClient.get(c.id)?.users ?? 0),
@@ -198,7 +200,8 @@ export async function oauthApiRoutes(api: FastifyInstance, deps: ResolvedDeps) {
 
   api.get("/admin/oauth-clients", async (req) => {
     requireAdmin(req);
-    const rows = await db.select().from(oauthClients).orderBy(asc(oauthClients.name));
+    // Built-in clients first, then by name.
+    const rows = await db.select().from(oauthClients).orderBy(desc(oauthClients.builtin), asc(oauthClients.name));
     return { clients: await toDtos(rows), endpoints: oauthEndpoints(opts, req) };
   });
 
@@ -239,6 +242,9 @@ export async function oauthApiRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     const body = z
       .object({ name: name.optional(), description, redirectUris: redirectUris.optional(), scopes: scopes.optional(), enabled: z.boolean().optional() })
       .parse(req.body);
+    // A built-in client (AEC Pilot) keeps its fixed registration: it can only be turned off and on.
+    if (client.builtin && Object.keys(body).some((k) => k !== "enabled" && body[k as keyof typeof body] !== undefined))
+      throw badRequest(msg("oauth:errors.builtinOnlyEnable", { name: client.name }));
     const [row] = await db
       .update(oauthClients)
       .set({
@@ -273,6 +279,7 @@ export async function oauthApiRoutes(api: FastifyInstance, deps: ResolvedDeps) {
   api.delete<{ Params: { id: string } }>("/admin/oauth-clients/:id", async (req) => {
     requireAdmin(req);
     const client = await loadClient(req.params.id);
+    if (client.builtin) throw badRequest(msg("oauth:errors.builtinNoDelete", { name: client.name }));
     // Consents, codes, refresh and access tokens go with it (foreign keys cascade).
     await db.delete(oauthClients).where(eq(oauthClients.id, client.id));
     await audit(db, { userId: req.user!.id, action: "oauth.client_deleted", targetType: "oauth_client", targetId: client.id, details: { clientId: client.clientId, name: client.name } });

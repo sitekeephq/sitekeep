@@ -106,9 +106,9 @@ ARG EDITION=
 ARG WITH_RVT_RS=1
 ARG TARGETARCH
 ARG RVT_RS_REPO=sitekeephq/rvt-rs
-ARG RVT_RS_VERSION=0.27.0+sitekeep.1
-ARG RVT_RS_SHA256_AMD64=69515960c23a708cbae132cecf392198cb150906757278176f1d2e24c927dd95
-ARG RVT_RS_SHA256_ARM64=9c1718760bddf63d4abaa72b6be16626a6df7e566fc1858555794b4f326916dd
+ARG RVT_RS_VERSION=0.27.0+sitekeep.3
+ARG RVT_RS_SHA256_AMD64=148ef05e8f03c76c77a4c604311662c52b0f335cc7d1598be0233536a6a0ef7f
+ARG RVT_RS_SHA256_ARM64=2c56ff50d880b1087a26248ce7a48ec148c76375ea90f13a9cc348c7692de5de
 RUN mkdir -p /opt/rvt-rs/bin /opt/rvt-rs/legal \
  && if [ "$WITH_RVT_RS" = 1 ] && [ "$EDITION" != community ]; then \
       apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \

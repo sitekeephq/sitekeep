@@ -33,6 +33,7 @@ import {
   type DisciplineField,
   type ModelFilters,
 } from "../model-list";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 /** Why an open model could not be shown: "missing" = it is gone (deleted, moved away), "failed" = download or drawing. */
 export interface ModelLoadError {
@@ -236,18 +237,16 @@ export function ModelListPanel({
             <div className="model-list-field">
               <span className="muted small">{t("viewer.list.dateLabel")}</span>
               <div className="model-list-dates">
-                <input
-                  type="date"
+                <DateInput
                   aria-label={t("viewer.list.dateFrom")}
                   value={filters.from ?? ""}
-                  onChange={(e) => setFilters({ ...filters, from: e.target.value || null })}
+                  onChange={(v) => setFilters({ ...filters, from: v || null })}
                 />
                 <span aria-hidden="true">–</span>
-                <input
-                  type="date"
+                <DateInput
                   aria-label={t("viewer.list.dateTo")}
                   value={filters.to ?? ""}
-                  onChange={(e) => setFilters({ ...filters, to: e.target.value || null })}
+                  onChange={(v) => setFilters({ ...filters, to: v || null })}
                 />
               </div>
             </div>

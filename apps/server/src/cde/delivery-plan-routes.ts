@@ -442,6 +442,9 @@ export async function deliveryPlanRoutes(api: FastifyInstance, deps: AppDeps) {
 
   api.post<{ Params: { pid: string } }>("/projects/:pid/delivery-plan/import", async (req): Promise<DeliveryPlanImportReportDto> => {
     const a = await projectAccess(db, req.params.pid, req.user!);
+    // Before the file is read: someone who can change no team's plan has nothing to import.
+    const scope = await loadPlanScope(db, a);
+    if (!scope.admin && !scope.teams.some((x) => canEditTeam(scope, x.id))) throw forbidden(msg("cde:deliveryPlan.errors.importNotAllowed"));
     const body = z
       .object({
         fileName: z.string().trim().min(1).max(255),
@@ -466,7 +469,6 @@ export async function deliveryPlanRoutes(api: FastifyInstance, deps: AppDeps) {
     if (table.length < 2) throw badRequest(msg("cde:deliveryPlan.errors.empty"));
     if (table.length - 1 > MAX_IMPORT_ROWS) throw badRequest(msg("cde:deliveryPlan.errors.tooManyRows", { max: MAX_IMPORT_ROWS }));
 
-    const scope = await loadPlanScope(db, a);
     const milestones = await loadMilestones(db, a.project.id);
     // Column of each header: the exported names (English and Turkish), the aliases, the milestones.
     const names = new Map<string, DeliveryPlanImportColumn>();

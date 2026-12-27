@@ -6,7 +6,9 @@
  *   text  lines
  */
 import { DEFAULT_LANGUAGE, msg, render } from "../i18n/index.js";
-import { unzipEntries } from "../core/formats/xlsx.js";
+import { rowCells, sharedStrings, unzipEntries, XLSX_MAX_ROWS } from "../core/formats/xlsx.js";
+import { xmlElements } from "../core/formats/xml.js";
+import { badRequest } from "../core/platform/http.js";
 import type { TextUnit } from "./text-diff.js";
 
 const unesc = (s: string) =>
@@ -19,38 +21,35 @@ const unesc = (s: string) =>
     .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&amp;/g, "&");
 
-function textOf(xml: string): string {
-  return [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unesc(m[1]!)).join("");
-}
-
-function colIndex(ref: string): number {
-  const letters = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
-  let n = 0;
-  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
-  return n - 1;
-}
-
 const MAX_ROWS = 50_000;
+/** Cells of one workbook, all sheets and padding included. */
+const MAX_CELLS = 5_000_000;
+const MAX_SHEETS = 1_000;
+
+const tooLarge = () => badRequest(msg("works:errors.xlsxTooLarge"));
 
 /** Every worksheet in workbook order. */
 export function readWorkbook(buf: Buffer): { name: string; rows: string[][] }[] {
   const files = unzipEntries(buf, 200 * 1024 * 1024);
-  const shared = files.get("xl/sharedStrings.xml")?.toString("utf8") ?? "";
-  const strings = [...shared.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]!));
+  const strings = sharedStrings(files.get("xl/sharedStrings.xml")?.toString("utf8") ?? "");
   const workbook = files.get("xl/workbook.xml")?.toString("utf8") ?? "";
   const rels = files.get("xl/_rels/workbook.xml.rels")?.toString("utf8") ?? "";
   const target = new Map<string, string>();
-  for (const m of rels.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
-    const id = /\bId="([^"]+)"/.exec(m[1]!)?.[1];
-    const t = /\bTarget="([^"]+)"/.exec(m[1]!)?.[1];
+  for (const rel of xmlElements(rels, "Relationship")) {
+    const id = /\bId="([^"]+)"/.exec(rel.attrs)?.[1];
+    const t = /\bTarget="([^"]+)"/.exec(rel.attrs)?.[1];
     if (id && t) target.set(id, t.replace(/^\/?xl\//, "").replace(/^\//, ""));
   }
   const sheets: { name: string; path: string }[] = [];
-  for (const m of workbook.matchAll(/<sheet\b([^>]*)\/?>/g)) {
-    const name = unesc(/\bname="([^"]*)"/.exec(m[1]!)?.[1] ?? `Sayfa${sheets.length + 1}`); // i18n-ok: fallback sheet name, matched between versions
-    const rid = /\br:id="([^"]+)"/.exec(m[1]!)?.[1];
+  const listed = new Set<string>();
+  for (const sheet of xmlElements(workbook, "sheet")) {
+    const name = unesc(/\bname="([^"]*)"/.exec(sheet.attrs)?.[1] ?? `Sayfa${sheets.length + 1}`); // i18n-ok: fallback sheet name, matched between versions
+    const rid = /\br:id="([^"]+)"/.exec(sheet.attrs)?.[1];
     const t = rid ? target.get(rid) : undefined;
-    if (t) sheets.push({ name, path: `xl/${t}` });
+    // A part is one sheet: listing it again would only repeat the work.
+    if (!t || listed.has(t)) continue;
+    listed.add(t);
+    sheets.push({ name, path: `xl/${t}` });
   }
   if (!sheets.length) {
     // No workbook part: take the worksheet files in number order.
@@ -59,32 +58,20 @@ export function readWorkbook(buf: Buffer): { name: string; rows: string[][] }[] 
     paths.forEach((p, i) => sheets.push({ name: `Sayfa${i + 1}`, path: p })); // i18n-ok: fallback sheet name, matched between versions
   }
   if (!sheets.length) throw new Error(render(DEFAULT_LANGUAGE, msg("doccompare:errors.xlsxNoSheets")));
-  return sheets.map((s) => ({ name: s.name, rows: sheetRows(files.get(s.path)?.toString("utf8") ?? "", strings) }));
+  if (sheets.length > MAX_SHEETS) throw tooLarge();
+  const budget = { cells: MAX_CELLS };
+  return sheets.map((s) => ({ name: s.name, rows: sheetRows(files.get(s.path)?.toString("utf8") ?? "", strings, budget) }));
 }
 
-function sheetRows(xml: string, strings: string[]): string[][] {
+function sheetRows(xml: string, strings: string[], budget: { cells: number }): string[][] {
   const rows: string[][] = [];
-  for (const rm of xml.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
-    const rAttr = /\br="(\d+)"/.exec(rm[1]!)?.[1];
+  for (const row of xmlElements(xml, "row")) {
+    const rAttr = /\br="(\d+)"/.exec(row.attrs)?.[1];
     const rowIndex = rAttr ? Number(rAttr) - 1 : rows.length;
+    if (rowIndex >= XLSX_MAX_ROWS) throw tooLarge();
     if (rowIndex >= MAX_ROWS) break;
     while (rows.length < rowIndex) rows.push([]);
-    const row: string[] = [];
-    for (const cm of rm[2]!.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const attrs = cm[1]!;
-      const inner = cm[2] ?? "";
-      const ref = /\br="([A-Z]+\d+)"/.exec(attrs)?.[1];
-      const t = /\bt="([^"]+)"/.exec(attrs)?.[1];
-      const v = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
-      let value = "";
-      if (t === "s") value = strings[Number(v)] ?? "";
-      else if (t === "inlineStr") value = textOf(inner);
-      else if (v !== undefined) value = unesc(v);
-      const idx = ref ? colIndex(ref) : row.length;
-      while (row.length < idx) row.push("");
-      row[idx] = value;
-    }
-    rows[rowIndex] = row;
+    rows[rowIndex] = rowCells(row.inner ?? "", strings, budget, tooLarge);
   }
   return rows;
 }
@@ -135,10 +122,10 @@ export function docxUnits(buf: Buffer): TextUnit[] {
   const xml = files.get("word/document.xml")?.toString("utf8");
   if (xml === undefined) throw new Error(render(DEFAULT_LANGUAGE, msg("doccompare:errors.docxInvalid")));
   const out: TextUnit[] = [];
-  for (const m of xml.matchAll(/<w:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:p>)/g)) {
-    const inner = (m[1] ?? "").replace(/<w:tab\/>/g, "<w:t>\t</w:t>").replace(/<w:br\/>/g, "<w:t> </w:t>");
-    const text = [...inner.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)]
-      .map((x) => unesc(x[1]!))
+  for (const p of xmlElements(xml, "w:p")) {
+    const inner = (p.inner ?? "").replace(/<w:tab\/>/g, "<w:t>\t</w:t>").replace(/<w:br\/>/g, "<w:t> </w:t>");
+    const text = [...xmlElements(inner, "w:t")]
+      .map((x) => unesc(x.inner ?? ""))
       .join("")
       .replace(/\s+/g, " ")
       .trim();
@@ -152,7 +139,7 @@ export function textUnits(text: string): TextUnit[] {
   return text
     .replace(/^﻿/, "")
     .split(/\r?\n/)
-    .map((l) => l.replace(/\s+$/, ""))
+    .map((l) => l.trimEnd())
     .filter((l) => l.trim())
     .map((l) => ({ text: l.trim(), page: 1 }));
 }

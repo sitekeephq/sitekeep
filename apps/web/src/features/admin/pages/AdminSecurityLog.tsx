@@ -22,6 +22,7 @@ import { useAuth } from "../../../app/context/auth";
 import { useLoad } from "../../../app/context/project";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
 import { ChainStatus } from "../../project-settings/pages/ProjectAuditLog";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 const PAGE = 50;
 /** An alert was acknowledged or dismissed: the history below the log reloads. */
@@ -243,11 +244,11 @@ export function AdminSecurityLogSection({ focus, onFocusCleared }: { focus?: num
           </div>
           <div>
             <label htmlFor="seclog-from">{t("projectSettings:auditLog.filters.from")}</label>
-            <input id="seclog-from" type="date" value={current.from ?? ""} onChange={(e) => setCurrent({ from: e.target.value || undefined })} />
+            <DateInput id="seclog-from" value={current.from ?? ""} onChange={(v) => setCurrent({ from: v || undefined })} />
           </div>
           <div>
             <label htmlFor="seclog-to">{t("projectSettings:auditLog.filters.to")}</label>
-            <input id="seclog-to" type="date" value={current.to ?? ""} onChange={(e) => setCurrent({ to: e.target.value || undefined })} />
+            <DateInput id="seclog-to" value={current.to ?? ""} onChange={(v) => setCurrent({ to: v || undefined })} />
           </div>
           {scope === "security" && (
             <div>

@@ -68,6 +68,8 @@ export interface OpenCdeSessionFileDto {
   existing: { fileId: string; name: string; projectId: string; folderId: string; folderPath: string; version: number } | null;
   /** The document_id could not be resolved for this user. */
   existingError: string | null;
+  /** `sitekeep:metadata` the application sent with the file: pre-fills the page (the user can change it). */
+  metadata: OpenCdeUploadMetadata | null;
 }
 
 export interface OpenCdeSessionDto {
@@ -147,5 +149,46 @@ export const AECPILOT_OAUTH_PRESET = {
   description: "Revit / Civil 3D eklentisi: CDE'ye Gönder ve CDE'den Seç (OpenCDE Documents API).", // i18n-ok: stored as the registered client's description (data)
   type: "public" as const,
   redirectUris: ["http://127.0.0.1/aecpilot/opencde/oauth"],
-  scopes: ["documents" as const],
+  // `read`: the /api/v1 lookups before a headless upload (projects, folders, naming check, codes, attributes, delivery plan).
+  scopes: ["documents" as const, "read" as const],
 };
+
+/**
+ * The AEC Pilot OAuth client every install has (migration 0089, `oauth_clients.builtin`): a public client
+ * with this fixed client_id, PKCE S256, the loopback redirect on any port (127.0.0.1, localhost, [::1])
+ * and the scopes `documents read`. Listed in Yönetim → OAuth Uygulamaları as built-in: a system
+ * administrator may disable it, not edit or delete it.
+ */
+export const AECPILOT_BUILTIN_CLIENT_ID = "sitekeep-aecpilot";
+export const AECPILOT_BUILTIN_REDIRECT_URIS = [
+  "http://127.0.0.1/aecpilot/opencde/oauth",
+  "http://localhost/aecpilot/opencde/oauth",
+  "http://[::1]/aecpilot/opencde/oauth",
+] as const;
+
+/**
+ * SiteKeep extensions of OpenCDE Documents 1.0, advertised in /foundation/versions as `sitekeep:extensions`
+ * so a client can detect them: `headless-upload` (upload-documents with `sitekeep:target`: no browser page)
+ * and `upload-metadata` (per-file `sitekeep:metadata`: revision, suitability, description, attributes).
+ */
+export const OPENCDE_SITEKEEP_EXTENSIONS = ["headless-upload", "upload-metadata"] as const;
+
+/**
+ * Per-file `sitekeep:metadata` of upload-documents. Headless: applied to the created version (as the page
+ * fields would be). Browser page: pre-fills the fields. `attributes` keys are attribute definition names
+ * (`GET /projects/:pid/folders/:fid/attribute-definitions` → `name`).
+ */
+export interface OpenCdeUploadMetadata {
+  revision?: string;
+  suitability?: string;
+  description?: string;
+  attributes?: Record<string, string>;
+}
+
+/** One problem of a file in a refused headless upload (422 `validation_failed`). */
+export interface OpenCdeHeadlessProblem {
+  /** Stable code: no_permission, gated, naming, extension, duplicate_name, invalid_name, document, codes, attribute, guard. */
+  code: string;
+  /** In the user's language. */
+  message: string;
+}

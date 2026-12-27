@@ -49,7 +49,8 @@
     "namingStandardShort": "Does not follow the naming standard: {{errors}}",
     "documentNotInProject": "The document to update was not found in this project. Select the correct project.",
     "fixFields": "Some details are missing or incorrect. Please correct the highlighted fields.",
-    "selectionMissing": "Some of the selected documents were not found or you do not have permission to view them."
+    "selectionMissing": "Some of the selected documents were not found or you do not have permission to view them.",
+    "headlessValidation": "The files cannot be uploaded: the problems of each file are listed."
   },
   "entities": {
     "session": "Session",

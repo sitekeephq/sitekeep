@@ -339,7 +339,9 @@
       "documents": "OpenCDE Documents API ile sizin seçtiğiniz klasöre dosya ve yeni versiyon yükleyebilir; seçtiğiniz dokümanları görüp indirebilir.",
       "documentsRead": "OpenCDE Documents API ile yalnız sizin seçtiğiniz dokümanları görüp indirebilir; yükleme yapamaz.",
       "read": "Projelerinizi, klasörlerinizi, dosyalarınızı ve kayıtlarınızı sizin yetkilerinizle görebilir.",
-      "write": "Sizin yetkilerinizle kayıt oluşturabilir, değiştirebilir ve dosya yükleyebilir."
+      "write": "Sizin yetkilerinizle kayıt oluşturabilir, değiştirebilir ve dosya yükleyebilir.",
+      "mcpRead": "Bir yapay zekâ asistanından (MCP) SiteKeep araçlarıyla projelerinizi, dokümanlarınızı ve kayıtlarınızı sizin yetkilerinizle görebilir.",
+      "mcpWrite": "Bir yapay zekâ asistanından (MCP) SiteKeep araçlarıyla sizin yetkilerinizle kayıt da oluşturup değiştirebilir; yönetici yazma erişimine izin verdiği sürece."
     },
     "clientTypeHints": {
       "public": "Masaüstü ve tarayıcı uygulamaları. Gizli anahtar yok; PKCE (S256) zorunlu.",

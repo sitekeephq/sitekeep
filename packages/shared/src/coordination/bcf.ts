@@ -550,6 +550,30 @@ export function suggestIssuePriority(bcf: string | null | undefined): IssuePrior
   return PRIORITY_IN[key(bcf ?? "")] ?? "normal";
 }
 
+const TYPE_IN: Record<string, string> = {};
+for (const [k, words] of Object.entries({
+  // A clash found in Navisworks, Solibri, BIMcollab or our clash tests is a coordination issue: the same
+  // type as an issue made from a clash group (demo QA: "Clash" next to "Koordinasyon").
+  Koordinasyon: ["koordinasyon", "coordination", "clash", "clashes", "hardclash", "softclash", "clearanceclash", "clashdetection", "collision", "conflict", "interference", "çakışma", "cakisma"], // i18n-ok: words matching Turkish BCF input
+  Tasarım: ["tasarım", "tasarim", "design", "designissue"], // i18n-ok: issue type value stored as data
+  Saha: ["saha", "site", "field", "construction"],
+  Kalite: ["kalite", "quality", "qa", "qc", "defect", "snag"],
+  İSG: ["isg", "ohs", "hse", "safety", "healthandsafety"], // i18n-ok: issue type value stored as data
+  Diğer: ["diğer", "diger", "other", "general"], // i18n-ok: issue type value stored as data
+})) {
+  for (const w of words) TYPE_IN[key(w)] = k;
+}
+
+/**
+ * Our issue type for a BCF topic type: the built-in type it means ("Clash" → "Koordinasyon"), otherwise
+ * the value as it came (trimmed, at most 100 characters); null when empty.
+ */
+export function suggestIssueType(bcf: string | null | undefined): string | null {
+  const v = (bcf ?? "").trim();
+  if (!v) return null;
+  return TYPE_IN[key(v)] ?? v.slice(0, 100);
+}
+
 /** "2026-10-15" → BCF dateTime (noon UTC, so the day survives any time zone). */
 export function dueDateToBcf(d: string | null | undefined): string | null {
   return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T12:00:00Z` : null;

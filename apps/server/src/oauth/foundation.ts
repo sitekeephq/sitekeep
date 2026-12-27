@@ -6,6 +6,7 @@
  * Errors follow error.json ({ message }); responses carry CORS headers for browser clients.
  */
 import type { FastifyInstance } from "fastify";
+import { OPENCDE_SITEKEEP_EXTENSIONS } from "@sitekeep/shared";
 import type { ResolvedDeps } from "../app/deps.js";
 import { HttpError } from "../core/platform/http.js";
 import { oauthEndpoints, publicBaseUrl } from "./config.js";
@@ -45,13 +46,16 @@ export async function foundationRoutes(app: FastifyInstance, deps: ResolvedDeps)
         detailed_version: a.detailedVersion,
         api_base_url: `${base}/${a.apiId}/${a.versionId}`,
       })),
+      // SiteKeep extensions of Documents 1.0 a client may detect (headless upload, per-file metadata; OPENCDE.md §3b).
+      "sitekeep:extensions": [...OPENCDE_SITEKEEP_EXTENSIONS],
     };
   });
 
   app.get("/foundation/1.1/auth", async (req, reply) => {
     setOpenCdeCors(reply);
     const e = oauthEndpoints(opts, req);
-    // No dynamic client registration: clients are registered in Yönetim → OAuth Uygulamaları.
+    // OpenCDE clients are registered in Yönetim → OAuth Uygulamaları; dynamic registration
+    // (POST /oauth2/register, discovery.ts) is for MCP clients and is not advertised here.
     return {
       oauth2_auth_url: e.authUrl,
       oauth2_token_url: e.tokenUrl,

@@ -6,6 +6,8 @@
  *   POST /projects/:pid/versions/:vid/preview/:kind    build on demand / retry
  *   GET  /projects/:pid/versions/:vid/pdf              PDF for the PDF viewer: the file itself or its office PDF
  *   GET  /projects/:pid/versions/:vid/media            inline content with Range (images, video, audio, text, DXF, office)
+ *   GET  /projects/:pid/versions/:vid/thumbnail        card picture of a model or drawing (WebP); 202 {status} while it
+ *                                                      is being made (queued lazily the first time), 404 when there is none
  *   GET  /admin/converters                             office → PDF converter and LibreDWG status (administrators)
  * All need view permission on the file only (like /content); nothing here is a download.
  */
@@ -34,6 +36,7 @@ import { logClassAccess, requireClassAllows, watermarkText } from "../core/secur
 import { watermarkPdf } from "./watermark.js";
 import { clientInfo, recordView } from "../cde/events.js";
 import { msg, requestLanguage } from "../i18n/index.js";
+import { FILE_THUMB_TYPE, ensureFileThumbnail, fileThumbnailOf, promoteQueuedThumbnail, registerFileThumbnails } from "./file-thumbnails.js";
 
 const MEDIA_TYPES: Record<string, string> = {
   png: "image/png",
@@ -92,6 +95,8 @@ export async function previewRoutes(api: FastifyInstance, deps: ResolvedDeps) {
   registerPreviewJobs(jobs, { db, storage, converters, office, log: (m, e) => api.log.warn({ e }, m) });
   // OCR of scanned PDFs for search (#191 B8), bulk lane.
   registerSearchOcrJobs(jobs, { db, storage, log: (m, e) => api.log.warn({ e }, m) });
+  // Card pictures of models and drawings (file-thumbnails.ts), bulk lane.
+  registerFileThumbnails({ db, storage, jobs, log: (m, e) => api.log.info({ e }, m) });
 
   async function dto(pid: string, vid: string, user: NonNullable<import("fastify").FastifyRequest["user"]>, lang: string): Promise<VersionPreviewDto> {
     const { a, file, version, tree } = await loadVersion(db, pid, vid, user);
@@ -307,6 +312,35 @@ export async function previewRoutes(api: FastifyInstance, deps: ResolvedDeps) {
     }
     reply.header("Content-Length", String(size));
     return reply.send(storage.get(version.storageKey));
+  });
+
+  /**
+   * The card picture of a model or drawing (share dialog, file drawer). Like the other previews it needs view
+   * permission only, and is not served to outside connections when the class forbids it; a class with a
+   * watermark gets none (the picture would carry no stamp). Not logged as a view: it is part of a list.
+   */
+  api.get<{ Params: { pid: string; vid: string } }>("/projects/:pid/versions/:vid/thumbnail", async (req, reply) => {
+    const { a, file, version, tree } = await loadVersion(db, req.params.pid, req.params.vid, req.user!);
+    requireView(tree, a, file);
+    requireClassAllows(tree, a, file, "restrictDownload");
+    if (watermarkText(tree, a, file)) throw notFound(msg("previews:entities.thumbnail"));
+    const thumb = await fileThumbnailOf(db, version.id);
+    if (!thumb?.key) {
+      // Someone is looking at the card: a picture still waiting in the backfill tier moves up.
+      if (thumb?.status === "pending") await promoteQueuedThumbnail(db, version.id);
+      const status = thumb ? thumb.status : await ensureFileThumbnail(db, jobs, version, file.name);
+      if (status === "pending" || status === "processing") return reply.status(202).send({ status });
+      throw notFound(msg("previews:entities.thumbnail"));
+    }
+    // A new picture gets a new storage key.
+    const etag = `"${thumb.key.replace(/[^A-Za-z0-9._-]/g, "_")}"`;
+    reply.header("Cache-Control", "private, max-age=86400");
+    reply.header("ETag", etag);
+    if (req.headers["if-none-match"] === etag) return reply.status(304).send();
+    reply.header("Content-Type", FILE_THUMB_TYPE);
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("Content-Length", String(await storage.size(thumb.key)));
+    return reply.send(storage.get(thumb.key));
   });
 
   api.get("/admin/converters", async (req): Promise<ConvertersStatusDto> => {

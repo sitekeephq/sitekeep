@@ -27,6 +27,25 @@ export interface ModelSourceInfo {
   durationMs?: number;
   /** Highest resident memory of the converter in MB; null where it cannot be measured. */
   peakMemoryMb?: number | null;
+  /** The model's 3D views in short (Connect 0.15.0, Revit): kept in ifcSummary.source.views. */
+  views?: ModelViewsInfo;
+  /**
+   * A file the converter wrote beside the IFC listing the model's 3D views (rvt-rs `--views-json`, Connect 0.15.0):
+   * the core stores it with the model (ifcSummary.source.viewsKey, GET …/versions/:vid/views) and removes this copy.
+   */
+  viewsFile?: string;
+}
+
+/** The 3D views of a converted model in short (Revit: Connect 0.15.0). */
+export interface ModelViewsInfo {
+  /** Name of the view the model opens with; null when there is none (every element shows). */
+  defaultView: string | null;
+  /** Where it comes from: the Publish Settings, the Starting View or Revit's default 3D view. */
+  defaultSource: "publish" | "starting" | "{3D}" | null;
+  /** 3D views listed. */
+  count: number;
+  /** Of those, in the Publish Settings. */
+  published: number;
 }
 
 /** One element of a converted model's element index, as a module's `ModelFormat.geometry` reads it. */

@@ -7,6 +7,7 @@ import { useLoad, useProject } from "../../../app/context/project";
 import { labelEntries } from "../../../i18n";
 import { api } from "../../../shared/api/api";
 import { Dialog } from "../../../shared/ui/Dialog";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 /** Issue types as stored on the issue (Turkish values, shown translated). */
 const ISSUE_TYPES = [
@@ -124,7 +125,7 @@ export function MarkupIssueDialog({
             </div>
             <div style={{ flex: 1 }}>
               <label>{t("common:fields.dueDate")}</label>
-              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              <DateInput value={dueDate} onChange={(v) => setDueDate(v)} />
             </div>
           </div>
           {willPublish && <p className="notice small">{t("markupIssue.willPublish")}</p>}

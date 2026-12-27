@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "scenarios": "tsx scripts/run-scenarios.ts",
+    "e2e:aecpilot": "node scripts/aecpilot-e2e-server.mjs",
     "db:generate": "drizzle-kit generate",
     "storage": "tsx src/scripts/storage.ts",
     "audit:verify": "tsx src/scripts/audit-verify.ts",

@@ -225,6 +225,21 @@ test("Hepsini Getir brings every record kind step by step and can be cancelled",
   await expect(page.getByRole("button", { name: "İptal", exact: true })).toHaveCount(0);
 });
 
+test("with no record kind chosen the sync page says record sync is off, not 'Tamamlandı' (Connect 0.16.0)", async ({ page }) => {
+  const { project } = await runState();
+  await fakeAutodesk(page, project.id);
+  const base = `**/api/v1/projects/${project.id}/integrations/autodesk`;
+  // What the document mirror used to leave: no kinds, and a run that finished in a moment without steps.
+  await page.route(base, (route) => json(route, { configured: true, callbackUrl: "https://cde.test/cb", connections: [{ ...connection(project.id), syncKinds: [] }] }));
+  await page.route(`${base}/c-1/progress`, (route) =>
+    json(route, { run: { ...syncRun("running"), status: "done", steps: [], projectStep: "done", percent: 100, finishedAt: "2026-11-01T09:00:01.000Z" } }),
+  );
+  await page.goto(`/projects/${project.id}/forma-esitleme`);
+  await expect(page.getByText("Kayıt eşitlemesi kapalı", { exact: true })).toBeVisible();
+  await expect(page.getByText("Tamamlandı", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Seçerek Getir ile kayıt türlerini seçin/)).toBeVisible();
+});
+
 test("Seçerek Getir browses Autodesk Docs, queues the selected files and lists the result", async ({ page }) => {
   const { project } = await runState();
   const { posted } = await fakeAutodesk(page, project.id);

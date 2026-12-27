@@ -63,13 +63,24 @@ Document events that matter for ISO 19650:
 | `user.email_changed` | An administrator corrected a user's address: the new one in `audit_personal` (`details.emailHash`), the old one only as `previousEmailHash` |
 | `user.anonymised` | A user was erased and pseudonymised ([data subject rights](DATA_SUBJECT_RIGHTS.md#erase-and-pseudonymise-user); the action keeps its historical name); `details`: the pseudonym and what was removed, never the old name or address |
 | `privacy.disposals_exported` | The disposal record was downloaded as CSV |
-| `user.created`, `user.updated` | A user was created / changed by a system administrator (`target_id`: the user); `details` holds the changed fields, `isAdmin` and `isAuditor` when the System Administrator or [Auditor](SECURITY_LOG.md#auditor-g-10) rights are set (a password only as `***`) |
+| `user.created`, `user.updated` | A user was created / changed by a system administrator (`target_id`: the user); `details` holds the changed fields; `isAdmin`, `isAuditor` and `canCreateProjects` when the System Administrator, [Auditor](SECURITY_LOG.md#auditor-g-10) or [Can Create Projects](PROJECT_CREATORS.md) rights are set (a password only as `***`) |
 | `privacy.kill_switch_on`, `privacy.kill_switch_off`, `privacy.connection_updated` | "Turn Off All External Connections" switched on / off; one external connection switched (`details`: `id`, `enabled`) |
 | `security.alert_raised` | A [security alert](SECURITY_LOG.md#alerts-g-8) was raised (`target_type: security_alert`; `details`: `rule`, counts and thresholds, `auditId` of the row that raised it, `subjectUserId`); written without a person |
 | `security.alert_acknowledged`, `security.alert_dismissed` | A system administrator acknowledged / dismissed an alert (`details.rule`) |
 | `security.alert_settings` | The alert settings changed (`details`: each changed setting `from` → `to`; recipients only as a count) |
 | `privacy.notice_updated` | A system administrator changed the [privacy notice](PRIVACY_NOTICE.md); `details`: `version`, `textChanged`, `enabled`, `requireAck`, `reaskOnChange` and, for a new version, `text` (both languages) |
 | `privacy.notice_accepted` | A person ticked "I have read the privacy notice" at sign-in or on an invitation; `details`: `version`, `via` |
+
+### Labels
+
+Every action has a readable label in English and Turkish, `projectSettings.json` →
+`activity.events.<group>.<name>` (`apps/web/src/i18n/locales/{en,tr}/`; an action with two dots such as
+`admin.smtp.tested` is nested one level deeper). The core keeps the labels of the modules' actions too, so a
+module release never needs a locale change. The project audit log, the security log and the file history show
+them (`auditActionLabel`, `apps/web/src/shared/lib/audit.ts`); an action without a label reads as humanised text
+("Quantity approved"), the CSV keeps the raw action. The test `apps/server/test/architecture/audit-actions.test.ts`
+collects the action strings of the core and of the installed modules and fails for each one missing an English
+or Turkish label; template-literal actions are listed in it (`DYNAMIC_ACTIONS`). Add the label with the action.
 
 The client is taken from the request automatically: an `onRequest` hook (`apps/server/src/app/build-app.ts`)
 puts it in an `AsyncLocalStorage` that `audit()` reads, so every row written while a request runs carries
@@ -311,6 +322,8 @@ administrators (and [auditors](SECURITY_LOG.md#auditor-g-10)) see them. See [Pri
 
 ## Tests
 
+- `apps/server/test/architecture/audit-actions.test.ts` — every audit action of the core and of the installed
+  modules has an English and a Turkish label ([labels](#labels)).
 - `apps/server/test/audit/audit-log.test.ts` — chain and genesis row, forged hash ignored, update /
   delete / truncate refused, tamper detection (changed, removed, unchained row), upgrade with legacy
   rows, concurrent writers, IP and user agent on rows, view deduplication, `file.moved` and

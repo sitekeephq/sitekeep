@@ -1,4 +1,4 @@
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -51,7 +51,7 @@ const CORE_INTERACTIVE_KINDS = ["ifc_index"];
  * IFC derivative, title block check, sheets, OCR. It comes in heaps (an import of a hundred files),
  * so in its lane it waits behind other kinds (a clash test, an export a person asked for).
  */
-const VERSION_WORK_KINDS = ["version_preview", "ifc_to_frag", "docintel_extract", "sheets_extract", "sheet_thumbnails", "pdf_ocr"];
+const VERSION_WORK_KINDS = ["version_preview", "ifc_to_frag", "docintel_extract", "sheets_extract", "sheet_thumbnails", "pdf_ocr", "file_thumbnail"];
 type Handler = JobHandler;
 /**
  * Called after an IFC version's element index was written (ok) or could not be built (not ok), by
@@ -451,6 +451,9 @@ export class JobQueue {
       const stored = await this.storage.put(createReadStream(tmp), `projects/${row.projectId}/derivatives`);
       // A freshly converted model keeps its IFC (download, later rebuilds read it instead of converting).
       const keptIfc = input.converted ? (await this.storage.put(createReadStream(input.path), `projects/${row.projectId}/derivatives`)).key : null;
+      // And the list of its 3D views the converter wrote beside it (Revit, Connect 0.15.0): the viewer opens the
+      // model's default view from it. A rebuild from the kept IFC keeps the stored list (source from the summary).
+      const viewsKey = input.converted ? await this.keepViewsFile(input.viewsFile, row.projectId, versionId) : undefined;
       let indexed: { ok: boolean; error?: string } = { ok: false, error: t("jobs:queue.indexNotCreated") };
       if (index && "elementCount" in index) {
         await saveVersionIndex(this.db, this.storage, versionId, row.projectId, tmpIndex, index.elementCount);
@@ -462,6 +465,10 @@ export class JobQueue {
       // A converted model (Revit): how its elements are drawn, from the new index (model/geometry.ts). A rebuilt
       // index drops an older count; one that cannot be made now is made when the viewer first asks.
       let source = input.source;
+      if (source && input.converted) {
+        const { viewsFile: _file, viewsKey: _old, ...rest } = source as IfcSummary["source"] & { viewsFile?: string };
+        source = { ...rest, ...(viewsKey && { viewsKey }) };
+      }
       if (source && withIndex) {
         const { geometry: _old, ...rest } = source;
         const geometry = indexed.ok ? await countIndexFile(tmpIndex, row.name).catch(() => null) : null;
@@ -505,6 +512,8 @@ export class JobQueue {
         .where(eq(fileVersions.id, versionId));
       if (inPlace && row.v.derivativeKey && row.v.derivativeKey !== stored.key) await this.dropDerivative(row.v.derivativeKey, versionId);
       if (keptIfc && row.v.ifcKey && row.v.ifcKey !== keptIfc) await this.dropDerivative(row.v.ifcKey, versionId);
+      const oldViews = row.v.ifcSummary?.source?.viewsKey;
+      if (input.converted && oldViews && oldViews !== viewsKey) await this.dropViews(oldViews, versionId);
       if (withIndex) await this.indexed(versionId, indexed.ok, indexed.error);
     } catch (err) {
       const { message } = formatJobError(err, errorTexts);
@@ -555,18 +564,45 @@ export class JobQueue {
     const format = modelFormatFor(fileName);
     if (!format) throw new Error(t("jobs:queue.noModelConverter", { ext: ext || fileName }));
     const out = path.join(os.tmpdir(), `7dcde-${randomUUID()}.ifc`);
+    let viewsFile: string | undefined;
     const cleanup = async () => {
       await rm(out, { force: true });
+      if (viewsFile) await rm(viewsFile, { force: true });
     };
     try {
       const source = await this.storage.withLocalCopy(v.storageKey, (stored) =>
         format.toIfc(stored, out, { timeoutMs: this.opts.timeoutMs ?? DEFAULT_TIMEOUT_MS }),
       );
-      return { path: out, source, converted: true, cleanup };
+      // Only a file beside the IFC the module wrote is taken (and removed with it).
+      if (typeof source.viewsFile === "string" && path.dirname(path.resolve(source.viewsFile)) === path.dirname(out)) viewsFile = source.viewsFile;
+      return { path: out, source, converted: true, viewsFile, cleanup };
     } catch (err) {
       await cleanup();
       throw err;
     }
+  }
+
+  /** Stores the converter's views file (removed by the input's cleanup); undefined when there is none or it fails. */
+  private async keepViewsFile(file: string | undefined, projectId: string, versionId: string): Promise<string | undefined> {
+    if (!file || !existsSync(file)) return undefined;
+    try {
+      return (await this.storage.put(createReadStream(file), `projects/${projectId}/derivatives`)).key;
+    } catch (err) {
+      // The model opens without its views (every element shown), as before.
+      this.opts.log?.(`views of ${versionId} not stored`, err);
+      return undefined;
+    }
+  }
+
+  /** Removes a replaced views file unless another version's summary still names it (a finished review's copy). */
+  private async dropViews(key: string, versionId: string): Promise<void> {
+    const [shared] = await this.db
+      .select({ id: fileVersions.id })
+      .from(fileVersions)
+      .where(sql`${fileVersions.ifcSummary}->'source'->>'viewsKey' = ${key}`)
+      .limit(1);
+    if (shared) return;
+    await this.storage.remove(key).catch((err: unknown) => this.opts.log?.(`old views of ${versionId} not removed`, err));
   }
 
   /**
@@ -625,6 +661,8 @@ interface IfcInput {
   source?: IfcSummary["source"];
   /** Converted by this job (not the kept IFC): worth keeping. */
   converted?: boolean;
+  /** The converter's views file beside the converted IFC (ModelSourceInfo.viewsFile), removed by cleanup. */
+  viewsFile?: string;
   cleanup(): Promise<void>;
 }
 

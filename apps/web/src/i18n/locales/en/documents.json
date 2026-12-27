@@ -133,6 +133,10 @@
     }
   },
   "drawer": {
+    "thumbnail": {
+      "model": "Picture of the model {{name}}",
+      "drawing": "Picture of the drawing {{name}}"
+    },
     "actions": {
       "download": "⬇ Download (V{{version}})",
       "open": "👁 Open",
@@ -1397,10 +1401,36 @@
       "open": "Open",
       "from": "{{sender}} shared documents of {{project}} with you.",
       "expires": "This link works until {{date}}.",
-      "password": "Password"
+      "password": "Password",
+      "view": "View",
+      "viewPreparing": "The preview is being prepared. Try again in a minute.",
+      "viewNone": "There is no preview for this file. Please download it.",
+      "viewError": "The preview could not be shown. Please download the file.",
+      "viewPages": "Showing the first {{count}} pages. Download the file to see all of it.",
+      "retry": "Try again",
+      "viewWatermark": "This file's security class asks for a watermark, which a model or drawing view cannot carry. Please download it.",
+      "fit": "Fit",
+      "modelTree": "Model Tree",
+      "revitView": "Revit View",
+      "allElements": "All Elements",
+      "modelStage": {
+        "downloading": "Downloading the model",
+        "reading": "Reading the model",
+        "drawing": "Drawing the model",
+        "ready": "Ready"
+      },
+      "modelSpaceOnly": "Model Space Only",
+      "lightBackground": "Light Background",
+      "darkBackground": "Dark Background",
+      "drawingLoading": "Loading the drawing…"
     },
     "noRecord": "— Do not file —",
-    "recordHint": "The external send appears under this record; seen / downloaded per recipient can be followed there too."
+    "recordHint": "The external send appears under this record; seen / downloaded per recipient can be followed there too.",
+    "preview": {
+      "label": "Files in this link",
+      "preparing": "Preparing preview",
+      "more": "+{{count}}"
+    }
   },
   "undo": {
     "fileDeleted": "\"{{name}}\" deleted.",

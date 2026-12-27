@@ -45,6 +45,8 @@
       "resetTwoFactor": "İki Adımlı Doğrulamayı Sıfırla",
       "makeAuditor": "Denetçi Yap",
       "revokeAuditor": "Denetçi Yetkisini Kaldır",
+      "makeProjectCreator": "Proje Oluşturmaya İzin Ver",
+      "revokeProjectCreator": "Proje Oluşturma İznini Kaldır",
       "exportCsv": "CSV dışa aktar",
       "importCsv": "CSV içe aktar"
     },
@@ -93,6 +95,8 @@
     "resetTwoFactorConfirm": "{{name}} kullanıcısının iki adımlı doğrulaması kaldırılır ve oturumları kapanır. Zorunluysa bir sonraki girişte yeniden kurar. Bu işlem denetim kaydına yazılır.",
     "auditorBadge": "Denetçi",
     "auditorHelp": "Salt okunur denetçi: güvenlik kaydı, Gizlilik Merkezi ve her projenin denetim kaydı; değişiklik yok, dosya yok.",
+    "projectCreatorBadge": "Proje Oluşturucu",
+    "projectCreatorHelp": "Proje oluşturabilir ve oluşturduğu her projenin yöneticisi olur; Yönetim ekranlarına erişemez.",
     "search": "Ad veya e-posta ara",
     "neverSignedIn": "Hiç",
     "filter": {
@@ -101,6 +105,7 @@
       "all": "Herkes",
       "admin": "Yöneticiler",
       "auditor": "Denetçiler",
+      "projectCreator": "Proje oluşturucular",
       "pending": "Davet edilenler",
       "twoFactor": "İki adımlı doğrulama açık",
       "neverSignedIn": "Hiç giriş yapmayanlar"
@@ -165,7 +170,8 @@
       "fullName": "Ad Soyad",
       "initialPassword": "İlk Şifre (en az 10 karakter — kullanıcı Hesabım ekranından değiştirir)",
       "systemAdmin": "Sistem Yöneticisi",
-      "auditor": "Denetçi (salt okunur: güvenlik kaydı, Gizlilik Merkezi, denetim kayıtları)"
+      "auditor": "Denetçi (salt okunur: güvenlik kaydı, Gizlilik Merkezi, denetim kayıtları)",
+      "projectCreator": "Proje Oluşturabilir (oluşturduğu projelerin yöneticisi olur; Yönetim ekranlarına erişemez)"
     }
   },
   "capacity": {
@@ -861,7 +867,9 @@
         "usage": "Kullanım"
       },
       "badges": {
-        "disabled": "Devre Dışı"
+        "disabled": "Devre Dışı",
+        "dynamic": "Kendini Kaydetti",
+        "builtin": "Yerleşik"
       },
       "users_one": "{{count}} kullanıcı",
       "users_other": "{{count}} kullanıcı",
@@ -871,7 +879,8 @@
       "rotateConfirm": "\"{{name}}\" için yeni gizli anahtar üretilsin mi? Eski anahtar hemen geçersiz olur.",
       "deleteTitle": "Uygulamayı Sil",
       "deleteConfirm": "\"{{name}}\" silinsin mi? Bütün kullanıcıların onayları ve erişim anahtarları da silinir.",
-      "empty": "Kayıtlı uygulama yok."
+      "empty": "Kayıtlı uygulama yok.",
+      "builtinHint": "Her kurulumda hazır gelen AEC Pilot uygulaması (client_id: sitekeep-aecpilot). Düzenlenemez veya silinemez; devre dışı bırakılabilir."
     },
     "info": {
       "title": "{{name}}: Bağlantı Bilgileri",
@@ -898,6 +907,13 @@
     },
     "tokens": {
       "title": "API erişim anahtarları"
+    },
+    "mcp": {
+      "title": "MCP Bağlayıcıları (Claude)",
+      "description": "Claude (claude.ai, mobil uygulamalar, Claude Desktop) ve diğer MCP istemcileri aşağıdaki adrese bağlanır. İstemci kendini kaydeder, ardından kullanıcı SiteKeep'e giriş yapıp erişimi onaylar; araçlar kullanıcının kendi yetkileriyle çalışır. Kendini kaydeden istemciler aşağıdaki listede görünür; devre dışı bırakılabilir ya da silinebilir.",
+      "serverUrl": "MCP Sunucu Adresi",
+      "allowRegistration": "MCP istemcileri kendini kaydedebilir (dinamik istemci kaydı)",
+      "registrationOff": "Kapalı: OAuth ile yalnız burada eklenen uygulamalar bağlanabilir; erişim anahtarları çalışmaya devam eder."
     }
   },
   "forma": {

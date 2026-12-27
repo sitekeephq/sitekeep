@@ -76,13 +76,19 @@
     "tooMany": "Too many attempts. Try again in {{seconds}} seconds.",
     "wrongPassword": "The password is wrong.",
     "fileMissing": "This file is no longer available. Ask the sender to share it again.",
+    "externalRecipient": "External recipient",
     "mail": {
       "subject": "{{sender}} shared documents with you: {{title}}",
       "body": "Hello {{name}},\n\n{{sender}} shared documents of the project {{project}} with you: {{title}}\n\n{{message}}\n\nOpen them here (valid until {{expires}}):\n{{url}}\n{{password}}\n",
       "passwordNote": "The link is protected by a password. The sender will give it to you separately."
     },
     "workNeedsRecipients": "A transmittal record is linked only when sending to external recipients.",
-    "workNotTransmittal": "The chosen record is not a transmittal record."
+    "workNotTransmittal": "The chosen record is not a transmittal record.",
+    "card": {
+      "title": "SiteKeep – Shared files",
+      "description": "Files have been shared with you on SiteKeep. Open the link to view and download them.",
+      "imageAlt": "SiteKeep"
+    }
   },
   "upload": {
     "folderNotAllowed": "You cannot upload into the folder \"{{name}}\".",

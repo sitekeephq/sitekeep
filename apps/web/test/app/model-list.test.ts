@@ -25,6 +25,8 @@ import {
   toggleIds,
   writeModelFilters,
   writeVersions,
+  viewpointGuids,
+  viewpointPlan,
 } from "../../src/features/coordination/model-list";
 import { chooseMotor, ifcViewerPath } from "../../src/features/coordination/model-motor";
 import { docsChangeOf, docsChannelName } from "../../src/shared/lib/docs-channel";
@@ -191,5 +193,25 @@ describe("Dokümanlar changes and the way back", () => {
     expect(docsMenuPath("p1")).toBe("files/0f8c6d8e-1111-4222-8333-444455556666");
     store.set("cde.docs.lastFolder.p1", "../evil");
     expect(docsMenuPath("p1")).toBe("files");
+  });
+});
+
+// Demo QA: an issue whose viewpoint refers to a model that is not loaded hid the open model.
+describe("issue viewpoint plan", () => {
+  const known = [{ id: "a" }, { id: "b" }];
+  const none = new Set<string>();
+  it("loads the viewpoint's models that are not open, waits for them, then applies", () => {
+    expect(viewpointPlan(["b"], { requested: ["a"], loaded: ["a"], known, failed: none })).toEqual({ kind: "load", add: ["b"] });
+    expect(viewpointPlan(["b"], { requested: ["a", "b"], loaded: ["a"], known, failed: none })).toEqual({ kind: "wait" });
+    expect(viewpointPlan(["b"], { requested: ["a", "b"], loaded: ["a", "b"], known, failed: none })).toEqual({ kind: "apply" });
+    expect(viewpointPlan([], { requested: ["a"], loaded: ["a"], known, failed: none })).toEqual({ kind: "apply" });
+  });
+  it("keeps the view when a model of the viewpoint is gone or failed, and waits for the model list", () => {
+    expect(viewpointPlan(["x"], { requested: ["a"], loaded: ["a"], known, failed: none })).toEqual({ kind: "unavailable", missing: ["x"] });
+    expect(viewpointPlan(["b"], { requested: ["a", "b"], loaded: ["a"], known, failed: new Set(["b"]) })).toEqual({ kind: "unavailable", missing: ["b"] });
+    expect(viewpointPlan(["b"], { requested: ["a"], loaded: ["a"], known: null, failed: none })).toEqual({ kind: "wait" });
+  });
+  it("collects the elements a viewpoint points at", () => {
+    expect(viewpointGuids({ selection: ["g1"], visibility: { exceptions: ["g2", "g1"] }, coloring: [{ guids: ["g3"] }] })).toEqual(["g1", "g2", "g3"]);
   });
 });

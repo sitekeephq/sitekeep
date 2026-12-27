@@ -9,9 +9,12 @@ import { SHARED_DEFAULT_LANGUAGE, sharedText } from "./i18n.js";
  * - `read` / `write`: the existing /api/v1 with the user's own permissions (write includes read);
  * - `bcf`: the OpenCDE BCF API 3.0 (checked by that API);
  * - `documents`: OpenCDE Documents API 1.0, select, download and upload (what authoring tools
- *   such as AEC Pilot ask for); `documents:read`: select and download only (see opencde-documents.ts).
+ *   such as AEC Pilot ask for); `documents:read`: select and download only (see opencde-documents.ts);
+ * - `mcp:read` / `mcp:write`: the hosted MCP endpoint (/mcp) only, e.g. a Claude custom connector;
+ *   read tools, or read and write tools while the administrator allows write tokens. Such a token
+ *   cannot call /api/v1 directly: the MCP tools reach it in-process (docs/features/AI_PROVIDERS.md).
  */
-export const OAUTH_SCOPES = ["bcf", "documents", "documents:read", "read", "write"] as const;
+export const OAUTH_SCOPES = ["bcf", "documents", "documents:read", "read", "write", "mcp:read", "mcp:write"] as const;
 export type OAuthScope = (typeof OAUTH_SCOPES)[number];
 
 export const OAUTH_SCOPE_LABELS_TR: Record<OAuthScope, string> = {
@@ -20,11 +23,22 @@ export const OAUTH_SCOPE_LABELS_TR: Record<OAuthScope, string> = {
   "documents:read": "OpenCDE Doküman Okuma",
   read: "Okuma",
   write: "Yazma",
+  "mcp:read": "MCP Okuma",
+  "mcp:write": "MCP Yazma",
+};
+
+/** Scopes of the hosted MCP endpoint (protected resource metadata, dynamic client registration). */
+export const MCP_OAUTH_SCOPES = ["mcp:read", "mcp:write"] as const satisfies readonly OAuthScope[];
+
+const SCOPE_HINT_KEYS: Partial<Record<OAuthScope, string>> = {
+  "documents:read": "documentsRead",
+  "mcp:read": "mcpRead",
+  "mcp:write": "mcpWrite",
 };
 
 /** What a scope lets the application do: a sentence on the consent page. */
 export function oauthScopeHint(scope: OAuthScope, lang: string = SHARED_DEFAULT_LANGUAGE): string {
-  return sharedText(lang, `oauth.scopeHints.${scope === "documents:read" ? "documentsRead" : scope}`);
+  return sharedText(lang, `oauth.scopeHints.${SCOPE_HINT_KEYS[scope] ?? scope}`);
 }
 
 export type OAuthClientType = "public" | "confidential";
@@ -56,6 +70,13 @@ export function oauthApiAccess(scopes: readonly string[]): "read" | "write" | nu
   return null;
 }
 
+/** Access to the hosted MCP endpoint that the granted scopes give: mcp:write includes mcp:read; null = none. */
+export function oauthMcpAccess(scopes: readonly string[]): "read" | "write" | null {
+  if (scopes.includes("mcp:write")) return "write";
+  if (scopes.includes("mcp:read")) return "read";
+  return null;
+}
+
 /** A registered OAuth client as the admin page sees it (the secret is never returned). */
 export interface OAuthClientDto {
   id: string;
@@ -66,6 +87,10 @@ export interface OAuthClientDto {
   redirectUris: string[];
   scopes: OAuthScope[];
   enabled: boolean;
+  /** Registered by the client itself (RFC 7591 dynamic client registration, MCP connectors), not by an administrator. */
+  dynamic: boolean;
+  /** Present on every install (AEC Pilot): may be disabled, not edited or deleted. */
+  builtin: boolean;
   /** Confidential clients: when the current secret was created. */
   secretSetAt: string | null;
   createdAt: string;
@@ -105,7 +130,8 @@ export interface OAuthEndpointsDto {
 
 /** The consent page: who asks for what. */
 export interface OAuthConsentDto {
-  client: { clientId: string; name: string; description: string | null; type: OAuthClientType };
+  /** dynamic: the application registered itself (its name is not checked by an administrator). */
+  client: { clientId: string; name: string; description: string | null; type: OAuthClientType; dynamic: boolean };
   scopes: OAuthScope[];
   redirectUri: string;
   /** Host (or scheme for app links) the browser returns to. */

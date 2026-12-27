@@ -79,6 +79,7 @@
     },
     "errors": {
       "notAllowed": "Only project administrators and the lead of task team \"{{team}}\" can change its delivery plan.",
+      "importNotAllowed": "Only project administrators and task team leads can import a delivery plan.",
       "noTeam": "Choose the task team responsible for the deliverable.",
       "codeRequired": "Give the planned document code.",
       "titleRequired": "Give the title of the deliverable.",

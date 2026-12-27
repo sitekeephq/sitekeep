@@ -105,14 +105,21 @@ https://github.com/buildingSMART/documents-API). Field names match `swagger.yaml
 | `read` | The existing `/api/v1`, read-only (same as "Read Only" on an API access token). |
 | `write` | The existing `/api/v1`, read + write. |
 | `bcf` | OpenCDE BCF API (when it arrives). |
-| `documents` | The whole OpenCDE Documents API: upload (new document, new version), document selection, versions, metadata, download, version query. Shown as "OpenCDE Documents" on the consent page. AEC Pilot requests this. |
+| `documents` | The whole OpenCDE Documents API: upload (new document, new version), document selection, versions, metadata, download, version query. Shown as "OpenCDE Documents" on the consent page. AEC Pilot requests this together with `read` (`documents read`, §3b). |
 | `documents:read` | Only selection, versions, metadata, download, version query; upload returns `403`. Shown as "OpenCDE Documents (read)" on the consent page. For read-only tools (viewers). |
+| `mcp:read` / `mcp:write` | Only the hosted MCP endpoint (`/mcp`, AI module): read tools, or also write tools while write tokens are allowed. No direct `/api/v1` access. Claude connectors register themselves (RFC 7591) and ask for these; see [AI_PROVIDERS.md](AI_PROVIDERS.md#connect-claude-claudeai--mobile). |
 
 - If the client sends no `scope`, it requests all registered permissions.
 - A token that has only `bcf`/`documents`/`documents:read` cannot access `/api/v1` (`403`). `current-user` works.
+  With `documents read` (the AEC Pilot preset and built-in client) the same token also reads `/api/v1` as the user:
+  projects, folder contents, `naming/validate`, `cde/codes`, `attribute-definitions`, `delivery-plan` (what a desktop
+  add-in needs to pick a target folder and check names before a headless upload).
 - `read`/`write` do not grant access to the Documents API. Personal API access tokens (My Account) can also use the Documents API:
   "Read Only" selects and downloads, "Read + Write" also uploads. A token always works with the user's own folder permissions.
-- Unknown scope names (e.g. `openid`) are ignored. A known scope that is not registered returns `invalid_scope`.
+- Unknown scope names (e.g. `openid`) are ignored. A known scope that is not registered returns `invalid_scope`
+  (a self-registered MCP client gets the registered part instead).
+- `resource` (RFC 8707) may name `<origin>/mcp` (the token then carries only the MCP scopes and works only there) or `<origin>`;
+  any other value returns `invalid_target`. A token request or refresh may repeat it, but not change it.
 
 ## 3. How to register an application (Solibri example)
 
@@ -136,17 +143,26 @@ imported and exported as a .bcfzip file (`docs/features/BCF.md`, see §6).
 A recipe for AEC Pilot's (Revit / Civil 3D) **Send to CDE** button and similar desktop tools. `<root>` = the server address the user
 entered (e.g. `https://cde.company.local`).
 
-**Once (administrator):** Administration → OAuth Applications → **Add AEC Pilot** (one click). Ready-made entry: Name `AEC Pilot`, type
-**Public Client** (PKCE, no secret), redirect address `http://127.0.0.1/aecpilot/opencde/oauth` (any port, path
-exact), permission **OpenCDE Documents** (`documents`). Copy the `cde-…` client ID from the Connection Details that open and
-paste it into AEC Pilot (no dynamic client registration). Manual registration with the same values also works.
+**Built-in client (nothing to register):** every installation has the OAuth client **`sitekeep-aecpilot`** (migration
+`0089_aecpilot_deliver`): Name `AEC Pilot`, **Public Client** (PKCE S256, no secret), redirect addresses
+`http://127.0.0.1/aecpilot/opencde/oauth`, `http://localhost/aecpilot/opencde/oauth` and `http://[::1]/aecpilot/opencde/oauth`
+(any port, path exact), permissions **OpenCDE Documents + Read** (`documents read`). AEC Pilot ships with this `client_id`.
+Administration → OAuth Applications lists it first with the **Built-in** badge; it cannot be edited or deleted (`400`),
+only **disabled** by a system administrator. While it is disabled, `/oauth2/authorize` shows the "application is disabled"
+error page (`400`, no redirect to the add-in: RFC 6749 §4.1.2.1, the client is not valid), `/oauth2/token` and refresh
+answer `invalid_client`, and access tokens already issued get `401` until it is enabled again. Token rules are those of
+every client: access token 1 hour, refresh token 30 days and rotated, the Privacy Centre switch suspends it (`403 access_suspended`).
+
+**Own entry (optional):** Administration → OAuth Applications → **Add AEC Pilot** (one click, offered while no enabled client
+with the AEC Pilot redirect address exists, e.g. while the built-in one is disabled) creates the same values under a new
+`cde-…` client ID for installations that want their own. Manual registration with the same values also works.
 
 **Connecting (once per user, then the refresh token):**
 
 1. `GET <root>/foundation/versions` → the `api_base_url` of the `documents 1.0` entry (= `<docs>`, e.g. `<root>/documents/1.0`).
 2. `GET <root>/foundation/1.1/auth` → `oauth2_auth_url`, `oauth2_token_url`.
 3. The tool opens a free local port (e.g. `http://127.0.0.1:53682/aecpilot/opencde/oauth`) and opens `oauth2_auth_url` in the browser with
-   `response_type=code`, `client_id`, `redirect_uri`, `scope=documents`, `state`, `code_challenge` (S256).
+   `response_type=code`, `client_id` (`sitekeep-aecpilot`), `redirect_uri`, `scope=documents read`, `state`, `code_challenge` (S256).
 4. The user signs in and clicks **Approve**. The browser returns to `redirect_uri?code=…&state=…`.
 5. `POST oauth2_token_url` (`grant_type=authorization_code`, `code`, `client_id`, `redirect_uri`, `code_verifier`) →
    `access_token` (1 hour), `refresh_token` (30 days, rotated on every use; store the new one).
@@ -203,6 +219,75 @@ whitespace on long completion requests (completion is a local join and is short)
 redirect on download (direct `200`), selecting an old version on the selection page (the latest version is always selected; old
 versions are reached through `document_versions`).
 
+## 3b. Headless upload and upload metadata (AEC Pilot "Deliver to SiteKeep")
+
+Two SiteKeep extensions of Documents 1.0, advertised in `GET /foundation/versions` as
+`"sitekeep:extensions": ["headless-upload", "upload-metadata"]`. A client that does not use them sees the standard protocol (§3a).
+
+**`headless-upload`:** `POST <docs>/upload-documents` with `"sitekeep:target": {"project_id": "…", "folder_id": "…"}`
+uploads without a browser page. `callback` becomes optional (when sent, the same callback rules apply). The server checks
+everything the page would check, for every file, **before** anything is stored:
+
+- the user may upload into the folder (no access to the project or folder → `404`; view-only folder, a folder that needs an
+  approved review, or a token without upload right (`documents:read`) → `403`);
+- name (empty, path characters, duplicate in the request), allowed extensions, the folder's naming standard;
+- upload guards (`checkUpload`), new-version blockers (checked-out or locked document, `document_id` from another project);
+- CDE codes: revision and suitability that do not fit the folder's state are refused when the project enforces codes,
+  otherwise they come back as `sitekeep:warnings`;
+- attributes: required attributes, list values, value types (keys = the attribute definition names of the folder).
+
+Success: `200` with `upload_documents_url` and `"sitekeep:headless": true` (plus `expires_in` 86400, `max_size_in_bytes`,
+`server_context` and, when there are any, `"sitekeep:warnings": [{session_file_id, code, message}]`). From there the
+protocol is unchanged: sizes → parts → completion (24 hours). Refused:
+
+```json
+422 {"error": "validation_failed", "message": "…",
+     "files": [{"session_file_id": "f1", "problems": [{"code": "naming", "message": "…"}]}]}
+```
+
+Problem codes: `invalid_name`, `duplicate_name`, `extension`, `naming`, `guard`, `document`, `codes`, `attribute`. Messages are in
+the user's language (the user's SiteKeep language, else `Accept-Language`, else the server default): send `Accept-Language`.
+Audit: `opencde.upload_refused` for a refusal; `opencde.upload_started`, `opencde.upload_prepared`, `opencde.upload_completed`
+and `file.uploaded` / `file.version_added` carry `via: "opencde-documents"` and `headless: true`.
+
+**`upload-metadata`:** each file may carry `"sitekeep:metadata": {"revision": "P01", "suitability": "S2", "description": "…",
+"attributes": {"Disiplin": "Statik"}}` (all optional). Headless: applied to the new version (revision and suitability as the
+`Revizyon` / `Uygunluk` attributes and CDE codes, description as the version comment, attributes on the document).
+Browser mode (with `callback`, no `sitekeep:target`): the upload page opens pre-filled from the first file that has metadata,
+with the notice "fields were filled from AEC Pilot"; the values the user submits on the page win.
+
+**Full sequence (headless):**
+
+```text
+GET  <root>/foundation/versions                  → documents 1.0 api_base_url = <docs>, sitekeep:extensions
+GET  <root>/foundation/1.1/auth                  → oauth2_auth_url, oauth2_token_url
+browser: oauth2_auth_url?response_type=code&client_id=sitekeep-aecpilot
+         &redirect_uri=http://127.0.0.1:<port>/aecpilot/opencde/oauth&scope=documents%20read
+         &state=…&code_challenge=…&code_challenge_method=S256   → sign in, Approve → loopback ?code=…&state=…
+POST oauth2_token_url  grant_type=authorization_code, code, client_id, redirect_uri, code_verifier
+                                                 → access_token (1 h), refresh_token (30 d, rotated), scope "documents read"
+GET  <docs>/current-user                         (Bearer)
+GET  <root>/api/v1/projects                      → choose project
+GET  <root>/api/v1/projects/<pid>/folders/<fid>/contents        → choose folder (canUpload)
+GET  <root>/api/v1/projects/<pid>/folders/<fid>/naming/validate?name=…   (optional pre-check)
+GET  <root>/api/v1/projects/<pid>/cde/codes, …/attribute-definitions, …/delivery-plan   (optional)
+POST <docs>/upload-documents  {"sitekeep:target":{"project_id":"<pid>","folder_id":"<fid>"},
+        "files":[{"file_name":"AECP-S-0001.ifc","session_file_id":"f1",
+                  "sitekeep:metadata":{"revision":"P01","suitability":"S0","attributes":{"Disiplin":"Statik"}}}]}
+                                                 → 200 {upload_documents_url, "sitekeep:headless":true}  |  422 validation_failed
+POST <upload_documents_url>  {"files":[{"session_file_id":"f1","size_in_bytes":123456}]}  → documents_to_upload[].upload_file_parts
+PUT  <part.url>  bytes content_range_start–content_range_end (Bearer; parallel allowed)
+POST <upload_completion.url>                     → DocumentVersion (store document_id: next time send it as files[].document_id)
+```
+
+After completion the normal pipeline runs (IFC → Fragments, previews, search text) and, with Connect 0.16.0, the new version
+is pushed to Autodesk Forma within about a minute when an outbound folder mapping covers the folder
+([FORMA_SYNC.md](FORMA_SYNC.md#immediate-push-connect-0160)).
+
+**Contract test:** `apps/server/test/integrations/opencde-documents.test.ts` → "meets the AEC Pilot headless delivery contract"
+(discovery → PKCE → token → lookups → headless upload of two files with metadata → parts → completion → new version by
+`document_id`) and the refusal tests next to it.
+
 ## 4. Security notes
 
 - Codes, access tokens, refresh tokens and secrets are stored only as SHA-256 hashes.
@@ -216,6 +301,7 @@ versions are reached through `document_versions`).
 - If a code is used a second time, all tokens issued from that code are revoked.
 - If an old refresh token arrives again, the whole family (access + refresh) is revoked and recorded in the audit log.
 - When an application is disabled, its tokens stop working immediately. Re-enabling brings them back.
+  The built-in `sitekeep-aecpilot` client can be disabled but not edited or deleted.
   Deleting it also deletes the consents and tokens.
 - While **Turn Off All External Connections** (Privacy Centre) is on, OAuth access tokens and API
   access tokens are suspended: requests with them get `403 access_suspended`. Nothing is deleted; they
@@ -264,6 +350,29 @@ node --env-file=.env.development scripts/opencde-smoke.mjs
 - In development, Vite (`:5173`) forwards `/foundation`, `/oauth2` and `/documents` requests to the server. Use this address when testing with Solibri and AEC Pilot
   (page links are also built with this address).
 
+## 7a. Local server for AEC Pilot client tests
+
+`apps/server/scripts/aecpilot-e2e-server.mjs` starts a throw-away SiteKeep for the AEC Pilot (C#) end-to-end tests: embedded
+database in a new temporary `DATA_DIR`, no Enterprise modules, seeded user / project / folders, the built-in client already
+approved for the user (so `/oauth2/authorize` with the user's session cookie answers `302` with `?code=` at once).
+
+```bash
+export PATH=~/.nvm/versions/node/v22.23.3/bin:$PATH   # Node 22
+npm ci                                                 # once
+cd apps/server && npm run e2e:aecpilot                 # PORT=8790 by default
+```
+
+- Base URL `http://127.0.0.1:8790`, Documents API `http://127.0.0.1:8790/documents/1.0`.
+- User `pilot@aecpilot.test` / `Cati-Kiris-Kolon-47` (administrator `admin@aecpilot.test` / `Kule-Vinc-Beton-91`).
+- Project `AECP`; folder `01-WIP / Modeller` (upload right, naming standard `AECP-{A|S|M}-NNNN`, e.g. `AECP-S-0001.ifc`, optional list
+  attribute `Disiplin`: Mimari / Statik / Mekanik); folder `Shared` (view only: headless upload → `403`).
+- The ids and URLs are printed and written to `<DATA_DIR>/aecpilot-e2e.json`; the server log is `<DATA_DIR>/server.log`.
+- The sign-in, consent and browser upload pages need a web build (`npm run build -w @sitekeep/web`); the headless flow does not.
+- Environment: `PORT`, `DATA_DIR`, `AECPILOT_E2E_KEEP=1` (reuse a `DATA_DIR`), `SITEKEEP_MODULES`. Ctrl+C stops it.
+
+Without a browser: `POST /api/v1/auth/login` (JSON `email`, `password`) → `cde_session` cookie → `GET /oauth2/authorize?…` with the
+cookie → `302` to `http://127.0.0.1:<port>/aecpilot/opencde/oauth?code=…` → token as in §3b.
+
 ## 8. Code map
 
 | File | Contents |
@@ -278,6 +387,9 @@ node --env-file=.env.development scripts/opencde-smoke.mjs
 | `packages/shared/src/oauth.ts` | Scopes, Turkish labels, DTOs |
 | `apps/web/src/features/integrations/pages/OAuthConsent.tsx`, `apps/web/src/features/admin/pages/AdminOAuth.tsx` | Consent page, administration tab |
 | `apps/server/src/opencde/documents.ts` | Documents API 1.0 endpoints (`/documents/1.0/…`) |
+| `apps/server/src/opencde/headless.ts` | Headless upload checks (`sitekeep:target`): folder right, names, naming, guards, codes, attributes → `validation_failed` problems |
+| `apps/server/src/files/version-events.ts` | `onVersionAdded` (SDK 0.39.0): modules hear of every new version (Connect immediate push) |
+| `apps/server/scripts/aecpilot-e2e-server.mjs` | Local server for the AEC Pilot client tests (§7a) |
 | `apps/server/src/opencde/pages.ts` | API for the CDE pages (`/api/v1/opencde/sessions/…`), browser session only |
 | `apps/server/src/opencde/common.ts` | Access and callback rules, `server_context`, `DocumentVersion` |
 | `apps/server/src/db/schema-opencde-docs.ts` | Sessions, files, parts (migration `0030_opencde_docs`) |

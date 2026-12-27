@@ -393,7 +393,8 @@
       "clash": "The clash could not be shown: {{error}}",
       "clashElementMissing": "One of the clashing elements was not found in the model (the version may have changed).",
       "selectMissing": "The requested elements were not found in the open models.",
-      "compareColours": "The comparison colours could not be applied: {{error}}"
+      "compareColours": "The comparison colours could not be applied: {{error}}",
+      "viewpointModelMissing": "This issue's viewpoint belongs to a model that is not loaded and cannot be opened here; the current view is kept."
     },
     "status": {
       "loadingModel": "Loading model…",

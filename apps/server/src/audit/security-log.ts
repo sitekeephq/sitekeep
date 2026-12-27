@@ -33,7 +33,7 @@ export const SECURITY_LOG_ACTIONS: Record<SecurityLogCategory, CategoryRule> = {
   },
   permissions: {
     actions: ["member.*", "role.*", "role_package.applied", "folder.permissions_set", "folder.owner_team_set", "invitation.created", "invitation.revoked", "invitation.resent"],
-    where: [{ actions: ["user.created", "user.updated"], when: sql`(${detailsHas("isAdmin")} OR ${detailsHas("isAuditor")})` }],
+    where: [{ actions: ["user.created", "user.updated"], when: sql`(${detailsHas("isAdmin")} OR ${detailsHas("isAuditor")} OR ${detailsHas("canCreateProjects")})` }],
   },
   settings: {
     actions: [
@@ -65,6 +65,7 @@ export const SECURITY_LOG_ACTIONS: Record<SecurityLogCategory, CategoryRule> = {
       "oauth.consent_denied",
       "oauth.revoked",
       "oauth.client_created",
+      "oauth.client_registered",
       "oauth.client_deleted",
       "oauth.client_secret_rotated",
       "oauth.code_reused",

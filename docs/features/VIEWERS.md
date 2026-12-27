@@ -341,6 +341,48 @@ nothing. The DXF itself would be ≈ 14 MB with gzip, but parsing it in the brow
 Without byte shuffling, the scene of the same 2.1 MB drawing was 21.0 MB with gzip (now 11.3 MB). Because the scene carries text as
 triangles, it can be larger than the DXF for text-heavy drawings.
 
+## File thumbnails
+
+Models and drawings get a small picture of their own (480 × 360 WebP), shown on file cards: the share dialog's
+previews and the file drawer. PDFs, office files and images need none (the browser draws their first page or the
+image); drawing sheets have their own page thumbnails (SHEETS.md). The server has no GPU, so both are drawn on the CPU,
+in a worker thread (`apps/server/src/previews/thumb-worker.ts`), as a job of their own in the bulk lane
+(`file_thumbnail`, `apps/server/src/previews/file-thumbnails.ts`):
+
+- **Model** (IFC, and Revit and the other formats modules convert to IFC): queued once the conversion has finished
+  (the element index listener), never as part of it; a conversion is not slower and cannot fail because of it. The
+  IFC (the file, or the IFC kept from the module's conversion) is read once more with web-ifc (coarse curves,
+  coordinates moved to the origin), its meshes are streamed and drawn by a small z-buffer rasteriser: a view from
+  the south-east above, the elements' own colours with two-sided shading, outlines at the silhouette, creases and
+  between elements, 2× supersampled, transparent background. Framing uses the robust extents of the elements
+  (a stray element far away does not shrink the building to a dot). Past 1.5 million triangles the smallest
+  elements are left out. Measured on Snowdon Towers (architectural, 310 MB IFC): 5.5 s, 1.3 GB peak memory, one core.
+  It runs only when the server has the memory free (Linux `MemAvailable` ≥ 1 GB + about 3 × the IFC size); otherwise it
+  waits ten minutes and tries again, six times at most. Models over `CDE_MODEL_THUMB_MAX_MB` get none.
+- **Drawing** (DWG, DXF): queued once its 2D scene was built (a new scene draws it again), from the scene itself: model
+  space when the drawing has layouts too (the model-space-only scene), otherwise the whole scene; frozen and off layers
+  hidden; colours corrected for a white sheet as the viewer does; framed on the robust extents. Cheap: no DXF is parsed.
+- **Page, image** (only for the page behind an external link, DOCUMENT_SHARING.md#thumbnails, where the browser may
+  not get the file): a PDF's first page (an office file's PDF once the converter made it) drawn whole with pdf.js on a
+  light grey card, or an image (PNG, JPEG, GIF, WebP, BMP) scaled to cover the card. Its size is read from the header
+  first: over 50 MP it is not decoded. Made lazily when that page asks; never backfilled. Not over 200 MB (PDF) or
+  40 MB (image).
+
+Why not a snapshot from the browser the first time someone opens the model? It would depend on someone opening it
+(the person sharing it often has not), on that person's graphics card, and the server would have to accept pictures
+from any viewer of the file. Drawing on the server makes every model's picture the same way, without anyone opening it.
+
+**Existing files.** Versions stored before thumbnails get theirs without a new conversion:
+
+- lazily: the first time a card asks (`GET …/thumbnail` answers 202 and queues it; a drawing without a scene gets
+  its scene queued first);
+- at start-up, in the background tier of the bulk lane: every current drawing version with a 2D scene, and up to
+  `CDE_MODEL_THUMB_BACKFILL` current model versions (newest first) per start.
+
+A thumbnail that fails is not retried on its own: the card keeps the file type tag. Stored in `version_previews`
+(kind `thumb`, not listed among the viewer previews) with its size and timing in `meta.fileThumb`; purging the file
+removes it with the other previews. Watermarked security classes get no picture.
+
 ## Rebar sheets: rewrite for the viewer (#216)
 
 dxf-viewer draws a fixed set of entity types. The `dxf` preview step (`preview-worker.ts` → `normalizeDxfFile`, logic in
@@ -457,6 +499,17 @@ labels. The existing X-ray tool provides transparency for the surrounding model.
 The scan viewer keeps its LAS path. This upgrade does not enable a second renderer
 or add a new point-cloud format.
 
+## BIM viewer 0.14: Revit views
+
+A Revit model converted by Connect 0.15.0 (rvt-rs `0.27.0+sitekeep.3`) opens in the 3D view chosen in Revit: the
+first 3D view of its Publish Settings, else its Starting View if that is 3D, else `{3D}`. The view's hidden elements
+and categories turned off are hidden; its camera is taken when one model is open and the address places no camera
+(issue, viewpoint, saved view, model set, clash, comparison, selection). The visibility panel shows a "Revit views"
+picker (published views first, then the others, and "All elements"; one per model when several are open). The list
+comes from `GET /projects/:pid/versions/:vid/views` (`apps/web/src/features/coordination/components/useRevitViews.ts`);
+versions without one (IFC uploads, Revit models converted before) show every element and no picker. Phase filter,
+parameter filters and section box are not applied (details).
+
 ## Installation
 
 ### Office → PDF converter
@@ -513,6 +566,8 @@ cd libredwg-0.14 && ./configure --disable-bindings --disable-shared && make -j &
 | `CDE_DWG_CONVERTER` | `libredwg` | DWG reader: `libredwg`, `acadrust` (sitekeep-dwg) or `auto` (sitekeep-dwg, LibreDWG fallback). See "DWG readers". |
 | `CDE_ACADRUST_PATH` | `/usr/local/bin/sitekeep-dwg`, then PATH | sitekeep-dwg path. |
 | `CDE_CONVERT_TIMEOUT_MS` | 180000 | Default timeout for a single conversion. If exceeded, the preview is `failed`. |
+| `CDE_MODEL_THUMB_MAX_MB` | 500 | Models whose IFC is larger get no thumbnail (`0`: no model thumbnails). See "File thumbnails". |
+| `CDE_MODEL_THUMB_BACKFILL` | 200 | Current model versions without a thumbnail queued at each start (`0`: only lazily). |
 
 Local soffice and dwg2dxf run in their own temporary folder for each conversion; one conversion runs at a time.
 The administrator can also see the status with `GET /api/v1/admin/converters` (`office` field: active converter).
@@ -527,6 +582,7 @@ The administrator can also see the status with `GET /api/v1/admin/converters` (`
 | `GET /projects/:pid/folders/:fid/markup-counts` | Markup and issue counts of the folder's files the caller may see (the Documents list's Markups / Issues columns). |
 | `GET /projects/:pid/versions/:vid/pdf` | PDF for the PDF viewer: the file itself or the PDF of an office file. |
 | `GET /projects/:pid/versions/:vid/media` | Image/video/audio/text content and office files drawn in the browser (docx, odt, pptx), with `Range` support. |
+| `GET /projects/:pid/versions/:vid/thumbnail` | The picture of a model or drawing (`image/webp`, `ETag`, 304); `202 {status}` while it is being made (queued the first time it is asked for), 404 when there is none. View permission; not for watermarked classes. |
 | `GET /admin/converters` | Status of the office converter, soffice and dwg2dxf (administrator). |
 
 Database: `version_previews` (version × kind: status, file, error, meta) and `version_texts` (search text).
@@ -560,5 +616,8 @@ The IFC `file_versions.derivative_*` fields were not touched. Migration: `apps/s
 `npm test` needs neither LibreOffice nor LibreDWG: the converters are tested with a fake process (mock)
 (success, timeout, no tool, error, Civil 3D). Tests: `apps/server/test/viewers.test.ts`, `apps/server/test/cad-scene.test.ts`
 (DXF repair, drawing check, 2D scene: byte-for-byte identical to the scene the browser builds, upload path decision) and `packages/shared/test/viewers.test.ts`.
+File thumbnails: `apps/server/test/viewers/file-thumbnails.test.ts` (the rasteriser and the scene drawing, the job after
+a conversion and after a scene, lazy and start-up backfill, waiting for memory, permissions; IFC and DXF fixtures) and
+`e2e/specs/documents-file-thumbnails.spec.ts` (share dialog cards and file drawer).
 The drawings in the tests are synthetic (thousands of LINEs inside a block, an empty drawing with AECC classes); no real project drawing goes into the repository.
 Web helpers (ODT reader, search in document, print dimensions) are under `apps/web/test/` and run with `npm test` at the root.

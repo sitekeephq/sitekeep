@@ -15,6 +15,7 @@ import {
   dueDateFromBcf,
   isBcfGuid,
   suggestIssuePriority,
+  suggestIssueType,
   suggestIssueStatus,
   type BcfImportMapping,
   type BcfImportPreview,
@@ -385,7 +386,7 @@ export async function previewImport(db: Db, a: ProjectAccess, pkg: ParsedBcf, fi
     projectName: pkg.projectName,
     topics,
     statuses: [...statuses].map(([value, n]) => ({ value, count: n, suggested: suggestIssueStatus(value) })),
-    types: [...types].map(([value, n]) => ({ value, count: n, suggested: value === "(boş)" /* i18n-ok: mapping key */ ? null : value.slice(0, 100) })),
+    types: [...types].map(([value, n]) => ({ value, count: n, suggested: value === "(boş)" /* i18n-ok: mapping key */ ? null : suggestIssueType(value) })),
     priorities: [...priorities].map(([value, n]) => ({ value, count: n, suggested: suggestIssuePriority(value) })),
     users: [...emails].map(([email, n]) => {
       const m = memberByEmail.get(email);
@@ -445,7 +446,7 @@ export async function commitImport(
   const typeFor = (v: string): string | null => {
     const k = v || "(boş)"; // i18n-ok: mapping key
     if (mapping.types && k in mapping.types) return clip(mapping.types[k], 100);
-    return clip(v, 100);
+    return suggestIssueType(v);
   };
   const versionFor = (f: ParsedMarkup["files"][number]): string | null => {
     const k = fileKey(f);

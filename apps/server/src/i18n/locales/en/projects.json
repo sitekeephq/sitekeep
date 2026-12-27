@@ -8,7 +8,7 @@
     "namedFolder": "Folder \"{{name}}\""
   },
   "errors": {
-    "createAdminOnly": "You must be a system administrator to create a Project.",
+    "createNotAllowed": "You do not have permission to create projects. Ask a system administrator to give you the \"Can Create Projects\" right.",
     "deleteAdminOnly": "You must be a system administrator to delete a Project.",
     "cannotRemoveSelf": "You cannot remove yourself from the Project.",
     "codeTaken": "Project code \"{{code}}\" is already in use.",

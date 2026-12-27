@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { shownFolderName, validateName, type TrashDto, type TrashFileDto, type TrashFolderDto } from "@sitekeep/shared";
@@ -231,7 +231,13 @@ export async function purgeFiles(
 ): Promise<{ versions: number; removedObjects: number }> {
   if (!fileIds.length) return { versions: 0, removedObjects: 0 };
   const versions = await db
-    .select({ id: fileVersions.id, storageKey: fileVersions.storageKey, derivativeKey: fileVersions.derivativeKey, ifcKey: fileVersions.ifcKey })
+    .select({
+      id: fileVersions.id,
+      storageKey: fileVersions.storageKey,
+      derivativeKey: fileVersions.derivativeKey,
+      ifcKey: fileVersions.ifcKey,
+      viewsKey: sql<string | null>`${fileVersions.ifcSummary}->'source'->>'viewsKey'`,
+    })
     .from(fileVersions)
     .where(inArray(fileVersions.fileId, fileIds));
   const keys = new Set<string>();
@@ -239,6 +245,8 @@ export async function purgeFiles(
     keys.add(v.storageKey);
     if (v.derivativeKey) keys.add(v.derivativeKey);
     if (v.ifcKey) keys.add(v.ifcKey);
+    // The converted model's list of 3D views (Revit, ifcSummary.source.viewsKey).
+    if (v.viewsKey) keys.add(v.viewsKey);
   }
   // Viewer previews (office PDF, sheet JSON, DXF, 2D scenes) belong to one version each.
   const previewKeys = versions.length
@@ -257,10 +265,22 @@ export async function purgeFiles(
   const list = [...keys];
   if (list.length) {
     const stillUsed = await db
-      .select({ storageKey: fileVersions.storageKey, derivativeKey: fileVersions.derivativeKey, ifcKey: fileVersions.ifcKey })
+      .select({
+        storageKey: fileVersions.storageKey,
+        derivativeKey: fileVersions.derivativeKey,
+        ifcKey: fileVersions.ifcKey,
+        viewsKey: sql<string | null>`${fileVersions.ifcSummary}->'source'->>'viewsKey'`,
+      })
       .from(fileVersions)
-      .where(or(inArray(fileVersions.storageKey, list), inArray(fileVersions.derivativeKey, list), inArray(fileVersions.ifcKey, list)));
-    const used = new Set(stillUsed.flatMap((v) => [v.storageKey, v.derivativeKey, v.ifcKey]));
+      .where(
+        or(
+          inArray(fileVersions.storageKey, list),
+          inArray(fileVersions.derivativeKey, list),
+          inArray(fileVersions.ifcKey, list),
+          inArray(sql`${fileVersions.ifcSummary}->'source'->>'viewsKey'`, list),
+        ),
+      );
+    const used = new Set(stillUsed.flatMap((v) => [v.storageKey, v.derivativeKey, v.ifcKey, v.viewsKey]));
     for (const key of list) {
       if (used.has(key)) continue;
       await storage.remove(key);

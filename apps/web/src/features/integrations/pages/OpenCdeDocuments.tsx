@@ -138,7 +138,21 @@ export function OpenCdeUploadPage() {
     const existing = s.files.find((f) => f.existing)?.existing;
     setProjectId(existing?.projectId ?? s.context.projectId ?? "");
     setNames(Object.fromEntries(s.files.map((f) => [f.id, f.targetName ?? f.fileName])));
+    // sitekeep:metadata the application sent: pre-fills the fields (the first file that has any); the user may change them.
+    const meta = s.files.find((f) => f.metadata)?.metadata;
+    if (meta) {
+      setRevision(meta.revision ?? "");
+      setSuitability(meta.suitability?.toUpperCase() ?? "");
+      setComment(meta.description ?? "");
+      setAttrs({
+        ...(meta.attributes ?? {}),
+        // A project that defines its own Revizyon / Uygunluk attribute shows that field instead of the fixed one.
+        ...(meta.revision ? { [OPENCDE_REVISION_KEY]: meta.revision } : {}),
+        ...(meta.suitability ? { [OPENCDE_SUITABILITY_KEY]: meta.suitability.toUpperCase() } : {}),
+      });
+    }
   }, [s]);
+  const prefilled = !!s?.files.some((f) => f.metadata);
 
   useEffect(() => {
     setFolders([]);
@@ -185,7 +199,8 @@ export function OpenCdeUploadPage() {
         comment,
         revision: defNames.has(OPENCDE_REVISION_KEY) ? null : revision,
         suitability: defNames.has(OPENCDE_SUITABILITY_KEY) ? null : suitability,
-        attributes: attrs,
+        // Only the folder's attributes (pre-filled values of attributes this folder does not have are left out).
+        attributes: Object.fromEntries(Object.entries(attrs).filter(([k]) => defNames.has(k))),
         names,
       });
       setDone(true);
@@ -231,6 +246,11 @@ export function OpenCdeUploadPage() {
             <p className="muted small">
               <Trans t={t} i18nKey="opencde.upload.intro" values={{ name: user?.name, target: s!.callbackTarget }} components={{ b: <strong /> }} />
             </p>
+            {prefilled && (
+              <p className="notice small" data-testid="opencde-prefilled">
+                {t("opencde.upload.prefilled", { client: s!.client.name })}
+              </p>
+            )}
 
             <label className="field">
               <span>{t("common:fields.project")}</span>

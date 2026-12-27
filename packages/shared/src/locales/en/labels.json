@@ -215,7 +215,9 @@
     "documents": "OpenCDE Documents",
     "documents:read": "OpenCDE Documents (read)",
     "read": "Read",
-    "write": "Write"
+    "write": "Write",
+    "mcp:read": "MCP Read",
+    "mcp:write": "MCP Write"
   },
   "outcomeKind": {
     "approved": "Approval",

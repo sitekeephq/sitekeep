@@ -29,6 +29,7 @@ import { Icon } from "../../shared/ui/Icon";
 import { LoadingIndicator } from "../../shared/ui/LoadingIndicator";
 import { deliveryPlanApi } from "./api";
 import "./delivery-plan.css";
+import { DateInput } from "../../shared/ui/DateInput";
 
 const STATUS_TONE: Record<DeliverableStatus, string> = { not_started: "", wip: "warn", shared: "info", published: "ok" };
 
@@ -227,7 +228,7 @@ function MilestoneDialog({ milestone, onClose, onSaved }: { milestone: DeliveryM
         <label htmlFor="ms-name">{t("deliveryPlan.milestones.name")}</label>
         <input id="ms-name" value={name} required maxLength={200} onChange={(e) => setName(e.target.value)} />
         <label htmlFor="ms-date">{t("deliveryPlan.milestones.dueDate")}</label>
-        <input id="ms-date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        <DateInput id="ms-date" value={dueDate} onChange={(v) => setDueDate(v)} />
         {error && (
           <p className="error" role="alert">
             {error}
@@ -551,11 +552,11 @@ function DeliverableDialog({
           </div>
           <div>
             <label htmlFor="dl-shared">{t("deliveryPlan.columns.dueShared")}</label>
-            <input id="dl-shared" type="date" {...field("dueShared")} />
+            <DateInput id="dl-shared" value={form.dueShared} onChange={(v) => setForm((f) => ({ ...f, dueShared: v }))} />
           </div>
           <div>
             <label htmlFor="dl-published">{t("deliveryPlan.columns.duePublished")}</label>
-            <input id="dl-published" type="date" {...field("duePublished")} />
+            <DateInput id="dl-published" value={form.duePublished} onChange={(v) => setForm((f) => ({ ...f, duePublished: v }))} />
           </div>
         </div>
         {plan.milestones.length > 0 && (

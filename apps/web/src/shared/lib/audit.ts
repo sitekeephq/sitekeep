@@ -1,12 +1,18 @@
 /**
  * Texts of audit log rows (docs/features/AUDIT_LOG.md): the action's label (projectSettings
- * activity.events.*, the action itself when unknown) and a one-line summary of its details.
+ * activity.events.*, a humanised action when unknown; the test apps/server/test/architecture/audit-actions.test.ts keeps that rare) and a one-line summary of its details.
  */
 import type { AuditEntryDto } from "@sitekeep/shared";
 import { i18n } from "../../i18n";
 
+/** An action without a label as text: "contract.quantity_bindings_updated" reads "Contract quantity bindings updated". */
+export function humaniseAction(action: string): string {
+  const text = action.replace(/[._]+/g, " ").trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function auditActionLabel(action: string): string {
-  return i18n.t(`projectSettings:activity.events.${action}` as never, { defaultValue: action }) as string;
+  return i18n.t(`projectSettings:activity.events.${action}` as never, { defaultValue: humaniseAction(action) }) as string;
 }
 
 const SUMMARY_KEYS = ["tool", "name", "title", "number", "version", "email", "count"];

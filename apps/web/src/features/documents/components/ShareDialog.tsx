@@ -6,6 +6,7 @@ import { shareApi, type CreatedShare, type ShareLinkDto, type SharingSettingsDto
 import { Dialog } from "../../../shared/ui/Dialog";
 import { LoadingSpinner } from "../../../shared/ui/LoadingIndicator";
 import { useSecurityClasses } from "./SecurityClass";
+import { ShareFilesPreview } from "./ShareFilesPreview";
 
 type Mode = "members" | "external" | "recipients";
 
@@ -204,6 +205,7 @@ export function ShareDialog({
       {mode !== "members" && !created && (
         <div className="stack">
           <p className="muted small">{mode === "external" ? t("share.externalHint") : t("share.recipientsHint")}</p>
+          <ShareFilesPreview projectId={projectId} files={files} />
           <label htmlFor="share-title">{t("share.fields.title")}</label>
           <input id="share-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
           {mode === "recipients" && (

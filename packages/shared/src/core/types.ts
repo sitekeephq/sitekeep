@@ -26,6 +26,11 @@ export interface UserDto {
    * Centre and the audit log of every project, changes nothing; set by a system administrator.
    */
   isAuditor?: boolean;
+  /**
+   * May create projects without being a system administrator (docs/features/PROJECT_CREATORS.md);
+   * set by a system administrator. Gives no Administration access. See mayCreateProjects().
+   */
+  canCreateProjects?: boolean;
   companyId: string | null;
   /** True until the user replaces the provisioned temporary password. */
   mustChangePassword?: boolean;
@@ -37,6 +42,14 @@ export interface UserDto {
   twoFactor?: boolean;
   /** Last successful sign-in, ISO time (listed for system administrators and auditors only); null = never. */
   lastLoginAt?: string | null;
+}
+
+/**
+ * Who may create projects (POST /projects, the set-up wizard, a copy of a project): a system
+ * administrator, or a user with the "can create projects" right (docs/features/PROJECT_CREATORS.md).
+ */
+export function mayCreateProjects(user: Pick<UserDto, "isAdmin" | "canCreateProjects"> | null | undefined): boolean {
+  return !!user && (user.isAdmin || !!user.canCreateProjects);
 }
 
 /** Password we set when creating accounts for someone else; first login must replace it. */
@@ -188,6 +201,14 @@ export interface IfcSummary {
      * the file drawer asks. Missing: not counted yet, or the module cannot tell.
      */
     geometry?: ModelGeometryQuality;
+    /**
+     * The model's 3D views in short (Revit, Connect 0.15.0): the view the viewer opens, where it comes from
+     * ("publish": the first 3D view of the Publish Settings, "starting": the Starting View, "{3D}"), how many 3D
+     * views there are and how many are published.
+     */
+    views?: { defaultView: string | null; defaultSource: "publish" | "starting" | "{3D}" | null; count: number; published: number };
+    /** Storage key of the views file (GET /projects/:pid/versions/:vid/views); missing without one. */
+    viewsKey?: string;
   };
   /** How long the last build of this derivative took (sitekeep-internal#322); missing on older derivatives. */
   conversion?: IfcConversionTiming;

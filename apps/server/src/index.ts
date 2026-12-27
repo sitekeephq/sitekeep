@@ -32,6 +32,7 @@ import { backfillDocumentCodesAtStart } from "./cde/document-code.js";
 import { queueNameFieldsBackfillAtStart } from "./modules/documents/name-fields.js";
 import { queueModelBackfill, queueModelReconversion } from "./files/model-backfill.js";
 import { queueSheetThumbnailBackfill } from "./sheets/thumbnails.js";
+import { queueFileThumbnailBackfill } from "./previews/file-thumbnails.js";
 import { trustProxyFromEnv } from "./app/trust-proxy.js";
 
 /**
@@ -212,6 +213,15 @@ try {
   if (queued) app.log.info(`sheet thumbnails: ${queued} drawing version(s) queued`);
 } catch (err) {
   app.log.error({ err }, "sheet thumbnails: queueing stored drawings failed");
+}
+// Card pictures of models and drawings stored before the server made them (previews/file-thumbnails.ts):
+// current drawings with a 2D scene, and a limited number of current models per start (CDE_MODEL_THUMB_BACKFILL),
+// in the background tier of the bulk lane; the rest are made when a card first asks.
+try {
+  const q = await queueFileThumbnailBackfill(db, jobs);
+  if (q.drawings || q.models) app.log.info(`file thumbnails: ${q.drawings} drawing(s), ${q.models} model(s) queued`);
+} catch (err) {
+  app.log.error({ err }, "file thumbnails: queueing stored versions failed");
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

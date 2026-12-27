@@ -12,6 +12,7 @@ import { formatDate } from "../../../shared/lib/format";
 import { useProject } from "../../../app/context/project";
 import { LoadingIndicator } from "../../../shared/ui/LoadingIndicator";
 import { Dialog } from "../../../shared/ui/Dialog";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 const FILTERS = ["source", "from", "to", "tag", "location"] as const;
 
@@ -68,11 +69,11 @@ export function PhotosPage() {
         </label>
         <label>
           <span className="small muted">{t("photos.from")}</span>
-          <input type="date" value={filter.from} onChange={(e) => set("from", e.target.value)} aria-label={t("photos.from")} />
+          <DateInput value={filter.from} onChange={(v) => set("from", v)} aria-label={t("photos.from")} />
         </label>
         <label>
           <span className="small muted">{t("photos.to")}</span>
-          <input type="date" value={filter.to} onChange={(e) => set("to", e.target.value)} aria-label={t("photos.to")} />
+          <DateInput value={filter.to} onChange={(v) => set("to", v)} aria-label={t("photos.to")} />
         </label>
         <label>
           <span className="small muted">{t("photos.tag")}</span>

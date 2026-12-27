@@ -1,0 +1,11 @@
+/* The 3D and 2D viewers on the page behind an external link (SharedModelViewer, SharedDrawingViewer). */
+.share-3d, .share-2d { position: relative; height: min(70vh, 640px); min-height: 320px; border-radius: 6px; overflow: hidden; background: var(--bg); }
+.share-3d-canvas, .share-2d-canvas { position: absolute; inset: 0; }
+.share-3d-bar { position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; z-index: 2; }
+.share-3d-bar select { width: auto; max-width: 240px; }
+.share-2d-toggle { display: inline-flex; align-items: center; gap: 4px; background: var(--surface, #fff); padding: 3px 8px; border-radius: 4px; }
+.share-3d-progress { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: var(--surface, #fff); padding: 4px 12px; border-radius: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); font-size: 13px; z-index: 2; }
+.share-3d-panel { position: absolute; top: 48px; bottom: 8px; width: min(300px, 45%); overflow: auto; background: var(--surface, #fff); border-radius: 6px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2); z-index: 2; padding: 8px; }
+.share-3d-panel.left { left: 8px; }
+.share-3d-panel.right { right: 8px; }
+.share-viewer:has(.share-3d, .share-2d) { overflow: hidden; max-height: none; }

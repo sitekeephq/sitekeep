@@ -9,6 +9,7 @@ import {
   BCF_STATUS_OUT,
   dueDateToBcf,
   suggestIssuePriority,
+  suggestIssueType,
   suggestIssueStatus,
   viewpointToBcf,
   type BcfComment,
@@ -153,7 +154,8 @@ export async function issuesToBundles(o: BundleOptions, rows: IssueRow[], lang =
     const topic: BcfTopic = {
       guid: r.guid,
       server_assigned_id: String(r.number),
-      topic_type: r.type?.trim() || BCF_DEFAULT_TYPE,
+      // An imported type that still means our type ("Clash" → Koordinasyon) is written back as it came.
+      topic_type: imp?.topicType && suggestIssueType(imp.topicType) === r.type ? imp.topicType : r.type?.trim() || BCF_DEFAULT_TYPE,
       // An imported value that still means our status / priority is written back as it came.
       topic_status: imp?.topicStatus && suggestIssueStatus(imp.topicStatus) === r.status ? imp.topicStatus : BCF_STATUS_OUT[r.status],
       priority: imp?.priority && suggestIssuePriority(imp.priority) === r.priority ? imp.priority : BCF_PRIORITY_OUT[r.priority],

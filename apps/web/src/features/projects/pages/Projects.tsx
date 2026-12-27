@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { projectAvatar } from "../../../shared/lib/project-avatar";
 import { Trans, useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { foldTr, type ProjectDto } from "@sitekeep/shared";
+import { foldTr, mayCreateProjects, type ProjectDto } from "@sitekeep/shared";
 import { api, formatDateOnly } from "../../../shared/api/api";
 import { useAuth } from "../../../app/context/auth";
 import { useLoad } from "../../../app/context/project";
@@ -16,10 +16,13 @@ export function ProjectsPage() {
   const { t } = useTranslation(["projects", "common"]);
   const { user } = useAuth();
   const navigate = useNavigate();
+  // System administrators and project creators (docs/features/PROJECT_CREATORS.md) start new projects;
+  // restoring a package and deleting a project stay with system administrators.
+  const canCreate = mayCreateProjects(user);
   const { data: projects, error, reload } = useLoad(() => api.projects(), []);
   const [params, setParams] = useSearchParams();
   // ?newProject=1: back from a sign-in a module's wizard step started (SDK 0.23.0): the wizard opens again with its draft.
-  const [creating, setCreating] = useState(() => params.get("newProject") === "1" && !!user?.isAdmin);
+  const [creating, setCreating] = useState(() => params.get("newProject") === "1" && canCreate);
   const [restoring, setRestoring] = useState(false);
   const [deleting, setDeleting] = useState<ProjectDto | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -72,9 +75,9 @@ export function ProjectsPage() {
           <h1>{t("list.title")}</h1>
           <p>{t("list.description")}</p>
         </div>
-        {user?.isAdmin && (
+        {canCreate && (
           <div className="row wrap" style={{ gap: 8 }}>
-            <button onClick={() => setRestoring(true)}>{t("restore.action")}</button>
+            {user?.isAdmin && <button onClick={() => setRestoring(true)}>{t("restore.action")}</button>}
             <button className="primary" data-shortcut="new" onClick={() => setCreating(true)}>
               <Icon name="plus" size={16} />
               {t("list.actions.new")}
@@ -189,7 +192,7 @@ export function ProjectsPage() {
                     <>
                       <strong>{t("list.empty")}</strong>
                       <span>
-                        {user?.isAdmin ? t("list.emptyAdminHint") : t("list.emptyMemberHint")}
+                        {canCreate ? t("list.emptyAdminHint") : t("list.emptyMemberHint")}
                       </span>
                     </>
                   )}

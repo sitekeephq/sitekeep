@@ -31,6 +31,7 @@ import { Icon } from "../../../shared/ui/Icon";
 import { useAsk } from "../../../shared/ui/Ask";
 import { filterQuery, statusTone } from "../../feedback/feedback-logic";
 import "../../../app/layout/feedback.css";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 type Filters = {
   kind?: FeedbackKind;
@@ -164,8 +165,8 @@ function FeedbackInbox() {
             ))}
           </select>
         )}
-        <input type="date" value={filters.from ?? ""} aria-label={t("feedback.filters.from")} title={t("feedback.filters.from")} onChange={(e) => set("from", e.target.value)} />
-        <input type="date" value={filters.to ?? ""} aria-label={t("feedback.filters.to")} title={t("feedback.filters.to")} onChange={(e) => set("to", e.target.value)} />
+        <DateInput value={filters.from ?? ""} aria-label={t("feedback.filters.from")} title={t("feedback.filters.from")} onChange={(v) => set("from", v)} />
+        <DateInput value={filters.to ?? ""} aria-label={t("feedback.filters.to")} title={t("feedback.filters.to")} onChange={(v) => set("to", v)} />
         {filtered && (
           <button
             type="button"

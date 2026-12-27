@@ -1,4 +1,7 @@
 {
+  "entities": {
+    "revitViews": "List of Revit views"
+  },
   "errors": {
     "indexUpgrading": "The model index is being updated (storey and property information is being added). Please try again shortly.",
     "indexUpgradeFailed": "The model index could not be converted to the new format; try uploading the file again.",

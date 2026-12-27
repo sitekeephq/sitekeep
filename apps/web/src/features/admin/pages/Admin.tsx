@@ -119,7 +119,7 @@ export function AdminPage() {
   );
 }
 
-const USER_FILTERS = ["all", "admin", "auditor", "pending", "twoFactor", "neverSignedIn"] as const;
+const USER_FILTERS = ["all", "admin", "auditor", "projectCreator", "pending", "twoFactor", "neverSignedIn"] as const;
 type UserFilter = (typeof USER_FILTERS)[number];
 
 /** Search (name, e-mail) and filters of the user list; pure, so the list and the CSV export agree. */
@@ -131,6 +131,7 @@ export function filterUsers(users: UserDto[], f: { search: string; filter: UserF
     switch (f.filter) {
       case "admin": return u.isAdmin;
       case "auditor": return !!u.isAuditor;
+      case "projectCreator": return !u.isAdmin && !!u.canCreateProjects;
       case "pending": return !!u.pending;
       case "twoFactor": return !!u.twoFactor;
       case "neverSignedIn": return !u.pending && !u.lastLoginAt;
@@ -281,10 +282,20 @@ function UsersAndCompanies() {
                   </select>
                 </td>
                 <td className="pc-inline" data-label={t("users.columns.systemAdmin")}>
-                  {u.isAdmin ? <span className="badge info">{t("common:actions.yes")}</span> : !u.isAuditor && <span className="muted">{t("common:dash")}</span>}
+                  {u.isAdmin ? (
+                    <span className="badge info">{t("common:actions.yes")}</span>
+                  ) : (
+                    !u.isAuditor && !u.canCreateProjects && <span className="muted">{t("common:dash")}</span>
+                  )}
                   {u.isAuditor && (
                     <span className="badge" style={{ marginLeft: u.isAdmin ? 6 : 0 }} title={t("users.auditorHelp")}>
                       {t("users.auditorBadge")}
+                    </span>
+                  )}
+                  {/* A system administrator creates projects anyway: the right is shown for others only. */}
+                  {!u.isAdmin && u.canCreateProjects && (
+                    <span className="badge" style={{ marginLeft: u.isAuditor ? 6 : 0 }} title={t("users.projectCreatorHelp")} data-testid="project-creator-badge">
+                      {t("users.projectCreatorBadge")}
                     </span>
                   )}
                   {u.twoFactor && (
@@ -330,6 +341,15 @@ function UsersAndCompanies() {
                       onClick={() => void act(() => api.updateUser(u.id, { isAuditor: !u.isAuditor }))}
                     >
                       {u.isAuditor ? t("users.actions.revokeAuditor") : t("users.actions.makeAuditor")}
+                    </button>
+                  )}
+                  {!u.isAdmin && !isAnonymisedUser(u) && (
+                    <button
+                      className="small"
+                      title={t("users.projectCreatorHelp")}
+                      onClick={() => void act(() => api.updateUser(u.id, { canCreateProjects: !u.canCreateProjects }))}
+                    >
+                      {u.canCreateProjects ? t("users.actions.revokeProjectCreator") : t("users.actions.makeProjectCreator")}
                     </button>
                   )}
                     <button
@@ -692,6 +712,7 @@ function NewUserDialog({ companies, onClose, onCreated }: { companies: CompanyDt
   const [companyId, setCompanyId] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuditor, setIsAuditor] = useState(false);
+  const [canCreateProjects, setCanCreateProjects] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Kapasite (docs/onprem/capacity.md §5): warn before the account pushes the server past its tier; never blocks.
   const { data: capacity } = useLoad(() => api.adminCapacity(), []);
@@ -707,7 +728,7 @@ function NewUserDialog({ companies, onClose, onCreated }: { companies: CompanyDt
         onSubmit={async (e) => {
           e.preventDefault();
           try {
-            await api.createUser({ email, name, password, companyId: companyId || null, isAdmin, isAuditor });
+            await api.createUser({ email, name, password, companyId: companyId || null, isAdmin, isAuditor, canCreateProjects: !isAdmin && canCreateProjects });
             onCreated();
             onClose();
           } catch (err) {
@@ -738,6 +759,12 @@ function NewUserDialog({ companies, onClose, onCreated }: { companies: CompanyDt
           <input type="checkbox" style={{ width: "auto" }} checked={isAuditor} onChange={(e) => setIsAuditor(e.target.checked)} />{" "}
           {t("newUser.fields.auditor")}
         </label>
+        {!isAdmin && (
+          <label className="row" style={{ color: "var(--text)", fontSize: 13 }}>
+            <input type="checkbox" style={{ width: "auto" }} checked={canCreateProjects} onChange={(e) => setCanCreateProjects(e.target.checked)} />{" "}
+            {t("newUser.fields.projectCreator")}
+          </label>
+        )}
         {error && <p className="error">{error}</p>}
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>

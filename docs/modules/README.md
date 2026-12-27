@@ -12,19 +12,19 @@ published as a versioned package and pulled into the application at a pinned ver
 
 | Module | Repository | Package | Version in this repository | Status |
 |---|---|---|---|---|
-| **Cost**: contracts, progress payments (hakediş), quantity take-off (metraj), 2D take-off, 5D, Suggest Items | [sitekeep-cost](https://github.com/sitekeephq/sitekeep-cost) (private) | `@sitekeephq/sitekeep-ee-cost` | `0.10.1` | Separate repository, GitHub Packages. [Details](cost.md) |
+| **Cost**: contracts, progress payments (hakediş), quantity take-off (metraj), 2D take-off, 5D, Suggest Items | [sitekeep-cost](https://github.com/sitekeephq/sitekeep-cost) (private) | `@sitekeephq/sitekeep-ee-cost` | `0.11.0` | Separate repository, GitHub Packages. [Details](cost.md) |
 | **Field**: form templates, forms, approval workflow, form PDFs | [sitekeep-field](https://github.com/sitekeephq/sitekeep-field) (private) | `@sitekeephq/sitekeep-ee-field` | `0.12.0` | Separate repository, GitHub Packages. [Details](field.md) |
 | **Coordinate**: clash tests, parameter change | [sitekeep-coordinate](https://github.com/sitekeephq/sitekeep-coordinate) (private) | `@sitekeephq/sitekeep-ee-coordinate` | `0.8.0` | Separate repository, GitHub Packages. [Details](coordinate.md) |
-| **Planning**: Schedule (P6, MS Project, Excel), CPM and authoring, time–distance view, resources, payments schedule, KPIs, versions, 4D | [sitekeep-planning](https://github.com/sitekeephq/sitekeep-planning) (private) | `@sitekeephq/sitekeep-ee-planning` | `0.8.1` | Separate repository, GitHub Packages. [Details](planning.md) |
-| **AI**: providers, Ask the project, task queue, MCP | [sitekeep-ai](https://github.com/sitekeephq/sitekeep-ai) (private) | `@sitekeephq/sitekeep-ee-ai` | `0.6.2` | Separate repository, GitHub Packages. [Details](ai.md) |
+| **Planning**: Schedule (P6, MS Project, Excel), CPM and authoring, time–distance view, resources, payments schedule, KPIs, versions, 4D | [sitekeep-planning](https://github.com/sitekeephq/sitekeep-planning) (private) | `@sitekeephq/sitekeep-ee-planning` | `0.9.0` | Separate repository, GitHub Packages. [Details](planning.md) |
+| **AI**: providers, Ask the project, task queue, MCP | [sitekeep-ai](https://github.com/sitekeephq/sitekeep-ai) (private) | `@sitekeephq/sitekeep-ee-ai` | `0.7.0` | Separate repository, GitHub Packages. [Details](ai.md) |
 | **Manage**: RFI, submittals, meetings, correspondence tools, Drop and save | [sitekeep-manage](https://github.com/sitekeephq/sitekeep-manage) (private) | `@sitekeephq/sitekeep-ee-manage` | `0.8.0` | Separate repository; the Works engine is in the core. [Details](manage.md) |
 | **Connect**: Autodesk Forma / ACC sync and file import, Office editing in the browser (WOPI) | [sitekeep-connect](https://github.com/sitekeephq/sitekeep-connect) (private) | `@sitekeephq/sitekeep-ee-connect` | `0.13.0` | Separate repository; Office conversion is in the core. [Details](connect.md) |
 | **Autodesk Viewer**: the Autodesk APS Viewer with extensions (IoT, railway environment, phasing, Revit systems, Excel, viewer in viewer, room locator) for files in ACC, opened from Dokümanlar, through the project's ACC connection | [sitekeep-autodesk-viewer](https://github.com/sitekeephq/sitekeep-autodesk-viewer) (private) | `@sitekeephq/sitekeep-ee-autodesk-viewer` | `0.4.0` | Separate repository, GitHub Packages; needs Connect. [Details](autodesk-viewer.md) |
-| **Platform**: report dashboards (builder with AI, templates, HTML editor; dashboard frame and charts; sharing, versions, PDF snapshots); approval delegation (vekâlet) | [sitekeep-platform](https://github.com/sitekeephq/sitekeep-platform) (private) | `@sitekeephq/sitekeep-ee-platform` | `0.8.1` | Separate repository; the report datasets, queries, fixed lists and CSV are in the core. [Details](platform.md) |
+| **Platform**: report dashboards (builder with AI, templates, HTML editor; dashboard frame and charts; sharing, versions, PDF snapshots); approval delegation (vekâlet) | [sitekeep-platform](https://github.com/sitekeephq/sitekeep-platform) (private) | `@sitekeephq/sitekeep-ee-platform` | `0.9.0` | Separate repository; the report datasets, queries, fixed lists and CSV are in the core. [Details](platform.md) |
 
 | Package | Source | Version |
 |---|---|---|
-| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.35.0` |
+| `@sitekeephq/sitekeep-sdk` | this repository, `packages/sdk` | `0.39.0` |
 
 The version rows are kept in line with `apps/server/package.json` and `apps/web/package.json` (`module-boundary.test.ts` requires pinned versions).
 
@@ -239,6 +239,41 @@ bridged record with the returned `maker` access; `auditBridgeAccess` writes each
 `via: "bridge"`. Platform: `platform.dashboard`; Field: `field.forms` (their first releases on SDK 0.34.0). SDK 0.34.0 exports `openBridge`,
 `auditBridgeAccess` and the types `OpenBridge`, `BridgeKindProvider`, `BridgeKindOption`, `BridgeKindContext`,
 `BridgeKindRecord` (server) and `WebBridgeKind` (web); a module needs `>=0.34.0`.
+
+### Date fields in the interface language (SDK 0.37.0)
+
+`DateInput` (web) replaces `<input type="date">`: the browser's date field shows its date in the browser's or the
+operating system's format ("dd.mm.yyyy" on a Turkish Mac in the English interface), `DateInput` in the interface
+language's (`05/01/2026` in English, `05.01.2026` in Turkish) and reads typed dates in that order with any separator or
+as ISO. The value stays `"YYYY-MM-DD"` or `""`; `onChange(value)` gets a complete date or `""`. A calendar button opens the
+browser's picker. A module needs `>=0.37.0`. 0.37.1 adds `suggestIssueType` (shared: a BCF topic type as our issue type,
+"Clash" → Koordinasyon).
+
+### New versions as an event (SDK 0.39.0)
+
+`onVersionAdded(listener)` (server) returns an unsubscribe function; the listener gets `VersionAddedEvent`
+`{ projectId, folderId, fileId, versionId, version, name, via }` after every new file version the core stores: uploads and
+new versions (`afterVersionAdded`, also OpenCDE / AEC Pilot deliveries with `via: "opencde-documents"`), approved review
+copies (`via: "review_copy"`) and archive copies (`via: "archive"`). Listeners run after the request, asynchronously; an error is
+logged and does not reach the upload. Connect 0.16.0 uses it for the immediate push to Autodesk; a module on an older SDK
+finds no `onVersionAdded` and keeps its scheduled work (check `"onVersionAdded" in sdk` when the module supports both).
+
+### Revit views of a converted model (SDK 0.38.0)
+
+`ModelSourceInfo` (what `ModelFormat.toIfc` returns) has two optional fields: `viewsFile`, a file the converter wrote
+beside the IFC (same folder) listing the model's 3D views, which the core stores with the model
+(`ifcSummary.source.viewsKey`, `GET /projects/:pid/versions/:vid/views`) and removes; and `views` (`ModelViewsInfo`:
+`defaultView`, `defaultSource` `"publish" | "starting" | "{3D}" | null`, `count`, `published`), kept in
+`ifcSummary.source.views`. Connect 0.15.0 fills both for Revit (rvt-rs `--views-json`); a module on an older SDK can
+return them too (the type only names them).
+
+### OAuth on the hosted MCP endpoint (SDK 0.36.0)
+
+`mcpAuthorize(deps.oauth, req)` (server) decides who may use `/mcp`: a personal API token (read / write by its scope) or
+an OAuth token with `mcp:read` / `mcp:write` bound to no resource, `/mcp` or the whole server; otherwise the `401` / `403`
+`WWW-Authenticate` challenge with `resource_metadata` to send. An OAuth token has no `/api/v1` access of its own, so the
+module calls the REST API through `deps.askBridge.openMcp(user, "read" | "write")` and `bridgedCall`. Shared:
+`MCP_OAUTH_SCOPES`, `oauthMcpAccess`. AI 0.7.0 uses them and needs `>=0.36.0`.
 
 ### What an empty report value reads as (SDK 0.35.0)
 

@@ -14,6 +14,7 @@ import { worksApi, type LinkInput } from "../../../shared/api/api-works";
 import { useLoad, useProject } from "../../../app/context/project";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { CompanyChips, FieldInputs, MemberSelect } from "./CreateWorkDialog";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 export function SendDialog({
   w,
@@ -232,7 +233,7 @@ export function EditDialog({
         </div>
         <div style={{ flex: 1 }}>
           <label>{t("common:fields.dueDate")}</label>
-          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          <DateInput value={dueDate} onChange={(v) => setDueDate(v)} />
         </div>
       </div>
       {type.category === "correspondence" && (

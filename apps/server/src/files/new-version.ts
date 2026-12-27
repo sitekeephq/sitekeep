@@ -23,6 +23,7 @@ import { registerNewFileCode } from "../cde/document-code.js";
 import { isModelFile } from "./model-formats.js";
 import { acceptedLegacyCodes, type CheckedCodes, type CodeWarning } from "../cde/codes.js";
 import { queueAutoReviews, uploadEvent } from "../workflow/auto-review.js";
+import { emitVersionAdded } from "./version-events.js";
 
 export type FileRow = typeof files.$inferSelect;
 export type VersionRow = typeof fileVersions.$inferSelect;
@@ -218,6 +219,15 @@ export async function afterVersionAdded(
       ...(r.version.suitabilityCode || r.version.revisionCode ? { suitabilityCode: r.version.suitabilityCode, revisionCode: r.version.revisionCode } : {}),
       ...details,
     },
+  });
+  emitVersionAdded({
+    projectId: a.project.id,
+    folderId: r.file.folderId,
+    fileId: r.file.id,
+    versionId: r.version.id,
+    version: r.version.version,
+    name,
+    via: typeof details.via === "string" ? details.via : null,
   });
   await queueAutoReviews(db, jobs, {
     projectId: a.project.id,

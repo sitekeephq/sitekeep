@@ -127,13 +127,14 @@ keys and usage quotas are not shared.
 
 ## 4. Connect your own AI (MCP clients)
 
-The CDE's MCP endpoint: `https://cde.company.local/mcp` (Streamable HTTP), header `Authorization: Bearer <access token>`.
+The CDE's MCP endpoint: `https://cde.company.local/mcp` (Streamable HTTP), header `Authorization: Bearer <access token>`,
+or OAuth for Claude's custom connectors (see [Connect Claude](#connect-claude-claudeai--mobile) below).
 Local stdio server: `node C:\path\7d-cde\apps\mcp\dist\index.js` (environment: `CDE_URL`, `CDE_TOKEN`).
 
 | Client | How | localhost | Note |
 |---|---|---|---|
 | Claude Code | `.mcp.json`: `{"type":"http","url":…,"headers":{"Authorization":"Bearer ${CDE_MCP_TOKEN}"}}` | yes | Details: docs/onboarding/DEVELOPER_MCP.md |
-| Claude Desktop | stdio (`command`/`args`/`env`) in `%APPDATA%\Claude\claude_desktop_config.json` | via stdio | Remote connectors connect from the Anthropic cloud; they cannot reach localhost |
+| Claude (claude.ai, mobile, Desktop) | Settings → Connectors → Add custom connector, URL `…/mcp`, sign in with OAuth (below) | no | Remote connectors connect from the Anthropic cloud; they cannot reach localhost. Locally: stdio in `%APPDATA%\Claude\claude_desktop_config.json` |
 | ChatGPT | Settings → Apps → Developer mode → custom MCP server | no | Needs a public HTTPS address (the customer's reverse proxy) or the OpenAI Secure MCP Tunnel. **It cannot send a fixed Bearer header**: OAuth or a network-restricted unauthenticated connection is required |
 | Gemini CLI | `~/.gemini/settings.json`: `"mcpServers": {"cde": {"httpUrl": …, "headers": {"Authorization": "Bearer ${CDE_TOKEN}"}}}` | yes | `url` means SSE; use `httpUrl` |
 | Cursor | `~/.cursor/mcp.json` or `.cursor/mcp.json`: `{"url": …, "headers": {"Authorization": "Bearer ${env:CDE_TOKEN}"}}` | yes | |
@@ -142,6 +143,49 @@ Local stdio server: `node C:\path\7d-cde\apps\mcp\dist\index.js` (environment: `
 | Continue | `config.yaml` → `mcpServers` (`type: streamable-http`, `requestOptions.headers`) | yes | Agent mode only; `provider: deepseek` exists. Test header support |
 | Open WebUI | Admin → Integrations → External Tool Servers → "MCP (Streamable HTTP)", auth: Bearer | if the backend can reach it | `mcpo` bridge for stdio; DeepSeek (`https://api.deepseek.com/v1`) or Ollama as the model |
 | LibreChat | `librechat.yaml` → `mcpServers.cde: {type: streamable-http, url, headers}` | with `mcpSettings.allowedAddresses` | DeepSeek/Ollama via `endpoints.custom` |
+
+### Connect Claude (claude.ai / mobile)
+
+Claude's custom connectors (claude.ai in the browser, the Claude mobile apps, Claude Desktop) connect to the hosted MCP
+endpoint with OAuth; no access token is copied. The user signs in with SiteKeep's normal login page and approves the access
+on the consent page; the tools then work with the user's own project and folder permissions.
+
+For the user:
+
+1. In Claude: **Settings → Connectors → Add custom connector**.
+2. Name: `SiteKeep`. Remote MCP server URL: `https://<your SiteKeep address>/mcp` (e.g. `https://app.sitekeep.org/mcp`).
+   Leave the advanced OAuth fields (client ID / secret) empty.
+3. **Add**, then **Connect**. The browser opens SiteKeep: sign in (password, Google or SSO, two-factor as usual),
+   check the application name and the permissions, then **Approve**.
+4. Back in Claude the connector shows as connected. On the phone, connectors added on claude.ai are available in the
+   mobile app as well. Remove the access at any time under **My Account → Connected Applications** in SiteKeep (or
+   disconnect in Claude).
+
+How it works (MCP authorization 2025-06-18):
+
+- Without a token, `/mcp` answers `401` with
+  `WWW-Authenticate: Bearer realm="SiteKeep", resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp"`.
+- `GET /.well-known/oauth-protected-resource/mcp` (RFC 9728) names the authorization server and the scopes
+  `mcp:read`, `mcp:write`; `GET /.well-known/oauth-authorization-server` (RFC 8414) lists the authorize, token,
+  revocation and registration endpoints, `S256` and the `authorization_code` / `refresh_token` grants. Every URL is built from
+  the public address (`CDE_PUBLIC_URL` / `PUBLIC_URL`). Other `/.well-known/*` paths answer a JSON 404 (`security.txt` stays).
+- Claude registers itself at `POST /oauth2/register` (RFC 7591): public clients only (`token_endpoint_auth_method: none`,
+  PKCE S256 required), https redirect URIs (Claude uses `https://claude.ai/api/mcp/auth_callback` or
+  `https://claude.com/api/mcp/auth_callback`) or http on localhost, MCP scopes only. At most 20 registrations per address
+  and hour; each one is audited (`oauth.client_registered`). Registrations nobody approved are removed after a week.
+- Authorization code with PKCE and `resource=<origin>/mcp` (RFC 8707): the tokens are bound to `/mcp` and carry only
+  `mcp:read` / `mcp:write`. Such a token cannot call `/api/v1` directly (`403`); the MCP tools reach the REST API
+  in-process as the user. Access tokens last an hour; refresh tokens (30 days) rotate on every use, and a reused one
+  revokes the whole grant.
+- `mcp:write` gives the write tools only while **Allow write tokens** is on (`integrations.mcp.allowWriteTokens`); while it
+  is off the consent page asks for, and the token gets, `mcp:read` only.
+- **Administration → OAuth Applications → MCP Connectors (Claude)**: the MCP address and the switch
+  **MCP clients may register themselves** (`integrations.mcp.allowClientRegistration`, on by default). Off: the
+  registration endpoint answers `403` and is no longer advertised; applications the administrator adds and personal
+  access tokens keep working. Self-registered clients are listed with the badge **Self-Registered** and can be disabled
+  or deleted like any other; the consent page tells the user that the name was not checked by an administrator.
+- Personal API access tokens (`Authorization: Bearer <token>`) keep working on `/mcp` unchanged.
+- Claude connects from Anthropic's cloud: the SiteKeep address must be reachable from the internet over HTTPS.
 
 ### "Run with My Own AI" works with every client
 

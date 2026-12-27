@@ -474,6 +474,8 @@ describe("BCF .bcfzip import / export", () => {
     expect(p.topics[0]).toMatchObject({ guid: T21, title: "Kanal & kiriş çakışması", state: "new", comments: 1, viewpoints: 2, snapshots: 2 });
     expect(p.statuses).toEqual([{ value: "Active", count: 1, suggested: "open" }]);
     expect(p.priorities[0]).toMatchObject({ value: "Major", suggested: "high" });
+    // A clash from another tool is a coordination issue, like one made from a clash group (demo QA).
+    expect(p.types).toEqual([{ value: "Clash", count: 1, suggested: "Koordinasyon" }]);
     const users = Object.fromEntries(p.users.map((u: any) => [u.email, u.suggestedUserId]));
     expect(users["ayse@7d.test"]).toBe(ayseId);
     expect(users["mehmet@baska.test"]).toBeNull();
@@ -497,7 +499,7 @@ describe("BCF .bcfzip import / export", () => {
       title: "Kanal & kiriş çakışması",
       status: "in_progress",
       priority: "high",
-      type: "Clash",
+      type: "Koordinasyon",
       assigneeUserId: ayseId,
       dueDate: "2026-10-20",
       labels: ["Mekanik", "Kat 2"],
@@ -507,7 +509,7 @@ describe("BCF .bcfzip import / export", () => {
     });
     expect(issue.createdBy).toBe(adminId);
     expect(issue.createdAt).toBe("2026-09-01T09:00:00.000Z");
-    expect(issue.importedFrom).toMatchObject({ source: "bcf", version: "2.1", fileName: "dis.bcfzip", creationAuthor: "mehmet@baska.test", topicStatus: "Active" });
+    expect(issue.importedFrom).toMatchObject({ source: "bcf", version: "2.1", fileName: "dis.bcfzip", creationAuthor: "mehmet@baska.test", topicStatus: "Active", topicType: "Clash" });
     const vp = issue.viewpoint as IssueViewpoint;
     expect(vp.guid).toBe(T21_VP1);
     expect(vp.fileVersionIds).toEqual([archVersionId]);

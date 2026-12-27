@@ -17,7 +17,18 @@
         "imported": "Project restored from an export",
         "security_classes_updated": "Security classes changed",
         "letterhead_updated": "Official letterhead changed",
-        "documents_columns_default": "Document list default columns changed"
+        "documents_columns_default": "Document list default columns changed",
+        "issue_fields_updated": "Issue fields changed",
+        "document_settings_updated": "Document settings changed",
+        "archived": "Project archived",
+        "unarchived": "Project restored from archive",
+        "copied": "Project copied",
+        "menu_access_updated": "Menu access changed",
+        "deleted": "Project deleted",
+        "modules_updated": "Project modules changed",
+        "email_notifications_updated": "E-mail notification settings changed",
+        "company_added": "Company added to project",
+        "company_removed": "Company removed from project"
       },
       "member": {
         "added": "Member added",
@@ -61,7 +72,10 @@
         "moved": "File moved",
         "codes_changed": "Codes changed",
         "class_access": "Classified file accessed",
-        "security_class_changed": "File security class changed"
+        "security_class_changed": "File security class changed",
+        "version_promoted": "Earlier version made current",
+        "locked": "File locked",
+        "unlocked": "File unlocked"
       },
       "attribute": {
         "created": "Attribute added",
@@ -73,7 +87,13 @@
         "updated": "Issue updated",
         "commented": "Comment added to issue",
         "linked": "Issue link added",
-        "unlinked": "Issue link removed"
+        "unlinked": "Issue link removed",
+        "bcf_imported": "Issues imported from BCF",
+        "bcf_exported": "Issues exported to BCF",
+        "exported": "Issues exported",
+        "deleted": "Issue deleted",
+        "photo_added": "Photo added to issue",
+        "photo_removed": "Photo removed from issue"
       },
       "workflow_template": {
         "created": "Workflow template added",
@@ -88,7 +108,10 @@
         "cancelled": "Review cancelled",
         "reassigned": "Review assignees changed",
         "file_copied": "Approved file copied",
-        "files_returned": "Review files returned"
+        "files_returned": "Review files returned",
+        "returned_step": "Review sent back to a previous step",
+        "files_added": "Files added to review",
+        "files_removed": "Files removed from review"
       },
       "role": {
         "created": "Role added",
@@ -107,14 +130,25 @@
         "created": "Markup added",
         "updated": "Markup updated",
         "deleted": "Markup deleted",
-        "published": "Markup published"
+        "published": "Markup published",
+        "released": "Markup released"
       },
       "report": {
         "created": "Report dashboard created",
         "updated": "Report dashboard updated",
         "deleted": "Report dashboard deleted",
         "restored": "Report dashboard version restored",
-        "generated": "Report dashboard generated with AI"
+        "generated": "Report dashboard generated with AI",
+        "exported": "Report exported",
+        "viewed": "Dashboard viewed",
+        "snapshot": "Dashboard snapshot taken",
+        "repaired": "Dashboard repaired",
+        "schedule_created": "Report schedule created",
+        "schedule_changed": "Report schedule changed",
+        "schedule_deleted": "Report schedule deleted",
+        "schedule_opted_out": "Unsubscribed from scheduled report",
+        "schedule_opted_in": "Subscribed to scheduled report",
+        "schedule_sent": "Scheduled report sent"
       },
       "work": {
         "created": "Work item created",
@@ -124,7 +158,15 @@
         "submitted": "Work item submitted for approval",
         "responded": "Work item answered",
         "cancelled": "Work item cancelled",
-        "minutes_saved": "Meeting minutes saved"
+        "minutes_saved": "Meeting minutes saved",
+        "deleted": "Work item deleted",
+        "mailed": "Work item sent by e-mail",
+        "letter_updated": "Letter updated",
+        "people_changed": "People of work item changed",
+        "revised": "Work item revised",
+        "archived": "Work item archived",
+        "reopened": "Work item reopened",
+        "minutes_published": "Meeting minutes published"
       },
       "work_type": {
         "created": "Work type added",
@@ -144,7 +186,70 @@
         "deleted": "Schedule deleted",
         "link_added": "Link added to activity",
         "link_removed": "Link removed from activity",
-        "summary": "Schedule summary generated"
+        "summary": "Schedule summary generated",
+        "created": "Schedule created",
+        "version_created": "Schedule version created",
+        "calculated": "Schedule calculated",
+        "settings_saved": "Schedule settings saved",
+        "exported": "Schedule exported",
+        "checks_exported": "Schedule checks exported",
+        "commencement_shifted": "Commencement date shifted",
+        "activity_created": "Activity added",
+        "activity_updated": "Activity updated",
+        "activity_deleted": "Activity deleted",
+        "activity_codes_saved": "Activity codes saved",
+        "dependency_added": "Dependency added",
+        "dependency_removed": "Dependency removed",
+        "link_rule_added": "Link rule added",
+        "link_rule_updated": "Link rule updated",
+        "link_rule_removed": "Link rule removed",
+        "link_rules_applied": "Link rules applied",
+        "link_rules_reapplied": "Link rules applied again",
+        "print_template_created": "Print template created",
+        "print_template_updated": "Print template updated",
+        "print_template_deleted": "Print template deleted",
+        "delay_created": "Delay recorded",
+        "delay_updated": "Delay updated",
+        "delay_deleted": "Delay deleted",
+        "report_created": "Schedule report created",
+        "report_updated": "Schedule report updated",
+        "report_deleted": "Schedule report deleted",
+        "report_issued": "Schedule report issued",
+        "report_reopened": "Schedule report reopened",
+        "report_exported": "Schedule report exported",
+        "report_narrative_ai": "AI wrote the report narrative",
+        "locations_saved": "Locations saved",
+        "locations_deleted": "Locations deleted",
+        "locations_imported": "Locations imported",
+        "duration_basis_saved": "Duration basis saved",
+        "duration_basis_imported": "Duration basis imported",
+        "progress_added": "Progress recorded",
+        "progress_deleted": "Progress deleted",
+        "progress_rolled_up": "Progress rolled up",
+        "progress_imported": "Progress imported",
+        "progress_import_deleted": "Progress import deleted",
+        "progress_synced": "Progress synced from forms",
+        "resource_created": "Resource added",
+        "resource_updated": "Resource updated",
+        "resource_deleted": "Resource deleted",
+        "assignments_saved": "Resource assignments saved",
+        "translations_saved": "Translations saved",
+        "translations_imported": "Translations imported",
+        "translations_ai": "AI translated the schedule",
+        "code_type_created": "Code type added",
+        "code_type_updated": "Code type updated",
+        "code_type_deleted": "Code type deleted",
+        "code_value_created": "Code value added",
+        "code_value_updated": "Code value updated",
+        "code_value_deleted": "Code value deleted",
+        "payment_item_created": "Payment item added",
+        "payment_item_updated": "Payment item updated",
+        "payment_item_deleted": "Payment item deleted",
+        "payment_item_mapped": "Payment item mapped to activities",
+        "payment_items_imported": "Payment items imported",
+        "payment_items_from_codes": "Payment items created from activity codes",
+        "payment_cashflow_exported": "Payment cash flow exported",
+        "payment_traceability_exported": "Payment traceability exported"
       },
       "model_set": {
         "created": "Model set added",
@@ -175,13 +280,27 @@
         "closed": "Form closed",
         "deleted": "Form deleted",
         "pdf": "Form PDF generated",
-        "attachment_added": "Attachment added to form"
+        "attachment_added": "Attachment added to form",
+        "scheduled": "Form scheduled",
+        "progress_synced": "Form progress synced to schedule",
+        "progress_failed": "Form progress could not be synced",
+        "assigned": "Form assigned",
+        "template_schedule": "Form template schedule changed",
+        "template_progress": "Form template progress settings changed",
+        "viewed": "Form viewed",
+        "attachment_downloaded": "Form attachment downloaded",
+        "step_values": "Form step values changed",
+        "pdf_bulk": "Form PDFs generated in bulk",
+        "approval_revoked": "Form approval revoked",
+        "weather_settings": "Weather settings of forms changed"
       },
       "form_template": {
         "created": "Form template added",
         "updated": "Form template updated",
         "archived": "Form template archived",
-        "merged": "Form templates merged"
+        "merged": "Form templates merged",
+        "flow_saved": "Form template flow saved",
+        "flow_removed": "Form template flow removed"
       },
       "location": {
         "created": "Location added",
@@ -199,7 +318,19 @@
       "ai": {
         "ask": "Ask assistant used",
         "clash_summary": "Clash summary (AI)",
-        "form_template_generated": "Form template generated with AI"
+        "form_template_generated": "Form template generated with AI",
+        "compare_summary": "AI summary of a document comparison",
+        "model_query": "AI question about a model",
+        "provider_created": "AI provider added",
+        "provider_updated": "AI provider changed",
+        "provider_deleted": "AI provider deleted",
+        "provider_tested": "AI provider tested",
+        "personal_credential_updated": "Personal AI key changed",
+        "personal_credential_tested": "Personal AI key tested",
+        "param_change_plan": "AI plan for a parameter change",
+        "poz_suggest": "AI item suggestions",
+        "form_fields_named": "AI named form fields",
+        "form_flow_generated": "AI generated a form flow"
       },
       "cde": {
         "settings_updated": "CDE settings changed",
@@ -225,7 +356,10 @@
       "sheet": {
         "updated": "Sheet details edited",
         "settings_updated": "Sheet settings changed",
-        "rescanned": "Sheets read again"
+        "rescanned": "Sheets read again",
+        "confirmed": "Sheet confirmed",
+        "merge_requested": "Sheet merge requested",
+        "merge_downloaded": "Merged sheets downloaded"
       },
       "sheet_set": {
         "created": "Sheet set created",
@@ -293,13 +427,16 @@
         "anonymised": "User erased and pseudonymised",
         "email_changed": "E-mail address corrected",
         "data_exported": "Personal data export prepared",
-        "data_export_downloaded": "Personal data export downloaded"
+        "data_export_downloaded": "Personal data export downloaded",
+        "profile_updated": "Profile updated"
       },
       "privacy": {
         "kill_switch_on": "All external connections turned off",
         "kill_switch_off": "External connections turned on again",
         "connection_updated": "External connection changed",
-        "disposals_exported": "Disposal record exported"
+        "disposals_exported": "Disposal record exported",
+        "notice_accepted": "Privacy notice accepted",
+        "notice_updated": "Privacy notice changed"
       },
       "security": {
         "alert_raised": "Security alert raised",
@@ -313,7 +450,9 @@
         "office_updated": "Office settings changed",
         "office_tested": "Office connection tested",
         "sheets_ocr_updated": "Sheet text recognition settings changed",
-        "offline_updated": "Offline mode changed"
+        "offline_updated": "Offline mode changed",
+        "ai_updated": "AI settings changed",
+        "ask_updated": "Ask settings changed"
       },
       "oauth": {
         "authorize": "OAuth authorisation requested",
@@ -321,12 +460,16 @@
         "consent_denied": "OAuth access refused",
         "revoked": "OAuth access revoked",
         "client_created": "OAuth application added",
+        "client_registered": "OAuth application registered itself (MCP)",
         "client_deleted": "OAuth application removed",
         "client_secret_rotated": "OAuth application secret renewed",
         "code_reused": "OAuth code reused",
         "refresh_reused": "OAuth refresh token reused",
         "token_issued": "OAuth token issued",
-        "token_refreshed": "OAuth token refreshed"
+        "token_refreshed": "OAuth token refreshed",
+        "register_failed": "OAuth application registration failed",
+        "token_failed": "OAuth token request failed",
+        "revoke_failed": "OAuth revocation failed"
       },
       "license": {
         "installed": "Licence installed",
@@ -351,10 +494,228 @@
         "deleted": "Automatic review rule deleted"
       },
       "share": {
-        "refused": "Share link refused by the security class"
+        "refused": "Share link refused by the security class",
+        "settings_updated": "Sharing settings changed",
+        "created": "Share link created",
+        "revoked": "Share link revoked",
+        "opened": "Share link opened",
+        "downloaded": "Downloaded through a share link",
+        "viewed": "Viewed in the browser through a share link"
       },
       "documents": {
         "exported": "Document list exported to Excel"
+      },
+      "capacity": {
+        "run": "Capacity test run"
+      },
+      "jobs": {
+        "failed_retried": "Failed background jobs retried",
+        "failed_cleared": "Failed background jobs cleared"
+      },
+      "company": {
+        "created": "Company added",
+        "updated": "Company updated"
+      },
+      "asset": {
+        "created": "Asset added",
+        "updated": "Asset updated",
+        "deleted": "Asset deleted",
+        "exported": "Assets exported"
+      },
+      "bridge": {
+        "created": "Bridge between projects created",
+        "revoked": "Bridge between projects revoked"
+      },
+      "model_markup": {
+        "created": "Model markup created",
+        "closed": "Model markup closed",
+        "reopened": "Model markup reopened",
+        "updated": "Model markup updated",
+        "deleted": "Model markup deleted",
+        "commented": "Comment added to model markup",
+        "carried_over": "Model markup carried over to a new version",
+        "issue_created": "Issue created from model markup"
+      },
+      "photo": {
+        "tags_changed": "Photo tags changed"
+      },
+      "viewer_view": {
+        "created": "Saved view created",
+        "updated": "Saved view updated",
+        "deleted": "Saved view deleted"
+      },
+      "viewer_selection_set": {
+        "created": "Selection set created",
+        "updated": "Selection set updated",
+        "deleted": "Selection set deleted"
+      },
+      "dev": {
+        "tool": "Developer tool used"
+      },
+      "feedback": {
+        "created": "Feedback sent",
+        "exported": "Feedback exported",
+        "updated": "Feedback updated",
+        "deleted": "Feedback deleted"
+      },
+      "admin": {
+        "smtp": {
+          "updated": "Mail server settings changed",
+          "tested": "Mail server tested"
+        }
+      },
+      "saved_search": {
+        "shared": "Saved search shared"
+      },
+      "search": {
+        "ocr_backfill": "Text recognition started for existing files"
+      },
+      "odata": {
+        "read": "Data read over OData"
+      },
+      "opencde": {
+        "upload_refused": "OpenCDE upload refused (validation)",
+        "upload_prepared": "OpenCDE upload prepared",
+        "documents_selected": "Documents selected over OpenCDE",
+        "upload_cancelled": "OpenCDE upload cancelled",
+        "select_cancelled": "OpenCDE selection cancelled",
+        "upload_started": "OpenCDE upload started",
+        "select_started": "OpenCDE selection started",
+        "upload_instructions": "OpenCDE upload instructions requested",
+        "selection_read": "OpenCDE selection read",
+        "upload_completed": "OpenCDE upload completed"
+      },
+      "project_template": {
+        "created": "Project template created",
+        "updated": "Project template updated",
+        "deleted": "Project template deleted"
+      },
+      "updates": {
+        "enabled": "Update check turned on",
+        "disabled": "Update check turned off"
+      },
+      "works": {
+        "exported": "Work items exported"
+      },
+      "ai_task": {
+        "created": "AI task created",
+        "cancelled": "AI task cancelled",
+        "failed": "AI task failed",
+        "claimed": "AI task picked up",
+        "rejected": "AI task rejected",
+        "completed": "AI task completed"
+      },
+      "autodesk": {
+        "push_skipped": "Not sent to ACC (security class)",
+        "settings_updated": "Autodesk settings changed",
+        "settings_cleared": "Autodesk settings removed",
+        "settings_tested": "Autodesk connection tested",
+        "reconnect_started": "Autodesk reconnection started",
+        "connected_from_setup": "Autodesk connected from setup",
+        "outbound_enabled": "Sending files to Autodesk turned on",
+        "outbound_disabled": "Sending files to Autodesk turned off",
+        "mirror_saved": "Autodesk mirror settings saved",
+        "two_way_updated": "Autodesk two-way sync settings changed",
+        "mapping_saved": "Autodesk folder mapping saved",
+        "mapping_removed": "Autodesk folder mapping removed",
+        "conflict_resolved": "Autodesk sync conflict resolved"
+      },
+      "office": {
+        "session_started": "Office editing session started",
+        "lock_cleared": "Office editing lock cleared"
+      },
+      "param_change": {
+        "settings_updated": "Parameter change settings changed",
+        "created": "Parameter change created",
+        "updated": "Parameter change updated",
+        "submitted": "Parameter change submitted for approval",
+        "pending": "Parameter change awaiting approval",
+        "approved": "Parameter change approved",
+        "rejected": "Parameter change rejected",
+        "cancelled": "Parameter change cancelled",
+        "rebased": "Parameter change updated to the latest model version",
+        "authoring": "Parameter change handed to the authoring tool",
+        "apply_started": "Parameter change apply started",
+        "applied": "Parameter change applied",
+        "apply_failed": "Parameter change failed to apply",
+        "apply_verified": "Parameter change apply verified",
+        "verify": "Parameter change check started",
+        "verified": "Parameter change verified",
+        "values_lost": "Parameter values lost in the new model version",
+        "values_restored": "Parameter values restored"
+      },
+      "contract": {
+        "created": "Contract created",
+        "updated": "Contract updated",
+        "deleted": "Contract deleted",
+        "forecast_updated": "Contract forecast updated",
+        "item_created": "Contract item added",
+        "item_updated": "Contract item updated",
+        "item_deleted": "Contract item deleted",
+        "items_imported_5d": "Contract items imported from the 5D model",
+        "variation_created": "Variation created",
+        "variation_approved": "Variation approved",
+        "variation_rejected": "Variation rejected",
+        "variation_linked": "Variation linked",
+        "payment_created": "Payment certificate created",
+        "payment_updated": "Payment certificate updated",
+        "payment_filled_from_quantities": "Payment certificate filled from approved quantities",
+        "payment_submitted": "Payment certificate submitted",
+        "payment_approved": "Payment certificate approved",
+        "payment_rejected": "Payment certificate rejected",
+        "payment_answered": "Payment certificate answered",
+        "payment_revised": "Payment certificate revised",
+        "quantity_bindings_updated": "Quantity bindings changed"
+      },
+      "cost": {
+        "item_added": "Cost item added",
+        "item_updated": "Cost item updated",
+        "item_removed": "Cost item removed",
+        "items_imported": "Cost items imported",
+        "rule_added": "Cost rule added",
+        "rule_updated": "Cost rule updated",
+        "rule_removed": "Cost rule removed",
+        "poz_suggestions_accepted": "Suggested items accepted",
+        "poz_mapping_removed": "Item mapping removed"
+      },
+      "quantity": {
+        "approved": "Quantity approved",
+        "approval_revoked": "Quantity approval revoked"
+      },
+      "takeoff": {
+        "type_added": "Takeoff type added",
+        "type_updated": "Takeoff type updated",
+        "type_removed": "Takeoff type removed",
+        "package_added": "Takeoff package added",
+        "package_updated": "Takeoff package updated",
+        "package_removed": "Takeoff package removed",
+        "package_refreshed": "Takeoff package refreshed",
+        "model_line_added": "Model line added to takeoff",
+        "model_line_updated": "Takeoff model line updated",
+        "model_line_removed": "Model line removed from takeoff",
+        "scale_set": "Drawing scale set",
+        "scale_removed": "Drawing scale removed",
+        "item_added": "Measurement added",
+        "item_removed": "Measurement removed"
+      },
+      "form_pdf": {
+        "analysed": "Form PDF analysed"
+      },
+      "delegation": {
+        "created": "Approval delegation created",
+        "ended": "Approval delegation ended"
+      },
+      "notify": {
+        "prefs_changed": "Notification preferences changed",
+        "channel_created": "Notification channel added",
+        "channel_changed": "Notification channel changed",
+        "channel_deleted": "Notification channel deleted",
+        "channel_tested": "Notification channel tested",
+        "rule_created": "Notification rule added",
+        "rule_changed": "Notification rule changed",
+        "rule_deleted": "Notification rule deleted",
+        "template_saved": "Notification template saved",
+        "template_reset": "Notification template reset"
       }
     },
     "columns": {

@@ -6,6 +6,7 @@ import { api } from "../../../shared/api/api";
 import { useProject } from "../../../app/context/project";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { useLabel } from "../../../i18n";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 const STATUSES: IssueStatus[] = ["open", "in_progress", "in_review", "closed"];
 const PRIORITIES: IssuePriority[] = ["low", "normal", "high", "critical"];
@@ -113,7 +114,7 @@ export function BulkEditIssuesDialog({
             </div>
           </div>
           <label htmlFor="bulk-due">{t("common:fields.dueDate")}</label>
-          <input id="bulk-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          <DateInput id="bulk-due" value={due} onChange={(v) => setDue(v)} />
           {error && <p className="error">{error}</p>}
           <div className="dialog-actions">
             <button onClick={onClose}>{t("common:actions.cancel")}</button>

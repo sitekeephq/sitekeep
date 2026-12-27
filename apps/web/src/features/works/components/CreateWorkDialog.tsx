@@ -21,6 +21,7 @@ import { webCapability } from "../../../sdk/capabilities";
 import { FilePickerDialog } from "./WorkDialogs";
 import { SecurityClassBadge } from "../../documents/components/SecurityClass";
 import type { SecurityClassFields } from "@sitekeep/shared";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 /** Prefill from "+ Yeni": what the typed sentence (or a dropped file, "Bırak, kaydet") suggested. */
 export interface WorkPrefill {
@@ -166,7 +167,7 @@ export function CreateWorkDialog({
             </div>
             <div style={{ flex: 1, minWidth: 160 }}>
               <FieldLabel htmlFor="work-due" text={t("common:fields.dueDate")} hint={t("createWork.hints.dueDate")} />
-              <input id="work-due" aria-describedby={hintId("work-due")} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              <DateInput id="work-due" aria-describedby={hintId("work-due")} value={dueDate} onChange={(v) => setDueDate(v)} />
             </div>
           </div>
           {type.category === "correspondence" && (

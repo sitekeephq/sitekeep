@@ -5,7 +5,7 @@
  */
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, isNull, lt } from "drizzle-orm";
-import { normalizeOAuthScopes, oauthApiAccess, type OAuthScope } from "@sitekeep/shared";
+import { normalizeOAuthScopes, oauthApiAccess, oauthMcpAccess, type OAuthScope } from "@sitekeep/shared";
 import { hashToken, newToken } from "../core/security/auth.js";
 import type { Db } from "../db/index.js";
 import { oauthClients, oauthCodes, oauthConsents, oauthRefreshTokens, tokens } from "../db/schema.js";
@@ -53,7 +53,7 @@ export async function findClient(db: Db, clientId: string): Promise<OAuthClientR
 export async function issueCode(
   db: Db,
   opts: ResolvedOAuthOptions,
-  input: { client: OAuthClientRow; userId: string; redirectUri: string; scopes: OAuthScope[]; codeChallenge: string | null },
+  input: { client: OAuthClientRow; userId: string; redirectUri: string; scopes: OAuthScope[]; codeChallenge: string | null; resource: string | null },
 ): Promise<string> {
   const now = Date.now();
   // Old codes are only needed for reuse detection while they could still be exchanged.
@@ -67,6 +67,7 @@ export async function issueCode(
     scopes: input.scopes,
     codeChallenge: input.codeChallenge,
     codeChallengeMethod: input.codeChallenge ? "S256" : null,
+    resource: input.resource,
     familyId: randomUUID(),
     expiresAt: new Date(now + opts.codeSeconds * 1000),
   });
@@ -86,7 +87,7 @@ export interface TokenResponse {
 export async function issueTokens(
   db: Db,
   opts: ResolvedOAuthOptions,
-  input: { client: OAuthClientRow; userId: string; scopes: OAuthScope[]; familyId: string },
+  input: { client: OAuthClientRow; userId: string; scopes: OAuthScope[]; familyId: string; resource: string | null },
 ): Promise<TokenResponse> {
   const now = Date.now();
   const access = newToken("oauth");
@@ -109,10 +110,12 @@ export async function issueTokens(
       name: input.client.name,
       tokenHash: hashToken(access),
       expiresAt: new Date(now + opts.accessTokenSeconds * 1000),
-      scope: oauthApiAccess(input.scopes) ?? "read",
+      // /api/v1 access of the token; an MCP-only token records its MCP access (it has no /api/v1 access, token-scope.ts).
+      scope: oauthApiAccess(input.scopes) ?? oauthMcpAccess(input.scopes) ?? "read",
       oauthClientId: input.client.id,
       oauthFamilyId: input.familyId,
       oauthScopes: input.scopes,
+      oauthResource: input.resource,
     });
     await tx.insert(oauthRefreshTokens).values({
       tokenHash: hashToken(refresh),
@@ -120,6 +123,7 @@ export async function issueTokens(
       clientId: input.client.id,
       userId: input.userId,
       scopes: input.scopes,
+      resource: input.resource,
       expiresAt: new Date(now + opts.refreshTokenDays * 86400_000),
     });
   });

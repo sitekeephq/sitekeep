@@ -17,6 +17,7 @@ import { ColumnChooser, useColumnPrefs } from "../../../shared/ui/ColumnChooser"
 import { CreateWorkDialog, MemberSelect } from "../components/CreateWorkDialog";
 import { workCard } from "../record-cards";
 import { webCapability } from "../../../sdk/capabilities";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 export { WORK_SECTIONS };
 export { CreateWorkDialog, CompanyChips, FieldInputs, MemberSelect, type WorkPrefill } from "../components/CreateWorkDialog";
@@ -390,7 +391,7 @@ export function WorksPage() {
               <div className="works-bulk" role="group" aria-label={t("list.bulk.title")}>
                 <strong>{t("list.bulk.selected", { count: checked.size })}</strong>
                 <MemberSelect members={members ?? []} value={bulkAssignee} onChange={setBulkAssignee} />
-                <input type="date" aria-label={t("common:fields.dueDate")} value={bulkDue} onChange={(e) => setBulkDue(e.target.value)} />
+                <DateInput aria-label={t("common:fields.dueDate")} value={bulkDue} onChange={(v) => setBulkDue(v)} />
                 <button className="primary" disabled={!bulkAssignee && !bulkDue} onClick={() => void applyBulk()}>{t("list.bulk.apply")}</button>
                 <button onClick={() => setChecked(new Set())}>{t("list.bulk.clear")}</button>
               </div>

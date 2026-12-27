@@ -393,7 +393,8 @@
       "clash": "Çakışma gösterilemedi: {{error}}",
       "clashElementMissing": "Çakışan elemanlardan biri modelde bulunamadı (versiyon değişmiş olabilir).",
       "selectMissing": "İstenen elemanlar açık modellerde bulunamadı.",
-      "compareColours": "Karşılaştırma renkleri uygulanamadı: {{error}}"
+      "compareColours": "Karşılaştırma renkleri uygulanamadı: {{error}}",
+      "viewpointModelMissing": "Bu sorunun bakış açısı yüklü olmayan ve burada açılamayan bir modele ait; mevcut görünüm korundu."
     },
     "status": {
       "loadingModel": "Model yükleniyor…",

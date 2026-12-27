@@ -9,6 +9,7 @@ import { Icon } from "../../../shared/ui/Icon";
 import { suggestCode, type SetupTemplateChoice } from "./draft";
 import { PROJECT_LANGUAGES } from "./steps";
 import type { StepProps } from "./ProjectSetupWizard";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 export function LanguageStep({ draft, update }: StepProps) {
   const { t } = useTranslation("projects");
@@ -228,9 +229,9 @@ export function BasicsStep({ draft, update, base }: StepProps) {
       </label>
       <textarea id="setup-desc" rows={2} value={draft.description} onChange={(e) => update({ description: e.target.value })} />
       <label htmlFor="setup-start">{t("setup.basics.startDate")}</label>
-      <input id="setup-start" type="date" value={draft.startDate} onChange={(e) => update({ startDate: e.target.value })} />
+      <DateInput id="setup-start" value={draft.startDate} onChange={(v) => update({ startDate: v })} />
       <label htmlFor="setup-end">{t("setup.basics.endDate")}</label>
-      <input id="setup-end" type="date" value={draft.endDate} min={draft.startDate || undefined} onChange={(e) => update({ endDate: e.target.value })} />
+      <DateInput id="setup-end" value={draft.endDate} min={draft.startDate || undefined} onChange={(v) => update({ endDate: v })} />
       <label htmlFor="setup-location">{t("setup.basics.location")}</label>
       <input id="setup-location" value={draft.location} maxLength={200} placeholder={t("setup.basics.locationPlaceholder")} onChange={(e) => update({ location: e.target.value })} />
       <label htmlFor="setup-client">{t("setup.basics.client")}</label>

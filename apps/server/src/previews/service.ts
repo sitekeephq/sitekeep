@@ -23,6 +23,7 @@ import { queuePdfOcr, scannedPages, withOcrText } from "./search-ocr.js";
 import type { DxfStats } from "./preview-worker.js";
 import { SCENE_VERSION as SCENE_FORMAT, type SceneBuildInput, type SceneBuildResult } from "./scene-worker.js";
 import type { OfficePdf } from "../office/service.js";
+import { queueFileThumbnail } from "./file-thumbnails.js";
 import { DEFAULT_LANGUAGE, tFor } from "../i18n/index.js";
 
 /** Job errors are stored with the preview and shown later: the installation's language. */
@@ -253,6 +254,10 @@ export async function runPreviewJob(deps: PreviewDeps, job: JobRow): Promise<voi
     // The 2D scene is built from the DXF, so it follows it (a rebuilt DXF rebuilds the scene).
     if (kind === "dxf" && deps.jobs && sceneWanted(result.meta)) {
       await queuePreview(db, deps.jobs, versionId, "scene").catch((e: unknown) => deps.log?.(`preview scene of ${versionId} not queued`, e instanceof Error ? e.message : e));
+    }
+    // The drawing's card picture is drawn from the scene (file-thumbnails.ts): made again with it.
+    if (kind === "scene" && deps.jobs) {
+      await queueFileThumbnail(db, deps.jobs, versionId, { force: true }).catch((e: unknown) => deps.log?.(`thumbnail of ${versionId} not queued`, e instanceof Error ? e.message : e));
     }
   } catch (err) {
     if (err instanceof ConverterUnavailableError) {

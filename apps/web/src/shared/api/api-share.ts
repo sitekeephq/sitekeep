@@ -1,4 +1,5 @@
 /** External document links and external transmittals (docs/features/DOCUMENT_SHARING.md). */
+import type { ShareViewerKind } from "@sitekeep/shared";
 import { currentLanguage } from "../../i18n";
 import { del, get, post, put } from "./client";
 
@@ -73,7 +74,28 @@ export interface PublicShareDto {
   project?: string;
   sender?: string | null;
   expiresAt?: string;
-  items?: { id: string; name: string; version: number; size: number }[];
+  /** `view`: what View opens (the server knows the model formats); missing from older servers. */
+  items?: { id: string; name: string; version: number; size: number; view?: ShareViewerKind | null }[];
+}
+
+/** Whether a shared file can be viewed in the browser (POST /public/shares/preview). */
+export interface SharePreviewDto {
+  /**
+   * ready: `url` gives the PDF or image (single use, 60 s), or the model's or drawing's viewer data (a view
+   * session of 15 minutes); pending: being prepared; none: download it.
+   */
+  status: "ready" | "pending" | "none";
+  kind: "pdf" | "image" | "model" | "drawing" | null;
+  url?: string;
+  /** Model: the Revit views list. */
+  viewsUrl?: string;
+  /** Drawing: model space only. */
+  modelSpaceUrl?: string;
+  /** Drawing: layers whose wipeouts are drawn below the rest. */
+  wipeoutBelow?: string[];
+  expiresAt?: string;
+  /** none because the security class asks for a watermark (a 3D or 2D view cannot carry one). */
+  reason?: "watermark";
 }
 
 export class ShareError extends Error {
@@ -108,4 +130,36 @@ export const shareLinkApi = {
   open: (token: string, password?: string) => publicCall<PublicShareDto>("/public/shares/open", { token, password }),
   ticket: (token: string, itemId: string, password?: string) =>
     publicCall<{ url: string }>("/public/shares/ticket", { token, itemId, password }),
+  preview: (token: string, itemId: string, password?: string) =>
+    publicCall<SharePreviewDto>("/public/shares/preview", { token, itemId, password }),
+  /**
+   * An item's small picture (POST /public/shares/thumbnail; the token stays in the body): the image, "pending"
+   * while it is being made, or null when there is none. Never counted as opened or downloaded.
+   */
+  async thumbnail(token: string, itemId: string, password?: string): Promise<Blob | "pending" | null> {
+    const res = await fetch("/api/v1/public/shares/thumbnail", {
+      method: "POST",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, itemId, password }),
+    });
+    if (res.status === 202) return "pending";
+    if (!res.ok) return null;
+    return res.blob();
+  },
+  /** The bytes behind a view address (fetched once: the address is single-use). */
+  async viewBytes(url: string): Promise<Uint8Array> {
+    const res = await fetch(url, { credentials: "omit", cache: "no-store" });
+    if (!res.ok) {
+      let message = `HTTP ${res.status}`;
+      try {
+        message = ((await res.json()) as { message?: string }).message ?? message;
+      } catch {
+        /* not JSON */
+      }
+      throw new ShareError(res.status, message);
+    }
+    return new Uint8Array(await res.arrayBuffer());
+  },
 };

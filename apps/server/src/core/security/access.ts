@@ -41,6 +41,8 @@ export interface AuthUser {
   isAdmin: boolean;
   /** Read-only auditor (docs/features/SECURITY_LOG.md#auditor). */
   isAuditor?: boolean;
+  /** May create projects without being a system administrator (docs/features/PROJECT_CREATORS.md). */
+  canCreateProjects?: boolean;
   companyId: string | null;
   mustChangePassword?: boolean;
   /** Interface language from the profile (prefs.language); null = not chosen. */
@@ -57,9 +59,16 @@ export interface TokenInfo {
   scope: "read" | "write";
   /** API tokens limited to these projects; null = every project of the user. */
   projectIds: string[] | null;
-  /** OAuth tokens: granted scopes (bcf, documents, read, write) and the client record id. */
+  /** OAuth tokens: granted scopes (bcf, documents, read, write, mcp:read, mcp:write) and the client record id. */
   oauthScopes?: OAuthScope[];
   oauthClientId?: string;
+  /** OAuth tokens: RFC 8707 resource the token is bound to (e.g. https://host/mcp); null = none. */
+  oauthResource?: string | null;
+  /**
+   * "mcp": an in-process call of the hosted MCP endpoint for an OAuth token (AskBridge.openMcp):
+   * /api/v1 access then follows the token's MCP scopes, not its read / write scopes.
+   */
+  via?: "mcp";
 }
 
 /** False when the caller's API token is restricted to other projects. */

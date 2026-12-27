@@ -13,6 +13,7 @@ import { useLoad, useProject } from "../../app/context/project";
 import { useAsk } from "../../shared/ui/Ask";
 import { Dialog } from "../../shared/ui/Dialog";
 import { LoadingIndicator } from "../../shared/ui/LoadingIndicator";
+import { DateInput } from "../../shared/ui/DateInput";
 
 const assetsApi = {
   list: (pid: string) => get<AssetDto[]>(`/projects/${pid}/assets`),
@@ -277,8 +278,14 @@ function AssetDialog({ asset, onClose, onSaved }: { asset: AssetDto | null; onCl
         {field("manufacturer", t("assets.fields.manufacturer"))}
         {field("modelNo", t("assets.fields.modelNo"))}
         {field("serialNo", t("assets.fields.serialNo"))}
-        {field("installedOn", t("assets.fields.installedOn"), { type: "date" })}
-        {field("warrantyUntil", t("assets.fields.warrantyUntil"), { type: "date" })}
+        <div>
+          <label htmlFor="asset-installedOn">{t("assets.fields.installedOn")}</label>
+          <DateInput id="asset-installedOn" value={form.installedOn} onChange={(v) => setForm((f) => ({ ...f, installedOn: v }))} disabled={readOnly} />
+        </div>
+        <div>
+          <label htmlFor="asset-warrantyUntil">{t("assets.fields.warrantyUntil")}</label>
+          <DateInput id="asset-warrantyUntil" value={form.warrantyUntil} onChange={(v) => setForm((f) => ({ ...f, warrantyUntil: v }))} disabled={readOnly} />
+        </div>
         <div className="asset-form-wide">
           <label htmlFor="asset-notes">{t("assets.fields.notes")}</label>
           <textarea id="asset-notes" value={form.notes} onChange={set("notes")} disabled={readOnly} maxLength={4000} rows={3} />

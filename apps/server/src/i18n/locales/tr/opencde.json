@@ -49,7 +49,8 @@
     "namingStandardShort": "İsimlendirme standardına uymuyor: {{errors}}",
     "documentNotInProject": "Güncellenecek doküman bu projede bulunamadı. Doğru projeyi seçin.",
     "fixFields": "Bazı bilgiler eksik ya da hatalı. Lütfen işaretli alanları düzeltin.",
-    "selectionMissing": "Seçilen dokümanlardan bazıları bulunamadı ya da görme yetkiniz yok."
+    "selectionMissing": "Seçilen dokümanlardan bazıları bulunamadı ya da görme yetkiniz yok.",
+    "headlessValidation": "Dosyalar yüklenemedi: her dosyanın sorunları aşağıda."
   },
   "entities": {
     "session": "Oturum",

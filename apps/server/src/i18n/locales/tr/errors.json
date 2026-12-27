@@ -20,6 +20,7 @@
     "sessionRequired": "Bu işlem tarayıcı oturumu gerektirir; API erişim anahtarıyla yapılamaz.",
     "tokensSessionOnly": "API erişim anahtarları yalnız tarayıcı oturumundan yönetilir.",
     "openCdeOnly": "Bu erişim anahtarı yalnız OpenCDE API'leri (BCF, Documents) için verildi; okuma ya da yazma izni yok.",
+    "mcpOnly": "Bu erişim anahtarı yalnız bir yapay zekâ asistanının MCP uç noktası (/mcp) için verildi; API'yi doğrudan çağıramaz.",
     "projectLimited": "Bu erişim anahtarı belirli projelerle sınırlı; proje dışı değişiklik yapamaz.",
     "readOnly": "Bu erişim anahtarı salt okuma yetkisine sahip."
   },

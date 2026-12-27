@@ -30,6 +30,8 @@ import {
 } from "@sitekeephq/sitekeep-ee-connect/internal/schema-tables.js";
 import { enqueueAutodeskSync } from "@sitekeephq/sitekeep-ee-connect/internal/autodesk/sync.js";
 import { runFilePush } from "@sitekeephq/sitekeep-ee-connect/internal/autodesk/push-files.js";
+import { PUSH_SOON_DELAY_MS, queuePushSoon, startPushSoon } from "@sitekeephq/sitekeep-ee-connect/internal/autodesk/push-soon.js";
+import { emitVersionAdded } from "../../../src/files/version-events.js";
 import { pushRecords, resetPushCaches } from "@sitekeephq/sitekeep-ee-connect/internal/autodesk/push-records.js";
 import type { OAuthState } from "@sitekeephq/sitekeep-ee-connect/internal/autodesk/oauth.js";
 
@@ -544,6 +546,126 @@ describe("Forma Sync, two-way (Connect 0.7.0)", () => {
       expect((await conn()).outboundEnabledAt).toBeNull();
       const actions = (await handle.db.select().from(auditLog).where(eq(auditLog.projectId, pid))).map((a) => a.action);
       expect(actions).toEqual(expect.arrayContaining(["autodesk.outbound_enabled", "autodesk.outbound_disabled", "autodesk.two_way_updated"]));
+    });
+  });
+
+  describe("immediate push and security classes (Connect 0.16.0)", () => {
+    let shared: string;
+    let wip: string;
+    const scanJobs = async () => (await handle.db.select().from(jobsTable).where(eq(jobsTable.kind, "autodesk_mapping_scan"))).filter((j) => j.status === "queued");
+    const deps = () => ({ db: handle.db, storage, jobs, secretKey: key, autodeskAuth: { clientId: "app-client", callbackUrl: "https://app.sitekeep.test/api/v1/integrations/autodesk/callback" }, webUrl: "https://app.sitekeep.test" }) as never;
+    const event = (folderId: string, v: { fileId: string; versionId: string }, name: string, via: string | null = null) => ({ projectId: pid, folderId, fileId: v.fileId, versionId: v.versionId, version: 1, name, via });
+    // The tests above leave sending off: SiteKeep → ACC on again for the Shared mapping only.
+    beforeAll(async () => {
+      await handle.db.update(autodeskConnections).set({ outboundEnabledAt: new Date(Date.now() - 60_000), scopes: WRITE.split(" ") }).where(eq(autodeskConnections.id, cid));
+      await handle.db.update(autodeskFolderMappings).set({ direction: "out" }).where(eq(autodeskFolderMappings.connectionId, cid));
+    });
+    /** Runs the waiting scan now (its debounce moved to the past), then the pushes it queued. */
+    const runScanNow = async () => {
+      await handle.db.update(jobsTable).set({ runAfter: new Date(Date.now() - 1000) }).where(eq(jobsTable.kind, "autodesk_mapping_scan"));
+      await jobs.drain();
+    };
+
+    it("queues the outbound scan right after a version is added in a mapped Shared folder: debounced, one per connection", async () => {
+      await handle.db.delete(jobsTable);
+      const fs = await handle.db.select().from(folders).where(eq(folders.projectId, pid));
+      shared = fs.find((f) => f.name === "20-SHARED")!.id;
+      wip = fs.find((f) => f.state === "wip")!.id;
+      const v = await addVersion(shared, "PS-300.pdf");
+      // The core's event (SDK 0.39.0) reaches Connect's listener.
+      const stop = startPushSoon(handle.db, jobs);
+      try {
+        emitVersionAdded(event(shared, v, "PS-300.pdf", "opencde-documents"));
+        await vi.waitFor(async () => expect(await scanJobs()).toHaveLength(1));
+      } finally {
+        stop();
+      }
+      const [job] = await scanJobs();
+      expect(job!.payload).toEqual({ connectionId: cid, outboundOnly: true });
+      expect(job!.runAfter!.getTime()).toBeGreaterThan(Date.now() + 5_000);
+      expect(job!.runAfter!.getTime()).toBeLessThanOrEqual(Date.now() + PUSH_SOON_DELAY_MS);
+      // A second upload meanwhile shares the waiting scan.
+      const w = await addVersion(shared, "PS-301.pdf");
+      expect(await queuePushSoon(handle.db, jobs, event(shared, w, "PS-301.pdf"))).toEqual([cid]);
+      expect(await scanJobs()).toHaveLength(1);
+      await runScanNow();
+      const pushes = await handle.db.select().from(autodeskFilePushes).where(eq(autodeskFilePushes.connectionId, cid));
+      expect(pushes.filter((p) => p.name.startsWith("PS-30")).map((p) => [p.name, p.status]).sort()).toEqual([
+        ["PS-300.pdf", "done"],
+        ["PS-301.pdf", "done"],
+      ]);
+    });
+
+    it("does not queue for a state the mapping does not send, a version from ACC, or a connection whose sending is off", async () => {
+      await handle.db.delete(jobsTable);
+      const v = await addVersion(wip, "PS-WIP-2.pdf");
+      expect(await queuePushSoon(handle.db, jobs, event(wip, v, "PS-WIP-2.pdf"))).toEqual([]);
+      const s1 = await addVersion(shared, "PS-302.pdf");
+      expect(await queuePushSoon(handle.db, jobs, event(shared, s1, "PS-302.pdf", "autodesk"))).toEqual([]);
+      const enabledAt = (await conn()).outboundEnabledAt;
+      await handle.db.update(autodeskConnections).set({ outboundEnabledAt: null }).where(eq(autodeskConnections.id, cid));
+      expect(await queuePushSoon(handle.db, jobs, event(shared, s1, "PS-302.pdf"))).toEqual([]);
+      await handle.db.update(autodeskConnections).set({ outboundEnabledAt: enabledAt }).where(eq(autodeskConnections.id, cid));
+      expect(await scanJobs()).toHaveLength(0);
+      // The Privacy Centre switch is still checked by each push (blocked, not sent).
+      await setConnectionEnabled(handle.db, "autodesk-push", false, null);
+      try {
+        await queuePushSoon(handle.db, jobs, event(shared, s1, "PS-302.pdf"));
+        await runScanNow();
+        const [row] = await handle.db.select().from(autodeskFilePushes).where(eq(autodeskFilePushes.name, "PS-302.pdf"));
+        expect(row!.status).toBe("blocked");
+      } finally {
+        await setConnectionEnabled(handle.db, "autodesk-push", true, null);
+      }
+      await handle.db.delete(jobsTable);
+    });
+
+    it("never sends a file whose security class restricts outside connections: skipped once with the reason, listed and audited; sent after the class is lowered", async () => {
+      await handle.db.delete(jobsTable);
+      const v = await addVersion(shared, "PS-400.pdf");
+      // "Hassas / Sensitive" of the default list has every rule, restrictOutbound among them.
+      await handle.db.update(files).set({ securityClass: "sensitive" }).where(eq(files.id, v.fileId));
+      calls.length = 0;
+      await call("POST", `${base()}/push`);
+      await jobs.drain();
+      const [row] = await handle.db.select().from(autodeskFilePushes).where(eq(autodeskFilePushes.fileId, v.fileId));
+      expect(row).toMatchObject({ status: "skipped", action: "skipped", metadata: { reason: "security_class", securityClass: "sensitive" } });
+      expect(row!.error).toMatch(/Güvenlik sınıfı \(Hassas\)/);
+      // Nothing of it went to ACC.
+      expect(calls.some((c) => c.method !== "GET" && c.body.includes("PS-400.pdf"))).toBe(false);
+      expect([...acc.items.values()].some((i) => i.name === "PS-400.pdf")).toBe(false);
+      // Visible to a person: the conflict list and the recent pushes; audited once.
+      const conflicts = (await call("GET", `${base()}/conflicts`)).json();
+      expect(conflicts.find((c: { nativeId: string }) => c.nativeId === v.fileId)).toMatchObject({ reason: "security_class", title: "PS-400.pdf" });
+      const pushes = (await call("GET", `${base()}/pushes`)).json();
+      expect(pushes.find((p: { name: string }) => p.name === "PS-400.pdf")).toMatchObject({ status: "skipped", error: expect.stringMatching(/Güvenlik sınıfı/) });
+      await call("POST", `${base()}/push`);
+      await jobs.drain();
+      const audited = await handle.db.select().from(auditLog).where(and(eq(auditLog.action, "autodesk.push_skipped"), eq(auditLog.targetId, v.fileId)));
+      expect(audited).toHaveLength(1);
+      expect(audited[0]!.details).toMatchObject({ reason: "security_class", securityClass: "sensitive" });
+
+      // Lowered back to the folder's class: the next scan sends the same version.
+      await handle.db.update(files).set({ securityClass: null }).where(eq(files.id, v.fileId));
+      await call("POST", `${base()}/push`);
+      await jobs.drain();
+      const [after] = await handle.db.select().from(autodeskFilePushes).where(eq(autodeskFilePushes.fileId, v.fileId));
+      expect(after).toMatchObject({ status: "done", action: "new" });
+    });
+
+    it("checks the class again right before the upload (raised after the push was queued)", async () => {
+      const v = await addVersion(shared, "PS-500.pdf");
+      const mapping = (await handle.db.select().from(autodeskFolderMappings).where(and(eq(autodeskFolderMappings.connectionId, cid), eq(autodeskFolderMappings.enabled, true))))[0]!;
+      const [queued] = await handle.db
+        .insert(autodeskFilePushes)
+        .values({ connectionId: cid, mappingId: mapping.id, projectId: pid, fileId: v.fileId, fileVersionId: v.versionId, versionNumber: 1, name: "PS-500.pdf", sizeBytes: 10 })
+        .returning();
+      await handle.db.update(files).set({ securityClass: "sensitive" }).where(eq(files.id, v.fileId));
+      calls.length = 0;
+      await runFilePush(deps(), queued!.id);
+      const [row] = await handle.db.select().from(autodeskFilePushes).where(eq(autodeskFilePushes.id, queued!.id));
+      expect(row).toMatchObject({ status: "skipped", metadata: { reason: "security_class" } });
+      expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
     });
   });
 });

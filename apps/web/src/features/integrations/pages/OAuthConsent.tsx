@@ -68,6 +68,7 @@ export function OAuthConsentPage() {
               <Trans t={t} i18nKey="consent.request" values={{ name: info.client.name }} components={{ b: <strong /> }} />
             </h1>
             {info.client.description && <p className="muted small">{info.client.description}</p>}
+            {info.client.dynamic && <p className="notice small">{t("consent.dynamic")}</p>}
             <p className="small" style={{ marginBottom: 4 }}>
               <Trans t={t} i18nKey="consent.intro" values={{ name: user?.name, email: user?.email }} components={{ b: <strong /> }} />
             </p>

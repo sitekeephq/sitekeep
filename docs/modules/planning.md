@@ -9,8 +9,8 @@ Feature documents: [4D / 5D](../features/4D_5D.md), [time–distance and program
 |---|---|
 | Repository | [sitekeephq/sitekeep-planning](https://github.com/sitekeephq/sitekeep-planning) (private); local clone `~/Desktop/7dimensions/sitekeep-planning` |
 | Package | `@sitekeephq/sitekeep-ee-planning` (GitHub Packages) |
-| Version in this repository | `0.8.1` (`apps/server/package.json`, `apps/web/package.json`) |
-| SDK used | `@sitekeephq/sitekeep-sdk` `>=0.16.0 <1.0.0` |
+| Version in this repository | `0.9.0` (`apps/server/package.json`, `apps/web/package.json`) |
+| SDK used | `@sitekeephq/sitekeep-sdk` `>=0.37.0 <1.0.0` |
 | ID | `planning` (`SITEKEEP_MODULES`) |
 
 The history before the move is in this repository (`apps/server/src/{schedule,sim}`,

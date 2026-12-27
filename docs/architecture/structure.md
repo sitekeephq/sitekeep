@@ -655,6 +655,7 @@ The default policy is deny-by-default. The `/api/v1` hook in `buildApp` requires
 - project membership; token project boundaries;
 - the folder tree; effective permissions;
 - action guards.
+`apps/server/src/core/security/system-roles.ts` holds the system-level rights besides the system administrator (`users.is_admin`): the read-only auditor (`users.is_auditor`, [security log](../features/SECURITY_LOG.md#auditor-g-10)) and the project creator (`users.can_create_projects`, [project creators](../features/PROJECT_CREATORS.md): may create projects, nothing else). Neither gives project access by itself.
 `apps/server/src/core/security/token-scope.ts` enforces read/write according to the HTTP method and route semantics. Rules:
 - even if a browser session is treated as write-capable, domain access is still checked separately; an API token respects its `read`/`write` scope;
 - an API token cannot exceed its `projectIds` boundary; an OAuth token cannot exceed its granted scope;

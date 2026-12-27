@@ -327,7 +327,7 @@ describe("API token scopes, MCP endpoint and AI governance", () => {
       clientInfo: { name: "test", version: "0" },
     });
     expect(init.status, JSON.stringify(init.body)).toBe(200);
-    expect(init.body.result.serverInfo.name).toBe("7d-cde");
+    expect(init.body.result.serverInfo.name).toBe("SiteKeep");
 
     const list = await mcp(readToken, "tools/list");
     const names: string[] = list.body.result.tools.map((t: { name: string }) => t.name);

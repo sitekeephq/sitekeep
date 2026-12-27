@@ -8,8 +8,10 @@ Projects → **New Project** offers two ways to create a project:
   the wizard is an explicit override of the template, checked by the same template checks, so a wizard
   project is a template project plus these choices.
 
-Community ([map](../MAP.md#2-community-or-enterprise)). Only system administrators create projects,
-with either path. The design and its background (in Turkish) are in
+Community ([map](../MAP.md#2-community-or-enterprise)). System administrators and
+[project creators](PROJECT_CREATORS.md) (users with the **Can Create Projects** right) create
+projects, with either path; a project creator picks among the companies they can see and cannot add
+a new company to the directory. The design and its background (in Turkish) are in
 PROJE_KURULUM_SIHIRBAZI.md.
 
 ## Steps
@@ -109,9 +111,9 @@ choices is exactly a template request.
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | POST | `/api/v1/templates/preview` | signed-in users | Also takes `setup`, `details` and `people`; their problems are `errors` |
-| POST | `/api/v1/projects/setup/preview` | system administrators | The dry run: the preview with the choices, plus the project code checked against active projects and the people resolved (`people: [{ email, status: "added" \| "invite" \| "no_account" \| "group_address", userId?, name? }]`, warnings for the last two). Writes nothing; read-only API tokens may call it |
-| POST | `/api/v1/projects/from-template` | system administrators | Also takes `setup`, `details`, `people`, `invite`. Answer: the project (with `details`), `warnings`, `counts`, `parts`, `people` (`invited` people with `invitation: { id, expiresAt, mailed, url?, mailSkipped? }`) |
-| POST | `/api/v1/projects/setup/people-file` | system administrators | `{ fileName, content }` (base64 of a `.csv` / `.xlsx`, at most 4 MB of base64) → `{ table }`: the first sheet as strings |
+| POST | `/api/v1/projects/setup/preview` | system administrators, [project creators](PROJECT_CREATORS.md) | The dry run: the preview with the choices, plus the project code checked against active projects and the people resolved (`people: [{ email, status: "added" \| "invite" \| "no_account" \| "group_address", userId?, name? }]`, warnings for the last two). Writes nothing; read-only API tokens may call it |
+| POST | `/api/v1/projects/from-template` | system administrators, project creators | Also takes `setup`, `details`, `people`, `invite`. Answer: the project (with `details`), `warnings`, `counts`, `parts`, `people` (`invited` people with `invitation: { id, expiresAt, mailed, url?, mailSkipped? }`) |
+| POST | `/api/v1/projects/setup/people-file` | system administrators, project creators | `{ fileName, content }` (base64 of a `.csv` / `.xlsx`, at most 4 MB of base64) → `{ table }`: the first sheet as strings |
 
 ```jsonc
 {

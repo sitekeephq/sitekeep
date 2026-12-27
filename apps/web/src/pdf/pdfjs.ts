@@ -40,3 +40,18 @@ export async function renderPage(page: PDFPageProxy, scale: number): Promise<HTM
   await page.render({ canvas, canvasContext: ctx, viewport, intent: "print" }).promise;
   return canvas;
 }
+
+/** Opens a PDF from bytes already fetched (e.g. a single-use address). `destroy` releases it. */
+export async function openPdfData(data: Uint8Array): Promise<{ doc: PDFDocumentProxy; destroy(): Promise<void> }> {
+  const pdfjs = await loadPdfjs();
+  const task = pdfjs.getDocument({
+    data,
+    cMapUrl: "/pdfjs/cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: "/pdfjs/standard_fonts/",
+    wasmUrl: "/pdfjs/wasm/",
+    iccUrl: "/pdfjs/iccs/",
+  });
+  const doc = await task.promise;
+  return { doc, destroy: () => task.destroy() };
+}

@@ -24,6 +24,7 @@ import { AdminSheetsOcrCard } from "../../sheets/AdminSheetsOcr";
 import { AdminOfflineCard } from "../../../offline/AdminOfflineCard";
 import { RetentionSection } from "./AdminRetention";
 import { PrivacyNoticeSection } from "./AdminPrivacyNotice";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 type Section = "summary" | "connections" | "log" | "retention" | "notice";
 
@@ -440,11 +441,11 @@ function OutboundLog() {
         </div>
         <div>
           <label htmlFor="ob-from">{t("common:fields.start")}</label>
-          <input id="ob-from" type="date" value={filter.from ?? ""} onChange={(e) => set({ from: e.target.value || undefined })} />
+          <DateInput id="ob-from" value={filter.from ?? ""} onChange={(v) => set({ from: v || undefined })} />
         </div>
         <div>
           <label htmlFor="ob-to">{t("common:fields.finish")}</label>
-          <input id="ob-to" type="date" value={filter.to ?? ""} onChange={(e) => set({ to: e.target.value || undefined })} />
+          <DateInput id="ob-to" value={filter.to ?? ""} onChange={(v) => set({ to: v || undefined })} />
         </div>
         <label className="check" style={{ margin: 0 }}>
           <input type="checkbox" checked={!!filter.blocked} onChange={(e) => set({ blocked: e.target.checked || undefined })} />

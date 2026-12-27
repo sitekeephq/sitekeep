@@ -140,5 +140,9 @@
   },
   "fieldHint": {
     "label": "İpucu"
+  },
+  "dateInput": {
+    "placeholder": "gg.aa.yyyy",
+    "pick": "Tarih seç"
   }
 }

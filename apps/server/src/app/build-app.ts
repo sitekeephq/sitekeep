@@ -13,6 +13,8 @@ import type { Db } from "../db/index.js";
 import { oauthClients, tokens, users } from "../db/schema.js";
 import { HttpError, errorHandler } from "../core/platform/http.js";
 import { msg, render, requestLanguage, withRequestLanguage } from "../i18n/index.js";
+import { isSharePath, withShareCard } from "./open-graph.js";
+import { publicBaseUrl } from "../oauth/config.js";
 import { logMethodHook } from "../core/platform/error-ring.js";
 import { clientInfo, setAuditPersonalKey, withAuditClient } from "../core/platform/audit.js";
 import { devToolsEnabled } from "../dev/flag.js";
@@ -46,6 +48,7 @@ import { compareRoutes } from "../doccompare/routes/compare.js";
 import { modelRoutes } from "../model/routes.js";
 import { measureRoutes } from "../model/measures.js";
 import { geometryRoutes } from "../model/geometry.js";
+import { revitViewsRoutes } from "../model/revit-views.js";
 import { locationRoutes } from "../locations/routes.js";
 import { bridgeRoutes } from "../bridges/routes.js";
 import { assetRoutes } from "../assets/routes.js";
@@ -79,6 +82,8 @@ import { FailureLimiter } from "../oauth/rate-limit.js";
 import { SignInSecurity } from "../auth/sign-in-security.js";
 import { foundationRoutes } from "../oauth/foundation.js";
 import { oauthServerRoutes } from "../oauth/routes.js";
+import { discoveryRoutes } from "../oauth/discovery.js";
+import { registrationRoutes } from "../oauth/register.js";
 import { oauthApiRoutes } from "../oauth/api-routes.js";
 import { documentsApiRoutes } from "../opencde/documents.js";
 import { opencdePageRoutes } from "../opencde/pages.js";
@@ -257,6 +262,7 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
       await modelRoutes(api, deps);
       await measureRoutes(api, deps);
       await geometryRoutes(api, deps);
+      await revitViewsRoutes(api, deps);
       await locationRoutes(api, deps);
       await bridgeRoutes(api, deps);
       await assetRoutes(api, deps);
@@ -307,6 +313,9 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
   await securityTxtRoutes(app, deps);
   await foundationRoutes(app, deps);
   await oauthServerRoutes(app, deps);
+  // OAuth discovery (RFC 8414, RFC 9728) and dynamic client registration (RFC 7591) for MCP clients such as Claude.
+  await discoveryRoutes(app, deps);
+  await registrationRoutes(app, deps);
   // OpenCDE Documents API 1.0 (upload / select documents), outside /api/v1.
   await documentsApiRoutes(app, deps);
   // Office → PDF conversion source for ONLYOFFICE, outside /api/v1 (the WOPI editor routes are Connect's).
@@ -328,22 +337,24 @@ export async function buildApp(input: AppDeps): Promise<FastifyInstance> {
     // inline scripts carry it); the static plugin serves every other file.
     const indexHtml = existsSync(indexFile) ? readFileSync(indexFile, "utf8") : null;
     await app.register(fastifyStatic, webStaticOptions(root, indexHtml !== null));
-    const sendIndex = (reply: FastifyReply) => {
+    const sendIndex = (req: FastifyRequest, reply: FastifyReply) => {
       if (indexHtml === null) return reply.sendFile("index.html");
       const nonce = newCspNonce();
       reply.cspNonce = nonce;
-      return reply.type("text/html; charset=utf-8").header("cache-control", "no-cache").send(withNonce(indexHtml, nonce));
+      // The page behind an external link: a generic card for chat apps' link previews (open-graph.ts).
+      const html = isSharePath(req.url) ? withShareCard(indexHtml, publicBaseUrl(deps.oauth, req), requestLanguage(req)) : indexHtml;
+      return reply.type("text/html; charset=utf-8").header("cache-control", "no-cache").send(withNonce(html, nonce));
     };
     if (indexHtml !== null) {
-      app.get("/", (_req, reply) => sendIndex(reply));
-      app.get("/index.html", (_req, reply) => sendIndex(reply));
+      app.get("/", (req, reply) => sendIndex(req, reply));
+      app.get("/index.html", (req, reply) => sendIndex(req, reply));
     }
     // Single-page app: unknown non-API paths serve index.html.
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith("/api/")) {
         return reply.status(404).send({ error: "not_found", message: render(requestLanguage(req), msg("errors:routeNotFound")) });
       }
-      return sendIndex(reply);
+      return sendIndex(req, reply);
     });
   }
 
@@ -382,6 +393,7 @@ async function authenticate(db: Db, security: SignInSecurity, req: FastifyReques
       name: users.name,
       isAdmin: users.isAdmin,
       isAuditor: users.isAuditor,
+      canCreateProjects: users.canCreateProjects,
       companyId: users.companyId,
       prefs: users.prefs,
       disabled: users.disabled,
@@ -389,6 +401,7 @@ async function authenticate(db: Db, security: SignInSecurity, req: FastifyReques
       createdAt: tokens.createdAt,
       oauthClientId: tokens.oauthClientId,
       oauthScopes: tokens.oauthScopes,
+      oauthResource: tokens.oauthResource,
       oauthClientEnabled: oauthClients.enabled,
     })
     .from(tokens)
@@ -420,6 +433,7 @@ async function authenticate(db: Db, security: SignInSecurity, req: FastifyReques
     name: row.name,
     isAdmin: row.isAdmin,
     isAuditor: row.isAuditor,
+    canCreateProjects: row.canCreateProjects,
     companyId: row.companyId,
     mustChangePassword: !!row.prefs?.mustChangePassword,
     language: row.prefs?.language ?? null,
@@ -428,7 +442,11 @@ async function authenticate(db: Db, security: SignInSecurity, req: FastifyReques
       kind: row.kind,
       scope: row.kind === "session" ? "write" : row.scope,
       projectIds: row.kind === "api" ? (row.projectIds ?? null) : null,
-      ...(row.kind === "oauth" && { oauthScopes: row.oauthScopes ?? [], oauthClientId: row.oauthClientId ?? undefined }),
+      ...(row.kind === "oauth" && {
+        oauthScopes: row.oauthScopes ?? [],
+        oauthClientId: row.oauthClientId ?? undefined,
+        oauthResource: row.oauthResource ?? null,
+      }),
     },
   };
 }

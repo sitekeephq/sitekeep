@@ -27,6 +27,31 @@ export class AskBridge {
   }
 
   /**
+   * Hosted MCP endpoint, OAuth token with an MCP scope (Claude connectors): the MCP tools call the
+   * REST API in-process as the token's user. The bridged token keeps the OAuth token's id, client
+   * and scopes and is marked `via: "mcp"`, so enforceTokenScope() grants /api/v1 access from the
+   * MCP scope; `scope` is what the MCP endpoint decided (read, or write while writes are allowed).
+   * The key lives only while one MCP request runs.
+   */
+  openMcp(user: AuthUser, scope: "read" | "write"): { key: string; close(): void } {
+    const token = user.token;
+    if (token?.kind !== "oauth") throw new Error("openMcp: OAuth token required");
+    const key = randomBytes(32).toString("base64url");
+    this.users.set(key, {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      isAdmin: user.isAdmin,
+      isAuditor: user.isAuditor,
+      canCreateProjects: user.canCreateProjects,
+      companyId: user.companyId,
+      language: user.language,
+      token: { ...token, scope, projectIds: null, via: "mcp" },
+    });
+    return { key, close: () => void this.users.delete(key) };
+  }
+
+  /**
    * Developer tools only (CDE_DEV_TOOLS=1): acts as a project member in-process with a session-like
    * identity, so seed data and scenarios go through the normal routes and permission checks of
    * that member. The key lives only while the developer tool runs.

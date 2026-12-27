@@ -287,12 +287,34 @@ written there. The file name and the version chain are kept (same item, new vers
   only then does the sign-in ask for them (the wizard, Connect with `write`, Reconnect). A connection whose sign-in lacks them
   shows **Reconnect (Write Permission Needed)**; pushes answer `409 autodesk_write_scopes` and file rows stay `blocked`.
 
+### Immediate push (Connect 0.16.0)
+
+A new version no longer waits for the next record sync: on the core's version event (SDK 0.39.0 `onVersionAdded`: browser
+uploads, OpenCDE and AEC Pilot deliveries, approved review copies, archive copies) Connect queues **one outbound-only
+mapping scan** for every connection that would send the file, about 15 seconds later (`PUSH_SOON_DELAY_MS`), so a burst
+of uploads (a whole AEC Pilot delivery) is one scan; a waiting scan of the connection takes the request instead (de-duplicated
+per connection; the push lands in ACC within about a minute). Every existing condition still holds and is checked again
+in the scan: the mapping is enabled and sends out, the folder is covered and its state may be pushed (Shared / Published,
+not WIP), the connection has outbound enabled, a sign-in with the write scopes and is not waiting for re-authorisation,
+the Privacy Centre allows `autodesk-push`, and the version did not come from ACC (`via: "autodesk"` and imported versions
+are never sent back). With an SDK older than 0.39.0 there is no event and the scheduled scan sends the file as before.
+
+### Security classes (Connect 0.16.0)
+
+A file whose security class has **`restrictOutbound`** (the default "Hassas" / Sensitive class) is never pushed to ACC,
+whatever the allowed roles of the class (the push runs as the system, not as a person). The scan records it instead:
+the push row is `skipped` with `metadata.reason = "security_class"` (and the class code), the conflicts list of the
+two-way panel shows "Security class (Hassas) does not allow sending outside" with **Dismiss** only, and the audit log has
+`autodesk.push_skipped` once per file version. The push job checks the class again just before the upload (a class raised
+after the scan still stops it). When the class is lowered, the next scan pushes the file. Records (issues, RFIs) carry no
+security class. See [SECURITY_CLASSES.md](SECURITY_CLASSES.md).
+
 ### Jobs
 
 | Kind | Lane | What |
 |---|---|---|
 | `autodesk_push_records` | interactive, retryable | Issues, comments, RFIs of one connection; one queued at a time per connection |
-| `autodesk_mapping_scan` | interactive, retryable | Both directions of the connection's mappings: queues file pushes and imports; one queued at a time |
+| `autodesk_mapping_scan` | interactive, retryable | Both directions of the connection's mappings (or only SiteKeep → ACC, `outboundOnly`, for the immediate push): queues file pushes and imports; one queued at a time |
 | `autodesk_push_file` | bulk, retryable | One file version (`autodesk_file_pushes`, unique per connection and version) |
 
 They run after each record sync (`afterRecordSync`: ACC's changes first, then SiteKeep's), and on **Send Now**

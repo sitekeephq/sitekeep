@@ -21,7 +21,9 @@
     "redirectUserInfo": "\"{{uri}}\": the address cannot contain a user name or password.",
     "redirectHttpLoopback": "\"{{uri}}\": http can only be used for local addresses (127.0.0.1, localhost); other addresses must use https.",
     "redirectScheme": "\"{{uri}}\": only https, local http or an application address in reverse domain form (e.g. com.company.app:/callback) can be used.",
-    "tooManyAttempts": "Too many failed attempts. Try again later."
+    "tooManyAttempts": "Too many failed attempts. Try again later.",
+    "builtinOnlyEnable": "{{name}} is a built-in application: it can only be disabled or enabled again.",
+    "builtinNoDelete": "{{name}} is a built-in application and cannot be deleted; you can disable it."
   },
   "entities": {
     "connectedApp": "Connected application",

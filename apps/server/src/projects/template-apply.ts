@@ -65,7 +65,7 @@ import {
 } from "../db/schema.js";
 import { normaliseChainTemplate, withRuleAssignees } from "../workflow/chain-template.js";
 import { checkTemplate as checkWorkflowSteps } from "../workflow/engine.js";
-import { syncProjectCompanies } from "./companies.js";
+import { syncProjectCompanies, visibleCompanyIds } from "./companies.js";
 import { templateFromRequest } from "./template-built-ins.js";
 import { parseProjectTemplate } from "./template-schemas.js";
 import { applyTemplateCde } from "../cde/settings.js";
@@ -390,6 +390,7 @@ export async function dryRunProjectSetup(db: Db, body: unknown, lang: string = D
       .where(and(eq(projects.code, req.code), eq(projects.archived, false)));
     if (taken) errors.push(sharedText(lang, "setup.codeTaken", { code: req.code }));
   }
+  if (user && (await hiddenSlotCompanies(db, user, req.slotCompanies))) errors.push(tFor(lang)("projects:errors.companyNotFound"));
   const people = await resolvePeople(db, req, lang);
   return {
     ...preview,
@@ -398,6 +399,17 @@ export async function dryRunProjectSetup(db: Db, body: unknown, lang: string = D
     warnings: [...new Set([...preview.warnings, ...people.warnings, ...moduleWarnings])],
     people: people.report,
   };
+}
+
+/**
+ * A project creator who is not a system administrator may put on the new project's roles only the
+ * companies they can see (visibleCompanyIds: their own and those of their projects,
+ * docs/features/PROJECT_CREATORS.md). True when the request names another one; an unknown and a
+ * foreign company get the same answer.
+ */
+async function hiddenSlotCompanies(db: Db, user: AuthUser, slotCompanies: Record<string, string | null | undefined>): Promise<boolean> {
+  const visible = await visibleCompanyIds(db, user);
+  return !!visible && Object.values(slotCompanies).some((id) => !!id && !visible.has(id));
 }
 
 function setupErrorsFree(errors: string[]): boolean {
@@ -434,6 +446,8 @@ export async function createProjectFromTemplate(
 ) {
   const req: CreateRequest = createRequestSchema.parse(body);
   const language = req.language ?? lang;
+  const hidden = await hiddenSlotCompanies(db, user, req.slotCompanies);
+  if (hidden) throw badRequest(tFor(lang)("projects:errors.companyNotFound"));
   const { template, templateId, errors: setupErrors } = requestTemplate(req, language, lang);
   const prepared = await prepare(db, template, req, req.code, lang, setupErrors);
   if (prepared.errors.length) throw badRequest(prepared.errors.join(" "), prepared.errors);

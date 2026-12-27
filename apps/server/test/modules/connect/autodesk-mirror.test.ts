@@ -207,7 +207,7 @@ describe("Forma Eşitleme: documents mirror (Connect 0.13.0)", () => {
     const mappings = await handle.db.select().from(autodeskFolderMappings).where(eq(autodeskFolderMappings.connectionId, cid));
     expect(mappings.find((m) => m.id === other!.id)?.enabled).toBe(false);
     const [c] = await handle.db.select().from(autodeskConnections).where(eq(autodeskConnections.id, cid));
-    expect(c).toMatchObject({ enabled: true, intervalMinutes: 15, syncKinds: [] });
+    expect(c).toMatchObject({ enabled: true, intervalMinutes: 15, syncKinds: ["issue"] });
     expect(c!.outboundEnabledAt).toBeTruthy();
     const actions = (await handle.db.select({ action: auditLog.action }).from(auditLog).where(eq(auditLog.projectId, pid))).map((r) => r.action);
     expect(actions).toEqual(expect.arrayContaining(["autodesk.outbound_enabled", "autodesk.mirror_saved"]));

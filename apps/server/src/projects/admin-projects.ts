@@ -1,7 +1,8 @@
 /**
  * Administration -> Projects (#207 P2): every project with its member count, archive / unarchive
  * (audited), copying a project's structure, and the company's project template library
- * (docs/features/PROJECT_TEMPLATES.md#company-library). System administrators only; the writes of
+ * (docs/features/PROJECT_TEMPLATES.md#company-library). System administrators only (copying a
+ * project: also project creators, docs/features/PROJECT_CREATORS.md); the writes of
  * an archived project are refused by enforceProjectOpen (closeout/closed.ts).
  */
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
@@ -33,6 +34,8 @@ import {
 import { msg, requestLanguage } from "../i18n/index.js";
 import { publicBaseUrl } from "../oauth/config.js";
 import { toProjectDto } from "./dto.js";
+import { visibleCompanyIds } from "./companies.js";
+import { requireProjectCreator } from "../core/security/system-roles.js";
 import { assertProjectCodeFree, createProjectFromTemplate, exportProjectTemplate, parseProjectTemplate } from "./project-templates.js";
 
 const LIBRARY_PREFIX = "lib:";
@@ -175,11 +178,12 @@ export async function adminProjectRoutes(api: FastifyInstance, deps: ResolvedDep
 
   /**
    * New project from an existing one: the structure (folders, naming, roles, templates, settings),
-   * optionally the members; no files or records. The caller must be a project administrator of the
-   * source (a system administrator always is), and the same checks as any template project apply.
+   * optionally the members; no files or records. The caller may create projects (system
+   * administrator or project creator) and must be a project administrator of the source (a system
+   * administrator always is); the same checks as any template project apply.
    */
   api.post("/projects/from-project", async (req) => {
-    requireAdmin(req);
+    requireProjectCreator(req);
     const body = z
       .object({ ...createFields, sourceProjectId: z.string().uuid(), includeMembers: z.boolean().default(false) })
       .parse(req.body);
@@ -188,6 +192,9 @@ export async function adminProjectRoutes(api: FastifyInstance, deps: ResolvedDep
     requireProjectAdmin(a);
     const template = await exportProjectTemplate(db, a.project.id, body.language ?? lang);
     const slotCompanies = await slotCompaniesOf(db, a.project.id, template);
+    // A project creator takes along only the companies they may see (the name match may find others).
+    const visible = await visibleCompanyIds(db, req.user!);
+    if (visible) for (const [key, id] of Object.entries(slotCompanies)) if (!visible.has(id)) delete slotCompanies[key];
     let people: { email: string; name: string; slot: string | null; roles: string[]; projectAdmin: boolean }[] = [];
     if (body.includeMembers) {
       const members = await db

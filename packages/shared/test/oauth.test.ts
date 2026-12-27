@@ -6,6 +6,7 @@ import {
   isTitleCaseTr,
   normalizeOAuthScopes,
   oauthApiAccess,
+  oauthMcpAccess,
   oauthClientTypeHint,
   oauthScopeHint,
   parseOAuthScopes,
@@ -26,6 +27,14 @@ describe("OAuth scopes", () => {
     expect(oauthApiAccess(["bcf", "write"])).toBe("write");
     expect(oauthApiAccess(["read", "documents"])).toBe("read");
     expect(oauthApiAccess(["bcf", "documents"])).toBeNull();
+    expect(oauthApiAccess(["mcp:read", "mcp:write"])).toBeNull();
+  });
+
+  it("maps scopes to MCP access: mcp:write includes mcp:read, other scopes give none", () => {
+    expect(oauthMcpAccess(["mcp:read", "mcp:write"])).toBe("write");
+    expect(oauthMcpAccess(["mcp:read"])).toBe("read");
+    expect(oauthMcpAccess(["read", "write"])).toBeNull();
+    expect(normalizeOAuthScopes(["mcp:write", "openid", "mcp:read", "offline_access"])).toEqual(["mcp:read", "mcp:write"]);
   });
 
   it("has Title Case labels and a hint for every scope", () => {

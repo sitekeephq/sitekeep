@@ -140,5 +140,9 @@
   },
   "fieldHint": {
     "label": "Hint"
+  },
+  "dateInput": {
+    "placeholder": "dd/mm/yyyy",
+    "pick": "Choose a date"
   }
 }

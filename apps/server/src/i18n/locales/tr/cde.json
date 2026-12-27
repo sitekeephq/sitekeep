@@ -79,6 +79,7 @@
     },
     "errors": {
       "notAllowed": "\"{{team}}\" görev ekibinin teslim planını yalnız proje yöneticileri ve ekibin sorumlusu değiştirebilir.",
+      "importNotAllowed": "Teslim planını yalnız proje yöneticileri ve görev ekibi sorumluları içe aktarabilir.",
       "noTeam": "Teslimden sorumlu görev ekibini seçin.",
       "codeRequired": "Planlanan doküman kodunu yazın.",
       "titleRequired": "Teslimin başlığını yazın.",

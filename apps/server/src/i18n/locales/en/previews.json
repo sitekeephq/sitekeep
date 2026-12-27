@@ -9,7 +9,8 @@
   },
   "entities": {
     "preview": "Preview",
-    "pdfPreview": "PDF preview"
+    "pdfPreview": "PDF preview",
+    "thumbnail": "Thumbnail"
   },
   "status": {
     "none": "none"

@@ -2,7 +2,7 @@
  * OpenCDE Documents API 1.0 (https://github.com/buildingSMART/documents-API, swagger.yaml),
  * outside /api/v1 under /documents/1.0 (docs/features/OPENCDE.md):
  *
- *   POST /upload-documents                                   → upload_ui_url (CDE page)
+ *   POST /upload-documents                                   → upload_ui_url (CDE page); with sitekeep:target → upload_documents_url (headless)
  *   POST /upload-sessions/:sid                               upload_documents_url → DocumentsToUpload
  *   PUT|POST /upload-sessions/:sid/files/:fid/parts/:index   one part (content range)
  *   POST /upload-sessions/:sid/files/:fid/completion         → DocumentVersion (same service as uploads)
@@ -23,7 +23,7 @@ import { Readable } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { can, OPENCDE_DOCS_LIMITS, validateAttributes, validateName } from "@sitekeep/shared";
+import { can, OPENCDE_DOCS_LIMITS, validateAttributes, validateName, type OpenCdeUploadMetadata } from "@sitekeep/shared";
 import type { ResolvedDeps } from "../app/deps.js";
 import { FolderTree, projectAccess, requireAction, userNames, type AuthUser } from "../core/security/access.js";
 import { logClassAccess, requireClassAllows } from "../core/security/security-classes.js";
@@ -53,24 +53,50 @@ import {
   type DocSessionRow,
 } from "./common.js";
 import { hashToken } from "../core/security/auth.js";
+import { checkHeadlessUpload } from "./headless.js";
 import { DEFAULT_LANGUAGE, msg, render, requestLanguage } from "../i18n/index.js";
 
 const callbackSchema = z.object({ url: z.string().min(1).max(2000), expires_in: z.number().int().positive() });
 
-const uploadDocumentsSchema = z.object({
-  callback: callbackSchema,
-  server_context: z.string().max(500).nullish(),
-  files: z
-    .array(
-      z.object({
-        file_name: z.string().trim().min(1).max(250),
-        session_file_id: z.string().min(1).max(200),
-        document_id: z.string().min(1).max(100).nullish(),
-      }),
-    )
-    .min(1)
-    .max(OPENCDE_DOCS_LIMITS.maxFiles),
+/** `sitekeep:metadata` of a file (upload-metadata extension): applied headless, pre-fills the page otherwise. */
+const uploadMetadataSchema = z.object({
+  revision: z.string().max(50).nullish(),
+  suitability: z.string().max(50).nullish(),
+  description: z.string().max(2000).nullish(),
+  attributes: z.record(z.string().max(200), z.string().max(1000)).nullish(),
 });
+
+const uploadDocumentsSchema = z
+  .object({
+    // Optional only with `sitekeep:target` (headless upload: no page, no callback needed).
+    callback: callbackSchema.nullish(),
+    server_context: z.string().max(500).nullish(),
+    "sitekeep:target": z.object({ project_id: z.string().uuid(), folder_id: z.string().uuid() }).nullish(),
+    files: z
+      .array(
+        z.object({
+          file_name: z.string().trim().min(1).max(250),
+          session_file_id: z.string().min(1).max(200),
+          document_id: z.string().min(1).max(100).nullish(),
+          "sitekeep:metadata": uploadMetadataSchema.nullish(),
+        }),
+      )
+      .min(1)
+      .max(OPENCDE_DOCS_LIMITS.maxFiles),
+  })
+  .refine((b) => !!b.callback || !!b["sitekeep:target"], { path: ["callback"], message: "callback is required without sitekeep:target." }); // i18n-ok: zod path message, the field name is the protocol's
+
+/** Metadata as stored: empty values dropped, null when nothing is left. */
+function storedMetadata(m: z.infer<typeof uploadMetadataSchema> | null | undefined): OpenCdeUploadMetadata | null {
+  if (!m) return null;
+  const out: OpenCdeUploadMetadata = {};
+  if (m.revision?.trim()) out.revision = m.revision.trim();
+  if (m.suitability?.trim()) out.suitability = m.suitability.trim();
+  if (m.description?.trim()) out.description = m.description.trim();
+  const attrs = Object.fromEntries(Object.entries(m.attributes ?? {}).filter(([k, v]) => k.trim() && v.trim()).map(([k, v]) => [k.trim(), v.trim()]));
+  if (Object.keys(attrs).length) out.attributes = attrs;
+  return Object.keys(out).length ? out : null;
+}
 
 const selectDocumentsSchema = z.object({
   callback: callbackSchema,
@@ -225,6 +251,93 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
     return versionIds.flatMap((id) => out.filter((o) => o.version.id === id));
   }
 
+  /**
+   * Headless upload (`sitekeep:target`, docs/features/OPENCDE.md §3b): every check of the upload page for each
+   * file with its `sitekeep:metadata`, then a session that is ready at once. Answers the object the callback
+   * would get (`upload_documents_url`) with `sitekeep:headless: true`, or 422 `validation_failed` per file.
+   */
+  async function headlessUpload(
+    req: FastifyRequest,
+    reply: FastifyReply,
+    user: AuthUser,
+    body: z.infer<typeof uploadDocumentsSchema> & { target: { project_id: string; folder_id: string } },
+  ) {
+    if (body.callback) {
+      const problem = await callbackProblem(db, user, body.callback.url);
+      if (problem) throw badRequest(problem);
+    }
+    const lang = requestLanguage(req);
+    const check = await checkHeadlessUpload(
+      db,
+      user,
+      body.target,
+      body.files.map((f) => ({ session_file_id: f.session_file_id, file_name: f.file_name, document_id: f.document_id, metadata: storedMetadata(f["sitekeep:metadata"]) })),
+      lang,
+    );
+    if (!check.ok) {
+      await audit(db, {
+        projectId: body.target.project_id,
+        userId: user.id,
+        action: "opencde.upload_refused",
+        targetType: "folder",
+        targetId: body.target.folder_id,
+        details: { client: await clientLabel(user), headless: true, files: check.files.map((f) => ({ id: f.session_file_id, problems: f.problems.map((p) => p.code) })) },
+      });
+      return reply.status(422).send({ error: "validation_failed", message: render(lang, msg("opencde:errors.headlessValidation")), files: check.files });
+    }
+    await purgeExpiredSessions(db, storage);
+    const now = Date.now();
+    const sessionSeconds = OPENCDE_DOCS_LIMITS.sessionSeconds;
+    const [session] = await db
+      .insert(opencdeDocSessions)
+      .values({
+        kind: "upload",
+        status: "ready",
+        headless: true,
+        userId: user.id,
+        oauthClientId: user.token?.oauthClientId ?? null,
+        clientName: await clientLabel(user),
+        // No page: a key nobody knows, already expired and claimed.
+        uiKeyHash: hashToken(newKey()),
+        uiExpiresAt: new Date(now),
+        claimedAt: new Date(now),
+        claimedBy: "headless",
+        callbackUrl: body.callback?.url ?? "",
+        callbackExpiresAt: new Date(now + sessionSeconds * 1000),
+        projectId: check.projectId,
+        folderId: check.folderId,
+        expiresAt: new Date(now + sessionSeconds * 1000),
+      })
+      .returning();
+    const byId = new Map(check.files.map((p) => [p.sessionFileId, p]));
+    await db.insert(opencdeDocSessionFiles).values(
+      body.files.map((f) => {
+        const plan = byId.get(f.session_file_id)!;
+        return {
+          sessionId: session!.id,
+          sessionFileId: f.session_file_id,
+          fileName: f.file_name,
+          documentId: f.document_id ?? null,
+          metadata: storedMetadata(f["sitekeep:metadata"]),
+          targetName: plan.targetName,
+          attributes: plan.attributes,
+          comment: plan.comment,
+        };
+      }),
+    );
+    await auditSession(session!, "opencde.upload_started", { files: body.files.map((f) => f.file_name), headless: true });
+    await auditSession(session!, "opencde.upload_prepared", { folderId: check.folderId, files: check.files.map((f) => f.targetName), headless: true });
+    const url = `${documentsBase(opts, req)}/upload-sessions/${session!.id}`;
+    return {
+      upload_documents_url: url,
+      "sitekeep:headless": true,
+      expires_in: sessionSeconds,
+      max_size_in_bytes: maxSize,
+      server_context: encodeContext(check.projectId, check.folderId),
+      ...(check.warnings.length ? { "sitekeep:warnings": check.warnings } : {}),
+    };
+  }
+
   // ---- JSON endpoints ------------------------------------------------------------------------------
 
   await app.register(async (docs) => {
@@ -233,7 +346,7 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
       reply.header("Cache-Control", "no-store");
     });
 
-    docs.post("/documents/1.0/upload-documents", async (req) => {
+    docs.post("/documents/1.0/upload-documents", async (req, reply) => {
       const user = requireDocumentsAccess(req, "write");
       const body = uploadDocumentsSchema.parse(req.body);
       const ids = new Set(body.files.map((f) => f.session_file_id));
@@ -247,13 +360,16 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
           throw badRequest(msg("opencde:errors.documentIdNotFound", { id: f.document_id }));
         }
       }
-      const { session, url, expiresIn } = await startSession(req, user, "upload", body);
+      const target = body["sitekeep:target"];
+      if (target) return headlessUpload(req, reply, user, { ...body, target });
+      const { session, url, expiresIn } = await startSession(req, user, "upload", { ...body, callback: body.callback! });
       await db.insert(opencdeDocSessionFiles).values(
         body.files.map((f) => ({
           sessionId: session.id,
           sessionFileId: f.session_file_id,
           fileName: f.file_name,
           documentId: f.document_id ?? null,
+          metadata: storedMetadata(f["sitekeep:metadata"]),
         })),
       );
       await auditSession(session, "opencde.upload_started", { files: body.files.map((f) => f.file_name) });
@@ -525,7 +641,9 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
         canEdit = can(perm.level, "edit");
       }
       const defs = await effectiveDefinitions(db, tree, folderId);
-      const attributes = s.attributes;
+      // Headless sessions keep each file's own checked values; a page session has one set for all files.
+      const attributes = s.headless ? (row.attributes ?? {}) : s.attributes;
+      const comment = s.headless ? row.comment : s.comment;
       const attrErrors = [
         ...validateAttributes(defs, attributes, { partial: true, lang: requestLanguage(req) }),
         ...freeAttributeErrors(a.project, defs, attributes, existingAttributes, requestLanguage(req)),
@@ -542,7 +660,7 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
       }
       let result: Awaited<ReturnType<typeof addVersion>>;
       try {
-        result = await addVersion(db, a, folderId, name, obj, s.comment, attributes, canEdit, defs, {
+        result = await addVersion(db, a, folderId, name, obj, comment, attributes, canEdit, defs, {
           lang: requestLanguage(req),
           source: "opencde",
         });
@@ -550,14 +668,14 @@ export async function documentsApiRoutes(app: FastifyInstance, deps: ResolvedDep
         await storage.remove(obj.key);
         throw err;
       }
-      await afterVersionAdded(db, jobs, a, result, { via: "opencde-documents", client: s.clientName });
+      await afterVersionAdded(db, jobs, a, result, { via: "opencde-documents", client: s.clientName, ...(s.headless ? { headless: true } : {}) });
       await dropParts(db, storage, [row.id]);
       await db
         .update(opencdeDocSessionFiles)
         .set({ status: "completed", fileId: result.file.id, versionId: result.version.id })
         .where(eq(opencdeDocSessionFiles.id, row.id));
       await finishIfDone(s);
-      await auditSession(s, "opencde.upload_completed", { name, fileId: result.file.id, version: result.version.version, size: obj.size });
+      await auditSession(s, "opencde.upload_completed", { name, fileId: result.file.id, version: result.version.version, size: obj.size, ...(s.headless ? { headless: true } : {}) });
       reply.header("Content-Type", "application/json; charset=utf-8");
       return documentVersionDto(api, web(req), result.file, result.version);
     });

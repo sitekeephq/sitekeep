@@ -361,6 +361,14 @@ test("iPhone admin OAuth and AI provider dialogs stay usable", async ({ page, di
   const oauth = page.getByRole("dialog", { name: "Yeni OAuth Uygulaması" });
   await expect(oauth.getByText("Yönlendirme Adresleri", { exact: false })).toBeVisible();
   await closeDialog(page, "Yeni OAuth Uygulaması", "Vazgeç");
+  // MCP connectors (Claude): the /mcp address and the dynamic registration switch, with the AI module.
+  if (moduleInstalled("ai")) {
+    const card = page.getByTestId("mcp-connector-card");
+    await expect(card.getByRole("heading", { name: "MCP Bağlayıcıları (Claude)" })).toBeVisible();
+    await expect(card.getByText(/\/mcp$/)).toBeVisible();
+    await expect(card.getByRole("checkbox", { name: /kendini kaydedebilir/ })).toBeChecked();
+    await assertNoSidewaysScroll(page);
+  }
 
   // "Yapay Zekâ ve MCP" is the AI module's tab.
   if (moduleInstalled("ai")) {

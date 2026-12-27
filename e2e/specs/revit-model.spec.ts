@@ -1,7 +1,8 @@
 /**
  * Revit models (docs/features/MODEL_FORMATS.md, Connect "Revit models"): an uploaded .rvt is converted to IFC on
  * the server and opens in the model viewer; the file panel says what it was converted from and offers the
- * converted IFC for download; model queries read its elements.
+ * converted IFC for download; model queries read its elements; it opens in the 3D view chosen in Revit (Publish
+ * Settings, Starting View or {3D}) and the visibility panel switches between its 3D views.
  *
  * Needs Connect, the real converter and a Revit file, so it runs only on demand:
  *   SITEKEEP_RVT_IFC_PATH=<rvt-ifc> RVT_SAMPLE=<file.rvt> npm run e2e -- --project=chromium revit-model
@@ -109,5 +110,44 @@ test.describe("Revit models", () => {
     await modes.getByRole("radio", { name: "Gizle" }).click();
     await page.waitForTimeout(1500);
     await page.screenshot({ path: shot("revit-gizle.png") });
+  });
+
+  test("a converted model opens in its default Revit view and the picker switches views", async ({ page, diagnostics }, info) => {
+    void diagnostics;
+    test.setTimeout(240_000);
+    const { project } = await runState();
+    const name = `e2e-revit-views-${Date.now().toString(36)}.rvt`;
+    const { fileId } = await uploadProjectFile(page.request, project.id, project.rootFolderId, name, await readFile(SAMPLE!), "application/octet-stream");
+    const file = await waitForIfcReady(page.request, project.id, fileId);
+    const summary = file.latest.ifcSummary.source.views as { defaultView: string | null; defaultSource: string | null; count: number; published: number } | undefined;
+    test.skip(!summary, "the installed rvt-ifc has no --views-json");
+    expect(summary!.count).toBeGreaterThan(0);
+    const res = await page.request.get(`/api/v1/projects/${project.id}/versions/${file.latest.id}/views`);
+    expect(res.status(), await res.text()).toBe(200);
+    const views = (await res.json()) as { schema: string; default_view: number | null; views: { id: number; name: string; default: boolean; hidden: string[] }[] };
+    expect(views.schema).toMatch(/^rvt-rs\/revit-views\//);
+    expect(views.views).toHaveLength(summary!.count);
+    const first = views.views.find((v) => v.default) ?? null;
+    expect(first?.name ?? null).toBe(summary!.defaultView);
+
+    await page.goto(`/projects/${project.id}/viewer?v=${file.latest.id}`);
+    await expect(page.getByRole("button", { name: /Sığdır/ })).toBeEnabled({ timeout: 120_000 });
+    await page.getByRole("button", { name: "Görünürlük", exact: true }).click();
+    const picker = page.getByTestId("revit-views");
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    const select = picker.getByRole("combobox", { name: "Revit görünümleri" });
+    await expect(select).toHaveValue(first ? String(first.id) : "");
+    if (first) await expect(picker).toContainText(`Bu görünümde ${first.hidden.length} eleman gizli.`);
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: info.outputPath("revit-default-view.png") });
+    await select.selectOption("");
+    await expect(picker).toContainText("Tüm elemanlar gösteriliyor.");
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: info.outputPath("revit-all-elements.png") });
+    const other = views.views.find((v) => !v.default);
+    if (other) {
+      await select.selectOption(String(other.id));
+      await expect(picker).toContainText(`Bu görünümde ${other.hidden.length} eleman gizli.`);
+    }
   });
 });

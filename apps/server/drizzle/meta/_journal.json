@@ -603,6 +603,27 @@
       "when": 1796655268598,
       "tag": "0086_bridge_options",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797322396819,
+      "tag": "0087_mcp_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798055207741,
+      "tag": "0088_project_creators",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798201463642,
+      "tag": "0089_aecpilot_deliver",
+      "breakpoints": true
     }
   ]
 }

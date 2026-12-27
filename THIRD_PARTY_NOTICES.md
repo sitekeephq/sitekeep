@@ -78,7 +78,7 @@ SiteKeep Community is free software under the GNU Affero General Public License,
 | @pdf-lib/standard-fonts | 1.0.0 | MIT | https://github.com/Hopding/standard-fonts |
 | @pdf-lib/upng | 1.0.1 | MIT | https://github.com/Hopding/upng |
 | @pinojs/redact | 0.4.0 | MIT | https://github.com/pinojs/redact |
-| @sitekeephq/bim-viewer | 0.13.0 | AGPL-3.0-only | https://github.com/sitekeephq/sitekeep/tree/main/packages/bim-viewer |
+| @sitekeephq/bim-viewer | 0.14.0 | AGPL-3.0-only | https://github.com/sitekeephq/sitekeep/tree/main/packages/bim-viewer |
 | @smithy/core | 3.41.1 | Apache-2.0 | https://github.com/smithy-lang/smithy-typescript/tree/HEAD/packages/core |
 | @smithy/credential-provider-imds | 4.5.2 | Apache-2.0 | https://github.com/smithy-lang/smithy-typescript/tree/HEAD/packages/credential-provider-imds |
 | @smithy/fetch-http-handler | 5.8.1 | Apache-2.0 | https://github.com/smithy-lang/smithy-typescript/tree/HEAD/packages/fetch-http-handler |
@@ -191,7 +191,7 @@ SiteKeep Community is free software under the GNU Affero General Public License,
 | gopd | 1.2.0 | MIT | https://github.com/ljharb/gopd |
 | has-symbols | 1.1.0 | MIT | https://github.com/inspect-js/has-symbols |
 | hasown | 2.0.4 | MIT | https://github.com/inspect-js/hasOwn |
-| hono | 4.13.19 | MIT | https://github.com/honojs/hono |
+| hono | 4.13.28 | MIT | https://github.com/honojs/hono |
 | html-parse-stringify | 4.0.1 | MIT | https://github.com/i18next/html-parse-stringify |
 | http-errors | 2.0.1 | MIT | https://github.com/jshttp/http-errors |
 | https-proxy-agent | 7.0.6 | MIT | https://github.com/TooTallNate/proxy-agents/tree/HEAD/packages/https-proxy-agent |
@@ -637,7 +637,7 @@ Packages with the same licence text share one copy of it; each package's copyrig
 - gopd@1.2.0: Copyright (c) 2022 Jordan Harband
 - has-symbols@1.1.0: Copyright (c) 2016 Jordan Harband
 - hasown@2.0.4: Copyright (c) Jordan Harband and contributors
-- hono@4.13.19: Copyright (c) 2021 - present, Yusuke Wada and Hono contributors
+- hono@4.13.28: Copyright (c) 2021 - present, Yusuke Wada and Hono contributors
 - html-parse-stringify@4.0.1: Copyright (c) 2025 Henrik Joreteg <henrik@joreteg.com>; Copyright (c) 2026-present i18next (https://github.com/i18next)
 - is-unsafe@2.0.3: Copyright (c) 2026 Natural Intelligence
 - json-schema-ref-resolver@3.0.0: Copyright (c) 2023 Fastify

@@ -17,6 +17,11 @@ export interface McpSettings {
   tokenCreators: TokenCreators;
   /** Longest token lifetime in days; null = no limit ("never expires" allowed). */
   maxTokenDays: number | null;
+  /**
+   * MCP clients such as Claude (claude.ai, mobile) may register themselves as public OAuth clients
+   * (RFC 7591, POST /oauth2/register) and then connect with the user's sign-in and consent.
+   */
+  allowClientRegistration: boolean;
 }
 
 export const MCP_DEFAULTS: McpSettings = {
@@ -24,6 +29,9 @@ export const MCP_DEFAULTS: McpSettings = {
   allowWriteTokens: false,
   tokenCreators: "project_admins",
   maxTokenDays: null,
+  // On like the endpoint itself: every connection still needs the user's own sign-in and consent,
+  // and write tools still need allowWriteTokens.
+  allowClientRegistration: true,
 };
 
 /**

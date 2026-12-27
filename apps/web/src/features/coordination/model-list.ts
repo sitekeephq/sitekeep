@@ -217,3 +217,29 @@ export function rememberPanel(pid: string, memory: ModelPanelMemory): void {
     // Storage blocked: the panel opens at the top with every folder open.
   }
 }
+
+/**
+ * What opening an issue's viewpoint needs, given the models open now (demo QA: an issue whose viewpoint
+ * refers to a model that is not loaded hid the open model). `load`: add these versions to the address;
+ * `wait`: they are loading; `apply`: every model of the viewpoint is loaded (or it names none);
+ * `unavailable`: a model of the viewpoint cannot be opened (gone, no access, failed): keep the view.
+ */
+export type ViewpointPlan = { kind: "load"; add: string[] } | { kind: "wait" } | { kind: "apply" } | { kind: "unavailable"; missing: string[] };
+
+export function viewpointPlan(
+  versions: readonly string[],
+  o: { requested: readonly string[]; loaded: readonly string[]; known: readonly { id: string }[] | null; failed: ReadonlySet<string> },
+): ViewpointPlan {
+  const known = o.known ? new Set(o.known.map((k) => k.id)) : null;
+  const missing = versions.filter((v) => (known && !known.has(v)) || o.failed.has(v));
+  if (missing.length) return { kind: "unavailable", missing };
+  if (!known && versions.some((v) => !o.requested.includes(v))) return { kind: "wait" };
+  const add = versions.filter((v) => !o.requested.includes(v));
+  if (add.length) return { kind: "load", add };
+  return versions.every((v) => o.loaded.includes(v)) ? { kind: "apply" } : { kind: "wait" };
+}
+
+/** The element GlobalIds a viewpoint points at (selection, visibility exceptions, colours). */
+export function viewpointGuids(vp: { selection?: string[]; visibility?: { exceptions?: string[] }; coloring?: { guids: string[] }[] }): string[] {
+  return [...new Set([...(vp.selection ?? []), ...(vp.visibility?.exceptions ?? []), ...(vp.coloring ?? []).flatMap((c) => c.guids)])];
+}

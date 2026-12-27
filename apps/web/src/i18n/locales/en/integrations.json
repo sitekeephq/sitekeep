@@ -13,7 +13,8 @@
       "switchAccount": "Sign In with Another Account"
     },
     "notYou": "Not you?",
-    "redirecting": "Redirecting…"
+    "redirecting": "Redirecting…",
+    "dynamic": "This application registered itself; its name has not been checked by an administrator. Approve only if you started the connection yourself, for example under Claude → Settings → Connectors."
   },
   "opencde": {
     "errors": {
@@ -68,7 +69,8 @@
         "emptyName": "The name cannot be empty.",
         "keepExtension": "The extension must stay .{{ext}}."
       },
-      "footnote": "Files are sent straight from the application to this server; no data leaves. The upload goes through the same rules as a normal upload (naming, attributes, IFC model preparation, notifications, audit log)."
+      "footnote": "Files are sent straight from the application to this server; no data leaves. The upload goes through the same rules as a normal upload (naming, attributes, IFC model preparation, notifications, audit log).",
+      "prefilled": "The fields are filled in with what {{client}} sent; you can change them before sending."
     },
     "select": {
       "frameTitle": "Select Documents for an External Application",

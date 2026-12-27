@@ -113,10 +113,26 @@ comparison (`docCompareKind` maps the registered extensions to "ifc"), model mar
 
 ## Status (18.11.2026)
 
-Released with Connect 0.5.1 and rvt-rs 0.25.0; since 2.12.2026 our fork's build `0.27.0+sitekeep.1`
+Released with Connect 0.5.1 and rvt-rs 0.25.0; since 2.12.2026 our fork's builds (`0.27.0+sitekeep.3` since 18.12.2026)
 (our rvt-rs fork). Tried on Autodesk's sample projects (Revit 2022–2027) and on 56 real
 project files saved with Revit 2027: 54 open; structure and MEP come with real shapes, architecture partly as
 boxes; two MEP files give no element (Revit 2027 is "experimental" in rvt-rs).
+
+**Elements hidden in Revit's default 3D view** (Connect 0.14.0 with an rvt-rs build that has `--hidden-in-view`,
+details): elements the customer hid one
+by one in `{3D}` ("Hide in View > Elements") stay in the element list and the model tree with their properties but
+have no body, like placeholders and void-only elements; `ifcSummary.source.hiddenInView = { view, count }` says how
+many. Hidden categories, view filters and the view's phase are not applied yet.
+
+**The 3D view chosen in Revit** (Connect 0.15.0 with rvt-rs `0.27.0+sitekeep.3`, bim-viewer 0.14.0,
+details): a Revit model opens in the first 3D
+view of its Publish Settings, else its Starting View if that is 3D, else `{3D}`, with that view's hidden elements,
+categories turned off and camera; the visibility panel's "Revit views" picker switches between the model's 3D views
+(published first) and "All elements". The converter writes the list beside the IFC (`--views-json`), the job keeps
+it (`ifcSummary.source.viewsKey`, served at `GET /projects/:pid/versions/:vid/views`) and `ifcSummary.source.views`
+names the default view and its source. From this release elements hidden in a view keep their bodies in the IFC
+(the viewer hides them), so they count in clash tests and quantities. Phase filter, parameter filters and section
+box are not applied.
 
 End-to-end test with the real converter: `e2e/specs/revit-model.spec.ts` (skipped unless `RVT_SAMPLE` and
 `SITEKEEP_RVT_IFC_PATH` are set; Connect must be installed).

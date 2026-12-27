@@ -105,6 +105,9 @@ export function AdminOAuthSection() {
         )}
       </div>
 
+      {/* The hosted MCP endpoint is the AI module's. */}
+      {endpoints && webCapability("ai.ui") && <McpConnectorCard endpoints={endpoints} />}
+
       {secret && (
         <div className="notice">
           <div className="small">{t("oauth.secretNotice", { name: secret.name })}</div>
@@ -119,7 +122,8 @@ export function AdminOAuthSection() {
         <div className="row" style={{ marginBottom: 8 }}>
           <h2 style={{ margin: 0 }}>{t("oauth.apps.title")}</h2>
           <div className="spacer" />
-          {data && !data.clients.some((c) => c.redirectUris.includes(AECPILOT_OAUTH_PRESET.redirectUris[0]!)) && (
+          {/* The built-in AEC Pilot client is there on every install; the one-click entry is offered while no enabled AEC Pilot client exists. */}
+          {data && !data.clients.some((c) => c.enabled && c.redirectUris.includes(AECPILOT_OAUTH_PRESET.redirectUris[0]!)) && (
             <button
               title={t("oauth.apps.aecPilotHint")}
               onClick={() =>
@@ -151,11 +155,17 @@ export function AdminOAuthSection() {
           </thead>
           <tbody>
             {data?.clients.map((c) => (
-              <tr key={c.id}>
+              <tr key={c.id} data-testid={`oauth-client-${c.clientId}`}>
                 <td className="pc-title">
                   {c.name}
                   <div className="row wrap" style={{ gap: 4, marginTop: 2 }}>
                     <span className="badge">{label("oauthClientType", c.type)}</span>
+                    {c.builtin && (
+                      <span className="badge info" title={t("oauth.apps.builtinHint")} data-testid="oauth-builtin-badge">
+                        {t("oauth.apps.badges.builtin")}
+                      </span>
+                    )}
+                    {c.dynamic && <span className="badge">{t("oauth.apps.badges.dynamic")}</span>}
                     {!c.enabled && <span className="badge danger">{t("oauth.apps.badges.disabled")}</span>}
                   </div>
                   {c.description && <div className="muted small">{c.description}</div>}
@@ -181,9 +191,11 @@ export function AdminOAuthSection() {
                     <button className="small" onClick={() => setInfo(c)}>
                       {t("oauth.apps.actions.connectionDetails")}
                     </button>
-                    <button className="small" onClick={() => setEditing(c)}>
-                      {t("common:actions.edit")}
-                    </button>
+                    {!c.builtin && (
+                      <button className="small" onClick={() => setEditing(c)}>
+                        {t("common:actions.edit")}
+                      </button>
+                    )}
                     <button className="small" onClick={() => void act(() => oauthApi.updateClient(c.id, { enabled: !c.enabled }))}>
                       {c.enabled ? t("oauth.apps.actions.disable") : t("oauth.apps.actions.enable")}
                     </button>
@@ -208,21 +220,23 @@ export function AdminOAuthSection() {
                         {t("oauth.apps.actions.rotate")}
                       </button>
                     )}
-                    <button
-                      className="small danger"
-                      onClick={() =>
-                        void confirm({
-                          title: t("oauth.apps.deleteTitle"),
-                          message: t("oauth.apps.deleteConfirm", { name: c.name }),
-                          confirmLabel: t("common:actions.delete"),
-                          danger: true,
-                        }).then((ok) => {
-                          if (ok) return act(() => oauthApi.deleteClient(c.id));
-                        })
-                      }
-                    >
-                      {t("common:actions.delete")}
-                    </button>
+                    {!c.builtin && (
+                      <button
+                        className="small danger"
+                        onClick={() =>
+                          void confirm({
+                            title: t("oauth.apps.deleteTitle"),
+                            message: t("oauth.apps.deleteConfirm", { name: c.name }),
+                            confirmLabel: t("common:actions.delete"),
+                            danger: true,
+                          }).then((ok) => {
+                            if (ok) return act(() => oauthApi.deleteClient(c.id));
+                          })
+                        }
+                      >
+                        {t("common:actions.delete")}
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -384,6 +398,47 @@ function ClientDialog({
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * MCP connectors (Claude custom connectors): the /mcp address and the dynamic client registration
+ * switch (integrations.mcp.allowClientRegistration, docs/features/AI_PROVIDERS.md).
+ */
+function McpConnectorCard({ endpoints }: { endpoints: OAuthEndpointsDto }) {
+  const { t } = useTranslation("admin");
+  const { data, setData, error } = useLoad(() => api.adminSettings(), []);
+  const [msg, setMsg] = useState<string | null>(null);
+  const mcp = data?.mcp;
+  async function save(s: Partial<McpSettings>) {
+    setMsg(null);
+    try {
+      setData(await api.updateMcpSettings(s));
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+  if (!mcp) return error ? <p className="error">{error}</p> : null;
+  return (
+    <div className="card stack" data-testid="mcp-connector-card">
+      <h2 style={{ margin: 0 }}>{t("oauth.mcp.title")}</h2>
+      <p className="muted small" style={{ margin: 0 }}>
+        {t("oauth.mcp.description")}
+      </p>
+      <div className="oauth-values">
+        <Pair label={t("oauth.mcp.serverUrl")} value={`${endpoints.baseUrl}/mcp`} />
+      </div>
+      {msg && <p className="error">{msg}</p>}
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={mcp.allowClientRegistration}
+          onChange={(e) => void save({ allowClientRegistration: e.target.checked })}
+        />
+        {t("oauth.mcp.allowRegistration")}
+      </label>
+      {!mcp.allowClientRegistration && <p className="muted small" style={{ margin: 0 }}>{t("oauth.mcp.registrationOff")}</p>}
+    </div>
   );
 }
 

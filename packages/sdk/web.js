@@ -9,6 +9,7 @@ export const {
   AssigneePicker,
   ColumnChooser,
   CreateWorkDialog,
+  DateInput,
   DecimalInput,
   Dialog,
   FieldLabel,

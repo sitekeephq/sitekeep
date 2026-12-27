@@ -13,8 +13,10 @@ import { audit } from "../core/platform/audit.js";
 import { hashToken } from "../core/security/auth.js";
 import type { Db } from "../db/index.js";
 import { oauthCodes, oauthRefreshTokens, users } from "../db/schema.js";
-import { checkAuthorizeRequest, consentParams } from "./authorize.js";
+import { authorizeContext, checkAuthorizeRequest, consentParams } from "./authorize.js";
 import { withParams } from "./redirect.js";
+import { publicBaseUrl } from "./config.js";
+import { checkResource, isMcpResource, scopesForResource } from "./resource.js";
 import { setOpenCdeCors } from "./cors.js";
 import { msg, render, requestLanguage, tFor, type Msg } from "../i18n/index.js";
 import {
@@ -110,7 +112,7 @@ export async function oauthServerRoutes(app: FastifyInstance, deps: ResolvedDeps
 
   app.get("/oauth2/authorize", async (req, reply) => {
     reply.header("Cache-Control", "no-store");
-    const check = await checkAuthorizeRequest(db, req.query as Record<string, unknown>);
+    const check = await checkAuthorizeRequest(db, req.query as Record<string, unknown>, await authorizeContext(db, opts, req));
     if (!check.ok) {
       if (check.redirectTo) return reply.redirect(check.redirectTo);
       return reply.status(400).type("text/html; charset=utf-8").send(errorPage(requestLanguage(req), check.message));
@@ -123,7 +125,7 @@ export async function oauthServerRoutes(app: FastifyInstance, deps: ResolvedDeps
       return reply.redirect(`/login?next=${encodeURIComponent(req.url)}`);
     }
     if (r.prompt !== "consent" && (await consentCovers(db, user.id, r.client.id, r.scopes))) {
-      const code = await issueCode(db, opts, { client: r.client, userId: user.id, redirectUri: r.redirectUri, scopes: r.scopes, codeChallenge: r.codeChallenge });
+      const code = await issueCode(db, opts, { client: r.client, userId: user.id, redirectUri: r.redirectUri, scopes: r.scopes, codeChallenge: r.codeChallenge, resource: r.resource });
       await audit(db, {
         userId: user.id,
         action: "oauth.authorize",
@@ -187,8 +189,9 @@ export async function oauthServerRoutes(app: FastifyInstance, deps: ResolvedDeps
       guarded(req, reply, "token", async () => {
         const p = readParams(req);
         const client = await authenticateClient(db, req, p);
-        if (p.grant_type === "authorization_code") return exchangeCode(client, p);
-        if (p.grant_type === "refresh_token") return refresh(client, p);
+        const base = publicBaseUrl(opts, req);
+        if (p.grant_type === "authorization_code") return exchangeCode(client, p, base);
+        if (p.grant_type === "refresh_token") return refresh(client, p, base);
         if (!p.grant_type) throw new OAuthError(400, "invalid_request", "grant_type is required.");
         throw new OAuthError(400, "unsupported_grant_type", "Supported: authorization_code, refresh_token.");
       }),
@@ -207,7 +210,25 @@ export async function oauthServerRoutes(app: FastifyInstance, deps: ResolvedDeps
     );
   });
 
-  async function exchangeCode(client: OAuthClientRow, p: Record<string, string>): Promise<TokenResponse> {
+  /**
+   * RFC 8707: the token request may name the resource again. It must match the grant's; a grant
+   * without one gets bound here. Tokens for the MCP resource keep only the MCP scopes.
+   */
+  function grantResource(stored: string | null, p: Record<string, string>, base: string): string | null {
+    const target = checkResource(p.resource, base);
+    if (!target.ok) throw new OAuthError(400, "invalid_target", target.description);
+    if (!target.resource) return stored;
+    if (stored && stored !== target.resource) throw new OAuthError(400, "invalid_target", "The resource differs from the original grant.");
+    return target.resource;
+  }
+
+  function grantScopes(client: OAuthClientRow, scopes: readonly string[], resource: string | null, base: string) {
+    const out = scopesForResource(allowedScopes(client, scopes), isMcpResource(resource, base), true);
+    if (!out.length) throw new OAuthError(400, "invalid_scope", "No scope left for this client and resource.");
+    return out;
+  }
+
+  async function exchangeCode(client: OAuthClientRow, p: Record<string, string>, base: string): Promise<TokenResponse> {
     if (!p.code) throw new OAuthError(400, "invalid_request", "code is required.");
     const hash = hashToken(p.code);
     const now = new Date();
@@ -239,15 +260,15 @@ export async function oauthServerRoutes(app: FastifyInstance, deps: ResolvedDeps
     } else if (verifier) {
       throw new OAuthError(400, "invalid_grant", "code_verifier sent but the authorization request had no code_challenge.");
     }
+    const resource = grantResource(row.resource, p, base);
     if (!(await activeUser(db, row.userId))) throw new OAuthError(400, "invalid_grant", "The user account is disabled.");
-    const scopes = allowedScopes(client, row.scopes);
-    if (!scopes.length) throw new OAuthError(400, "invalid_scope", "No scope left for this client.");
-    const res = await issueTokens(db, opts, { client, userId: row.userId, scopes, familyId: row.familyId });
+    const scopes = grantScopes(client, row.scopes, resource, base);
+    const res = await issueTokens(db, opts, { client, userId: row.userId, scopes, familyId: row.familyId, resource });
     await audit(db, { userId: row.userId, action: "oauth.token_issued", targetType: "oauth_client", targetId: client.id, details: { clientId: client.clientId, grantType: "authorization_code", scopes } });
     return res;
   }
 
-  async function refresh(client: OAuthClientRow, p: Record<string, string>): Promise<TokenResponse> {
+  async function refresh(client: OAuthClientRow, p: Record<string, string>, base: string): Promise<TokenResponse> {
     if (!p.refresh_token) throw new OAuthError(400, "invalid_request", "refresh_token is required.");
     const [row] = await db.select().from(oauthRefreshTokens).where(eq(oauthRefreshTokens.tokenHash, hashToken(p.refresh_token)));
     if (!row || row.clientId !== client.id) throw new OAuthError(400, "invalid_grant", "Invalid refresh token.");
@@ -260,6 +281,7 @@ export async function oauthServerRoutes(app: FastifyInstance, deps: ResolvedDeps
     };
     if (row.usedAt) throw await reused();
     if (row.expiresAt.getTime() <= Date.now()) throw new OAuthError(400, "invalid_grant", "The refresh token has expired.");
+    const resource = grantResource(row.resource, p, base);
     let scopes = row.scopes;
     if (p.scope !== undefined) {
       const asked = normalizeOAuthScopes(parseOAuthScopes(p.scope));
@@ -273,9 +295,8 @@ export async function oauthServerRoutes(app: FastifyInstance, deps: ResolvedDeps
       .returning({ id: oauthRefreshTokens.id });
     if (!claimed) throw await reused();
     if (!(await activeUser(db, row.userId))) throw new OAuthError(400, "invalid_grant", "The user account is disabled.");
-    scopes = allowedScopes(client, scopes);
-    if (!scopes.length) throw new OAuthError(400, "invalid_scope", "No scope left for this client.");
-    const res = await issueTokens(db, opts, { client, userId: row.userId, scopes, familyId: row.familyId });
+    scopes = grantScopes(client, scopes, resource, base);
+    const res = await issueTokens(db, opts, { client, userId: row.userId, scopes, familyId: row.familyId, resource });
     await audit(db, { userId: row.userId, action: "oauth.token_refreshed", targetType: "oauth_client", targetId: client.id, details: { clientId: client.clientId, scopes } });
     return res;
   }

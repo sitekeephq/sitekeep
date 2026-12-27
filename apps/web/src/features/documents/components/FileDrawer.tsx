@@ -14,6 +14,7 @@ import { ApprovalBadge } from "./ApprovalBadge";
 import { AttributeInput } from "../../../shared/ui/AttributeInput";
 import { FileTransferDialog } from "./FileTransferDialog";
 import { ModelGeometryNote } from "./ModelGeometryBadge";
+import { FileThumbnail } from "./FileThumbnail";
 import { WhoCanSeeDialog } from "./WhoCanSeeDialog";
 import { webCapability } from "../../../sdk";
 import { FileCdeChips, FileCdePanel, VersionCdeNote } from "./cde/FileCdeSlots";
@@ -168,6 +169,7 @@ export function FileDrawer({
           <div className="row wrap">
             <SecurityClassBadge item={file} classes={classes} always />
           </div>
+          <FileThumbnail projectId={projectId} versionId={file.latest.id} name={file.name} />
           <FileCdeChips projectId={projectId} file={file} level={level} onChanged={cdeChanged} />
           <h3 style={{ margin: 0 }}>{t("page.fileActions")}</h3>
           <div className="row wrap">

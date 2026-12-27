@@ -77,7 +77,7 @@ server) ([model formats](../features/MODEL_FORMATS.md), [Connect](../modules/con
   rvt-rs with our fixes, Apache-2.0; the source of a version is the fork's tag `v<version>`). The Community image has no converter: `.rvt` files are stored and versioned as plain files.
 - **Check it:** `docker compose exec app rvt-ifc --version` (installation bundle: `docker exec` into the app
   container). The file panel shows the version a model was converted with ("Converted automatically from RVT 2024
-  (rvt-rs 0.27.0+sitekeep.1)").
+  (rvt-rs 0.27.0+sitekeep.3)").
 - **Settings** (in `.env` for compose, `config/app.env` for the installation bundle; restart after a change):
 
   | Variable | Default | Meaning |

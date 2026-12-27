@@ -9,7 +9,8 @@
   },
   "entities": {
     "preview": "Önizleme",
-    "pdfPreview": "PDF önizleme"
+    "pdfPreview": "PDF önizleme",
+    "thumbnail": "Küçük resim"
   },
   "status": {
     "none": "yok"

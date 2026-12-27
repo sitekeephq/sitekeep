@@ -5,8 +5,8 @@
  * link is stored only as a SHA-256 hash and works once (bound to the first browser session).
  */
 import { sql } from "drizzle-orm";
-import { bigint, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import type { OpenCdeSessionKind, OpenCdeSessionStatus } from "@sitekeep/shared";
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import type { OpenCdeSessionKind, OpenCdeSessionStatus, OpenCdeUploadMetadata } from "@sitekeep/shared";
 import { files, fileVersions, folders, projects, users } from "./schema.js";
 import { oauthClients } from "./schema-oauth.js";
 
@@ -39,6 +39,8 @@ export const opencdeDocSessions = pgTable(
     /** Upload page values: version comment and file attributes (Revizyon, Uygunluk, project attributes). */
     comment: text("comment"),
     attributes: jsonb("attributes").$type<Record<string, string>>().notNull().default({}),
+    /** Started with `sitekeep:target` (headless upload): no page, checked and ready at once. */
+    headless: boolean("headless").notNull().default(false),
     /** Select page: chosen file versions. */
     selectedVersionIds: uuid("selected_version_ids").array().notNull().default(sql`'{}'::uuid[]`),
     /** After this nothing works any more (instructions, parts, completion, selection result). */
@@ -65,6 +67,11 @@ export const opencdeDocSessionFiles = pgTable(
     /** New version of this existing file (document_id). */
     documentId: uuid("document_id").references(() => files.id, { onDelete: "set null" }),
     targetName: text("target_name"),
+    /** `sitekeep:metadata` the application sent (pre-fills the page; applied in a headless session). */
+    metadata: jsonb("metadata").$type<OpenCdeUploadMetadata>(),
+    /** Headless: the checked values of this file (attributes with the codes, version description); null = the session's. */
+    attributes: jsonb("attributes").$type<Record<string, string>>(),
+    comment: text("comment"),
     sizeInBytes: bigint("size_in_bytes", { mode: "number" }),
     partSize: integer("part_size"),
     status: text("status").$type<OpenCdeFileStatus>().notNull().default("pending"),

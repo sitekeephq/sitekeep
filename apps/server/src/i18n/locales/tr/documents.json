@@ -76,13 +76,19 @@
     "tooMany": "Çok fazla deneme yapıldı. {{seconds}} saniye sonra yeniden deneyin.",
     "wrongPassword": "Parola yanlış.",
     "fileMissing": "Bu dosyaya artık ulaşılamıyor. Gönderen kişiden yeniden paylaşmasını isteyin.",
+    "externalRecipient": "Dış alıcı",
     "mail": {
       "subject": "{{sender}} sizinle belge paylaştı: {{title}}",
       "body": "Merhaba {{name}},\n\n{{sender}}, {{project}} projesinden belgeleri sizinle paylaştı: {{title}}\n\n{{message}}\n\nBelgelere buradan ulaşın ({{expires}} tarihine kadar geçerli):\n{{url}}\n{{password}}\n",
       "passwordNote": "Bağlantı bir parolayla korunuyor. Parolayı gönderen size ayrıca iletecek."
     },
     "workNeedsRecipients": "Gönderim kaydı yalnız dış alıcılara gönderimde bağlanır.",
-    "workNotTransmittal": "Seçilen kayıt bir gönderim kaydı değil."
+    "workNotTransmittal": "Seçilen kayıt bir gönderim kaydı değil.",
+    "card": {
+      "title": "SiteKeep – Size dosya paylaşıldı",
+      "description": "SiteKeep üzerinden sizinle dosya paylaşıldı. Görüntülemek ve indirmek için bağlantıyı açın.",
+      "imageAlt": "SiteKeep"
+    }
   },
   "upload": {
     "folderNotAllowed": "\"{{name}}\" klasörüne yükleme yetkiniz yok.",

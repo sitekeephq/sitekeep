@@ -281,6 +281,15 @@ describe("ISO19650-2 5.4.4 / 5.4.5 delivery plan (TIDP, MIDP)", () => {
     expect((await admin.post(`${P()}/import`, { fileName: "plan.pdf", content: "eA==" })).status).toBe(400);
   });
 
+  it("refuses an import from someone who leads no task team, before the file is read", async () => {
+    // ub is a member of team B but not its lead. An unreadable file would be a 400 if it were read.
+    for (const teamId of [undefined, teamB]) {
+      const r = await ub.post(`${P()}/import`, { fileName: "plan.xlsx", content: "bm90IGEgemlw", dryRun: true, teamId });
+      expect(r.status, JSON.stringify(r.body)).toBe(403);
+      expect(r.body.message).toContain("task team leads");
+    }
+  });
+
   it("records every change in the audit log (delivery_plan.*)", async () => {
     const del = row(await plan(admin), CODE_B)!;
     expect((await ub.del(`${P()}/deliverables/${del.id}`)).status).toBe(403);

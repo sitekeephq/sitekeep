@@ -11,6 +11,7 @@
  * `supersededBy`, the transition).
  */
 import { and, eq, isNull } from "drizzle-orm";
+import { emitVersionAdded } from "../files/version-events.js";
 import { splitExtension } from "@sitekeep/shared";
 import type { Db } from "../db/index.js";
 import { cdeSupersessions, fileVersions, files } from "../db/schema.js";
@@ -174,6 +175,7 @@ export async function recordArchive(
   const supersedes: SupersessionRef[] = [];
   for (const copy of archived) {
     const { sourceFileId, sourceVersionId, sourceFolderId, sourceFlagged, ...ref } = copy;
+    emitVersionAdded({ projectId: input.projectId, folderId: copy.folderId, fileId: copy.fileId, versionId: copy.versionId, name: copy.name, version: copy.version, via: "archive" });
     if (replacement) {
       const superseded = [copy.versionId, ...(sourceFlagged ? [sourceVersionId] : [])];
       await db

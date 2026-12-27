@@ -26,6 +26,7 @@ import { NameFieldFilters } from "./NameFieldFilters";
 import { MultiSelect } from "./MultiSelect";
 import { DatePresets } from "./DatePresets";
 import { SavedSearchShareDialog } from "./SavedSearchShareDialog";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 export type SearchScope = "folder" | "all" | "folders";
 
@@ -490,9 +491,9 @@ export function SearchPanel({
               <>
                 <DatePresets from={params.updatedFrom} to={params.updatedTo} onPick={(updatedFrom, updatedTo) => set({ updatedFrom, updatedTo })} testId="updated-presets" />
                 <div className="row search-panel-dates">
-                  <input type="date" aria-label={t("searchPanel.filters.from")} value={params.updatedFrom ?? ""} onChange={(e) => set({ updatedFrom: e.target.value || undefined })} />
+                  <DateInput aria-label={t("searchPanel.filters.from")} value={params.updatedFrom ?? ""} onChange={(v) => set({ updatedFrom: v || undefined })} />
                   <span aria-hidden>→</span>
-                  <input type="date" aria-label={t("searchPanel.filters.to")} value={params.updatedTo ?? ""} onChange={(e) => set({ updatedTo: e.target.value || undefined })} />
+                  <DateInput aria-label={t("searchPanel.filters.to")} value={params.updatedTo ?? ""} onChange={(v) => set({ updatedTo: v || undefined })} />
                 </div>
               </>,
               "filter-updated",
@@ -502,9 +503,9 @@ export function SearchPanel({
               <>
                 <DatePresets from={params.addedFrom} to={params.addedTo} onPick={(addedFrom, addedTo) => set({ addedFrom, addedTo })} testId="added-presets" />
                 <div className="row search-panel-dates">
-                  <input type="date" aria-label={t("searchPanel.filters.from")} value={params.addedFrom ?? ""} onChange={(e) => set({ addedFrom: e.target.value || undefined })} />
+                  <DateInput aria-label={t("searchPanel.filters.from")} value={params.addedFrom ?? ""} onChange={(v) => set({ addedFrom: v || undefined })} />
                   <span aria-hidden>→</span>
-                  <input type="date" aria-label={t("searchPanel.filters.to")} value={params.addedTo ?? ""} onChange={(e) => set({ addedTo: e.target.value || undefined })} />
+                  <DateInput aria-label={t("searchPanel.filters.to")} value={params.addedTo ?? ""} onChange={(v) => set({ addedTo: v || undefined })} />
                 </div>
               </>,
               "filter-added",

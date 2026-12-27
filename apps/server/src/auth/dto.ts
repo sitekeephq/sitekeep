@@ -8,6 +8,7 @@ export function toUserDto(u: typeof users.$inferSelect) {
     name: u.name,
     isAdmin: u.isAdmin,
     isAuditor: u.isAuditor,
+    canCreateProjects: u.canCreateProjects,
     companyId: u.companyId,
     mustChangePassword: !!u.prefs?.mustChangePassword,
     language: u.prefs?.language ?? null,

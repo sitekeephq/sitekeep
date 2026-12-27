@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { type IssueDto, type IssuePriority, type ModelSetDto, type VersionCompareDto } from "@sitekeep/shared";
+import { type IssueDto, type IssuePriority, type IssueViewpoint, type ModelSetDto, type VersionCompareDto } from "@sitekeep/shared";
 import { ViewerEngine, setViewerLanguage, type LoadProgress, type SelectedItem } from "@sitekeephq/bim-viewer";
 import { PropertiesPanel, ViewerToolsHud, useViewerTools } from "@sitekeephq/bim-viewer/react";
 import { isToolMoreKey, toolMoreItems } from "@sitekeephq/bim-viewer/tools";
@@ -29,12 +29,14 @@ import { SplitDrawing } from "../components/SplitDrawing";
 import { ClashList } from "../components/ClashList";
 import { ElementMeasures } from "../components/ElementMeasures";
 import { useApproximateGeometry } from "../components/useApproximateGeometry";
+import { useRevitViews } from "../components/useRevitViews";
 import { COMPARE_COLORS } from "@sitekeephq/bim-viewer";
 import { ModelListPanel, type ModelLoadError } from "../components/ModelListPanel";
-import { disciplineFields, isInProgress, missingVersions, readPanelMemory, readVersions, rememberPanel, writeVersions } from "../model-list";
+import { disciplineFields, isInProgress, missingVersions, readPanelMemory, readVersions, rememberPanel, viewpointGuids, viewpointPlan, writeVersions } from "../model-list";
 import { FROM_PARAM } from "../model-motor";
 import { listenDocsChanges } from "../../../shared/lib/docs-channel";
 import { documentsApi } from "../../documents/api";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 const PIN_COLORS: Record<string, string> = {
   open: "#d92d20",
@@ -191,6 +193,15 @@ export function ViewerPage({ hidden = false, onEngine }: ViewerPageProps = {}) {
   }
   // Elements a converter drew approximately (Revit): "Yaklaşık geometri" in the visibility panel, the reason in the properties.
   useApproximateGeometry(project.id, engine, loaded);
+  // Revit models open in the 3D view chosen in Revit (Publish Settings); the picker is in the visibility panel.
+  const revitModelOf = useCallback(
+    (id: string) => {
+      const m = allVersions?.find((v) => v.id === id);
+      return m ? { label: m.fileName, hasViews: !!m.ifcSummary?.source?.viewsKey } : null;
+    },
+    [allVersions],
+  );
+  useRevitViews(project.id, engine, loaded, revitModelOf, !!(issueParam || vpParam || savedViewId || setParam || clashParam || comparing || selectParam));
   // Navigation modes, sections, measurements, visibility, view cube (components/viewer-tools).
   const viewerTools = useViewerTools(engine, {
     loaded,
@@ -456,24 +467,51 @@ export function ViewerPage({ hidden = false, onEngine }: ViewerPageProps = {}) {
     );
   }, [engine, issues, loaded]);
 
-  // Open an issue's viewpoint from ?issue= (&vp=<GUID> picks one of its further BCF viewpoints).
+  // Open an issue's viewpoint from ?issue= (&vp=<GUID> picks one of its further BCF viewpoints): load its models
+  // first, apply it once; a model that cannot be opened keeps the current view with a note (demo QA: the open
+  // model was hidden by a viewpoint of a model that was not loaded).
+  const appliedIssue = useRef<string | null>(null);
+  // Clicking the open issue again applies its viewpoint again.
+  const [issueTick, setIssueTick] = useState(0);
+  const issueViewpoint = useRef<{ key: string; vp: IssueViewpoint | null } | null>(null);
+  useEffect(() => {
+    if (!issueParam) appliedIssue.current = null;
+  }, [issueParam]);
   useEffect(() => {
     if (!engine || !issueParam) return;
+    const key = `${issueParam}|${vpParam ?? ""}`;
+    if (appliedIssue.current === key) return;
     void (async () => {
-      const list = vpParam ? await api.issueViewpoints(project.id, issueParam) : null;
-      const vp = list?.find((v) => v.guid === vpParam)?.viewpoint ?? (await api.issue(project.id, issueParam)).viewpoint;
-      if (!vp) return;
-      const missing = vp.fileVersionIds.filter((v) => !requested.includes(v));
-      if (missing.length) {
+      if (issueViewpoint.current?.key !== key) {
+        const list = vpParam ? await api.issueViewpoints(project.id, issueParam) : null;
+        const vp = list?.find((v) => v.guid === vpParam)?.viewpoint ?? (await api.issue(project.id, issueParam)).viewpoint ?? null;
+        issueViewpoint.current = { key, vp };
+      }
+      const vp = issueViewpoint.current.vp;
+      if (!vp || appliedIssue.current === key) return;
+      const plan = viewpointPlan(vp.fileVersionIds, { requested, loaded, known: allVersions, failed: failedIds.current });
+      if (plan.kind === "wait") return;
+      if (plan.kind === "load") {
         setParams((p) => {
-          p.set("v", [...requested, ...missing].join(","));
+          p.set("v", [...requested, ...plan.add].join(","));
           return p;
         });
         return;
       }
-      if (vp.fileVersionIds.every((v) => loaded.includes(v))) await engine.applyViewpoint(vp);
+      appliedIssue.current = key;
+      if (plan.kind === "unavailable") {
+        setError(t("viewer.errors.viewpointModelMissing"));
+        return;
+      }
+      // A viewpoint that names no model here (BCF from another tool): only when its elements are in the open models.
+      const guids = viewpointGuids(vp);
+      if (!vp.fileVersionIds.length && guids.length && !(await engine.selectGuids(guids.slice(0, 5000), false))) {
+        setError(t("viewer.errors.viewpointModelMissing"));
+        return;
+      }
+      await engine.applyViewpoint(vp);
     })().catch((e: Error) => setError(t("viewer.errors.view", { error: e.message })));
-  }, [engine, issueParam, vpParam, loaded, project.id, requested, setParams]);
+  }, [engine, issueParam, vpParam, loaded, project.id, requested, setParams, allVersions, loadErrors, issueTick]);
 
   useEffect(() => {
     if (!engine || !selectParam || appliedSelect.current === selectParam) return;
@@ -705,6 +743,10 @@ export function ViewerPage({ hidden = false, onEngine }: ViewerPageProps = {}) {
               style={{ cursor: "pointer" }}
               onClick={() => {
                 setModelsOpen(false);
+                if (issueParam === i.id) {
+                  appliedIssue.current = null;
+                  setIssueTick((n) => n + 1);
+                }
                 setParams((p) => {
                   p.set("issue", i.id);
                   return p;
@@ -1105,7 +1147,7 @@ function NewIssueDialog({
               </div>
               <div style={{ flex: 1 }}>
                 <label>{t("common:fields.dueDate")}</label>
-                <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <DateInput value={dueDate} onChange={(v) => setDueDate(v)} />
               </div>
             </div>
           </div>

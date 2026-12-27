@@ -14,6 +14,9 @@ export const viewersApi = {
   pdfUrl: (pid: string, vid: string) => `${base(pid, vid)}/pdf`,
   /** Original content inline, with byte ranges (images, video, audio, text, DXF, office files for the browser viewers). */
   mediaUrl: (pid: string, vid: string) => `${base(pid, vid)}/media`,
+  /** The server's picture of a model or drawing: 200 the image, 202 being made, 404 none (FileThumbnail.tsx). */
+  thumbnailUrl: (pid: string, vid: string) => `${base(pid, vid)}/thumbnail`,
+  thumbnail: (pid: string, vid: string) => fetch(viewersApi.thumbnailUrl(pid, vid), { credentials: "same-origin" }),
   async sheet(pid: string, vid: string): Promise<SheetPreviewDto> {
     const res = await fetch(viewersApi.previewUrl(pid, vid, "sheet"), { credentials: "same-origin" });
     if (!res.ok) throw new ApiError(res.status, i18n.t("shell:apiErrors.sheet", { status: res.status }));

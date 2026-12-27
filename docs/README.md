@@ -56,6 +56,7 @@ the [developer MCP guide](onboarding/DEVELOPER_MCP.md) and
 - [In-app feedback (Geri bildirim)](features/FEEDBACK.md)
 - [Google sign-in](features/GOOGLE_SIGN_IN.md)
 - [Invitations](features/INVITATIONS.md)
+- [Project creators](features/PROJECT_CREATORS.md)
 - [Workflow e-mail](features/WORKFLOW_EMAIL.md)
 - [Approval delegation (vekâlet)](features/DELEGATION.md)
 - [Folder naming mode and automatic review rules](features/AUTO_REVIEWS.md)

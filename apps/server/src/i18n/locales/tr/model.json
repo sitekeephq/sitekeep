@@ -1,4 +1,7 @@
 {
+  "entities": {
+    "revitViews": "Revit görünüm listesi"
+  },
   "errors": {
     "indexUpgrading": "Model indeksi güncelleniyor (kat ve özellik bilgisi ekleniyor). Biraz sonra tekrar deneyin.",
     "indexUpgradeFailed": "Model indeksi yeni biçime çevrilemedi; dosyayı yeniden yüklemeyi deneyin.",

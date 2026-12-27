@@ -28,6 +28,7 @@ import { ColumnChooser, useColumnPrefs, type ColumnDef } from "../../../shared/u
 import { BulkEditIssuesDialog } from "../components/BulkEditIssuesDialog";
 import { issueNextParty, issueNextPartyId, issueResponsible } from "../issue-assignee";
 import { AssignedParty, CustomFieldInputs, IssuePhotos, WatcherPicker, shrinkImage } from "../components/IssueFields";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 const PRIORITIES: IssuePriority[] = ["low", "normal", "high", "critical"];
 const STATUSES: IssueStatus[] = ["open", "in_progress", "in_review", "closed"];
@@ -683,11 +684,10 @@ function IssueDetail({ issueId, onChanged, onDeleted, names }: { issueId: string
         </div>
         <div style={{ flex: 1 }}>
           <label>{t("common:fields.dueDate")}</label>
-          <input
+          <DateInput
             disabled={!canEdit}
-            type="date"
             value={issue.dueDate ?? ""}
-            onChange={(e) => void update({ dueDate: e.target.value || null })}
+            onChange={(v) => void update({ dueDate: v || null })}
           />
         </div>
       </div>

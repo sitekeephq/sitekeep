@@ -16,6 +16,7 @@ import {
   DEFAULT_LANGUAGE,
   FALLBACK_LANGUAGE,
   LANGUAGE_STORAGE_KEY,
+  LANGUAGES,
   languageMeta,
   supportedLanguage,
 } from "./languages";
@@ -114,6 +115,24 @@ function readStored(): string | null {
   }
 }
 
+/**
+ * The first language of the browser's list (navigator.languages: "tr-TR", "de", …) that the interface offers
+ * completely, for a visitor who has not chosen one yet: the page behind a share link, the sign-in page. A
+ * choice from the menu (stored) and, after sign-in, the profile come first.
+ */
+export function browserLanguage(list: readonly string[] | undefined = typeof navigator === "undefined" ? undefined : navigator.languages?.length ? navigator.languages : [navigator.language]): string | null {
+  for (const tag of list ?? []) {
+    const code = supportedLanguage(tag);
+    if (code && LANGUAGES.find((l) => l.code === code)?.status === "complete") return code;
+  }
+  return null;
+}
+
+/** Stored choice, else the browser's language, else the default. */
+function initialLanguage(): string {
+  return supportedLanguage(readStored()) ?? browserLanguage() ?? DEFAULT_LANGUAGE;
+}
+
 function store(code: string) {
   try {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
@@ -158,7 +177,7 @@ function applyToDocument(code: string) {
  * asked; initI18n then finds them loaded. Errors surface there, not here.
  */
 export function preloadRememberedLanguage(): void {
-  const code = supportedLanguage(readStored()) ?? DEFAULT_LANGUAGE;
+  const code = initialLanguage();
   if (loaded.has(code)) return;
   for (const [file, load] of Object.entries(loaders)) if (file.split("/")[2] === code) void load().catch(() => undefined);
   for (const [file, load] of Object.entries(sharedLoaders)) if (file.split("/").slice(-2)[0] === code) void load().catch(() => undefined);
@@ -181,7 +200,7 @@ export async function initI18n(): Promise<void> {
   for (const entry of moduleLocales.filter((e) => e.lang === FALLBACK_LANGUAGE)) {
     i18n.addResourceBundle(FALLBACK_LANGUAGE, entry.ns, await moduleTexts(entry), true, true);
   }
-  await setLanguage(supportedLanguage(readStored()) ?? DEFAULT_LANGUAGE, { persist: false });
+  await setLanguage(initialLanguage(), { persist: false });
 }
 
 /** Switches the interface; unknown codes fall back to the default. Resolves once the texts are in. */

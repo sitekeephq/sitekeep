@@ -157,8 +157,12 @@ describe("P6 XER export", () => {
     expect(t.get("UDFTYPE")!.map((u) => `${u.udf_type_label}:${u.logical_data_type}:${u.table_name}`)).toEqual([
       "Start Chainage (km):FT_FLOAT_2_DECIMALS:TASK",
       "End Chainage (km):FT_FLOAT_2_DECIMALS:TASK",
+      // SiteKeep's own (0.8.2): display order of every row and the code of a WBS row, read back by the import
+      "SiteKeep Order:FT_INT:TASK",
+      "SiteKeep Order:FT_INT:PROJWBS",
+      "SiteKeep Code:FT_TEXT:PROJWBS",
     ]);
-    const udf = t.get("UDFVALUE")!;
+    const udf = t.get("UDFVALUE")!.filter((u) => u.udf_type_id === "1" || u.udf_type_id === "2");
     expect(udf.map((u) => [u.udf_type_id, u.fk_id, u.udf_number])).toEqual([
       ["1", tasks.get("A1020")!.task_id, "12.345"],
       ["2", tasks.get("A1020")!.task_id, "12.8"],

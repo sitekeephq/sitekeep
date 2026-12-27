@@ -345,7 +345,8 @@ describe.skipIf(!hasAi)("AI data minimisation and Gizlilik Merkezi", () => {
     expect(byId[`ai:${cloudId}`].lastUsedAt).toBeTruthy();
     expect(byId[`ai:${localId}`]).toMatchObject({ location: "local", host: "ollama:11434" });
     for (const id of ["smtp", "office:editor", "office:converter", "mcp", "ai_queue", "oauth"]) expect(byId[id], id).toBeTruthy();
-    expect(byId.oauth.notes[0]).toMatch(/0 uygulama/);
+    // the built-in AEC Pilot client (migration 0089) is always listed
+    expect(byId.oauth.notes[0]).toMatch(/1 uygulama, 1 açık/);
 
     const log = await call("GET", "/admin/privacy/outbound?purpose=yapay_zeka&limit=5");
     expect(log.status).toBe(200);

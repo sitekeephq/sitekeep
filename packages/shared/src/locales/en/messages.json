@@ -339,7 +339,9 @@
       "documents": "Can upload files and new versions to a folder you choose through the OpenCDE Documents API; can view and download documents you select.",
       "documentsRead": "Can only view and download documents you select through the OpenCDE Documents API; cannot upload.",
       "read": "Can view your projects, folders, files and records with your permissions.",
-      "write": "Can create and change records and upload files with your permissions."
+      "write": "Can create and change records and upload files with your permissions.",
+      "mcpRead": "Can use SiteKeep tools from an AI assistant (MCP) to view your projects, documents and records with your permissions.",
+      "mcpWrite": "Can also use SiteKeep tools from an AI assistant (MCP) to create and change records with your permissions, while the administrator allows write access."
     },
     "clientTypeHints": {
       "public": "Desktop and browser applications. No secret; PKCE (S256) required.",

@@ -17,6 +17,7 @@ import {
   sceneToIfc,
   sectionsToPlanes,
   suggestIssuePriority,
+  suggestIssueType,
   suggestIssueStatus,
   viewpointToBcf,
   type IssueViewpoint,
@@ -263,6 +264,13 @@ describe("topic field helpers", () => {
     expect(suggestIssuePriority("MEDIUM")).toBe("normal");
     expect(suggestIssuePriority("Minor")).toBe("low");
     expect(suggestIssuePriority(null)).toBe("normal");
+    // Clash topics from any tool get the type of an issue made from a clash group (demo QA).
+    for (const v of ["Clash", "clash", "Hard Clash", "Clash Detection", "Collision", "Coordination", "Çakışma", "Koordinasyon"]) expect(suggestIssueType(v), v).toBe("Koordinasyon");
+    expect(suggestIssueType("Design")).toBe("Tasarım");
+    expect(suggestIssueType("Safety")).toBe("İSG");
+    expect(suggestIssueType(" Request ")).toBe("Request");
+    expect(suggestIssueType("")).toBeNull();
+    expect(suggestIssueType("x".repeat(150))).toHaveLength(100);
   });
 
   it("normalizes colours, GUIDs and due dates", () => {

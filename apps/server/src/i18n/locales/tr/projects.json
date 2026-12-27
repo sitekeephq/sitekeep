@@ -8,7 +8,7 @@
     "namedFolder": "\"{{name}}\" klasörü"
   },
   "errors": {
-    "createAdminOnly": "Proje oluşturmak için sistem yöneticisi olmalısınız.",
+    "createNotAllowed": "Proje oluşturma yetkiniz yok. Bir sistem yöneticisinden \"Proje Oluşturabilir\" yetkisini isteyin.",
     "deleteAdminOnly": "Projeyi silmek için sistem yöneticisi olmalısınız.",
     "cannotRemoveSelf": "Kendinizi projeden çıkaramazsınız.",
     "codeTaken": "\"{{code}}\" proje kodu zaten kullanılıyor.",

@@ -10,6 +10,7 @@ import { auditApi, type AuditFilter } from "../../../shared/api/api-audit";
 import { auditActionLabel, auditSummary } from "../../../shared/lib/audit";
 import { useAuth } from "../../../app/context/auth";
 import { useLoad, useProject } from "../../../app/context/project";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 const PAGE = 50;
 
@@ -65,11 +66,11 @@ export function AuditLog() {
         <div className="row wrap" style={{ alignItems: "flex-end", gap: 8 }}>
           <div>
             <label htmlFor="audit-from">{t("auditLog.filters.from")}</label>
-            <input id="audit-from" type="date" value={filter.from ?? ""} onChange={(e) => set({ from: e.target.value || undefined })} />
+            <DateInput id="audit-from" value={filter.from ?? ""} onChange={(v) => set({ from: v || undefined })} />
           </div>
           <div>
             <label htmlFor="audit-to">{t("auditLog.filters.to")}</label>
-            <input id="audit-to" type="date" value={filter.to ?? ""} onChange={(e) => set({ to: e.target.value || undefined })} />
+            <DateInput id="audit-to" value={filter.to ?? ""} onChange={(v) => set({ to: v || undefined })} />
           </div>
           <div>
             <label htmlFor="audit-action">{t("auditLog.filters.action")}</label>

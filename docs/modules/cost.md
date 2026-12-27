@@ -9,8 +9,8 @@ Feature documents: [Quantity take-off](../features/QUANTITIES.md), [Quantity App
 |---|---|
 | Repository | [sitekeephq/sitekeep-cost](https://github.com/sitekeephq/sitekeep-cost) (private); local clone `~/Desktop/7dimensions/sitekeep-cost` |
 | Package | `@sitekeephq/sitekeep-ee-cost` (GitHub Packages) |
-| Version in this repository | `0.7.0` (`apps/server/package.json`, `apps/web/package.json`) |
-| SDK used | `@sitekeephq/sitekeep-sdk` `>=0.16.0 <1.0.0` |
+| Version in this repository | `0.11.0` (`apps/server/package.json`, `apps/web/package.json`) |
+| SDK used | `@sitekeephq/sitekeep-sdk` `>=0.37.0 <1.0.0` |
 | ID | `cost` (`SITEKEEP_MODULES`) |
 
 Extraction: #24 (SDK boundary), #26 (own package, migration journal, Community build), then

@@ -20,6 +20,9 @@ export interface OAuthOptions {
   /** Failed /oauth2/token requests per client IP and window before 429. */
   tokenFailureLimit?: number;
   tokenFailureWindowMs?: number;
+  /** Dynamic client registrations (POST /oauth2/register) per client IP and window before 429. */
+  registrationLimit?: number;
+  registrationWindowMs?: number;
 }
 
 export interface ResolvedOAuthOptions {
@@ -32,6 +35,8 @@ export interface ResolvedOAuthOptions {
   codeSeconds: number;
   tokenFailureLimit: number;
   tokenFailureWindowMs: number;
+  registrationLimit: number;
+  registrationWindowMs: number;
 }
 
 /** http(s) URL without a trailing slash, or null when empty or invalid. */
@@ -60,6 +65,8 @@ export function resolveOAuthOptions(input: OAuthOptions = {}, env: NodeJS.Proces
     codeSeconds: input.codeSeconds ?? 60,
     tokenFailureLimit: input.tokenFailureLimit ?? 20,
     tokenFailureWindowMs: input.tokenFailureWindowMs ?? 10 * 60_000,
+    registrationLimit: input.registrationLimit ?? 20,
+    registrationWindowMs: input.registrationWindowMs ?? 60 * 60_000,
   };
 }
 

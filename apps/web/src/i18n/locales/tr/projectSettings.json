@@ -17,7 +17,18 @@
         "imported": "Proje bir dışa aktarımdan geri yüklendi",
         "security_classes_updated": "Güvenlik sınıfları değişti",
         "letterhead_updated": "Resmi yazı antedi değişti",
-        "documents_columns_default": "Doküman listesi proje varsayılan sütunları değişti"
+        "documents_columns_default": "Doküman listesi proje varsayılan sütunları değişti",
+        "issue_fields_updated": "Sorun alanları değiştirildi",
+        "document_settings_updated": "Doküman ayarları değiştirildi",
+        "archived": "Proje arşivlendi",
+        "unarchived": "Proje arşivden çıkarıldı",
+        "copied": "Proje kopyalandı",
+        "menu_access_updated": "Menü erişimi değiştirildi",
+        "deleted": "Proje silindi",
+        "modules_updated": "Proje modülleri değiştirildi",
+        "email_notifications_updated": "E-posta bildirimi ayarları değiştirildi",
+        "company_added": "Projeye firma eklendi",
+        "company_removed": "Projeden firma çıkarıldı"
       },
       "member": {
         "added": "Üye eklendi",
@@ -61,7 +72,10 @@
         "moved": "Dosya taşındı",
         "codes_changed": "Kodlar değişti",
         "class_access": "Sınıflı dosyaya erişildi",
-        "security_class_changed": "Dosyanın güvenlik sınıfı değişti"
+        "security_class_changed": "Dosyanın güvenlik sınıfı değişti",
+        "version_promoted": "Önceki versiyon güncel yapıldı",
+        "locked": "Dosya kilitlendi",
+        "unlocked": "Dosyanın kilidi açıldı"
       },
       "attribute": {
         "created": "Öznitelik eklendi",
@@ -73,7 +87,13 @@
         "updated": "Sorun güncellendi",
         "commented": "Soruna yorum yazıldı",
         "linked": "Sorun bağlantısı eklendi",
-        "unlinked": "Sorun bağlantısı kaldırıldı"
+        "unlinked": "Sorun bağlantısı kaldırıldı",
+        "bcf_imported": "Sorunlar BCF'ten içe aktarıldı",
+        "bcf_exported": "Sorunlar BCF olarak dışa aktarıldı",
+        "exported": "Sorunlar dışa aktarıldı",
+        "deleted": "Sorun silindi",
+        "photo_added": "Soruna fotoğraf eklendi",
+        "photo_removed": "Sorundan fotoğraf kaldırıldı"
       },
       "workflow_template": {
         "created": "İş akışı şablonu eklendi",
@@ -88,7 +108,10 @@
         "cancelled": "İnceleme iptal edildi",
         "reassigned": "İnceleme atananları değişti",
         "file_copied": "Onaylı dosya kopyalandı",
-        "files_returned": "İnceleme dosyaları iade edildi"
+        "files_returned": "İnceleme dosyaları iade edildi",
+        "returned_step": "İnceleme önceki adıma geri gönderildi",
+        "files_added": "İncelemeye dosya eklendi",
+        "files_removed": "İncelemeden dosya çıkarıldı"
       },
       "role": {
         "created": "Rol eklendi",
@@ -107,14 +130,25 @@
         "created": "İşaretleme eklendi",
         "updated": "İşaretleme güncellendi",
         "deleted": "İşaretleme silindi",
-        "published": "İşaretleme yayınlandı"
+        "published": "İşaretleme yayınlandı",
+        "released": "İşaret yayımlandı"
       },
       "report": {
         "created": "Rapor paneli oluşturuldu",
         "updated": "Rapor paneli güncellendi",
         "deleted": "Rapor paneli silindi",
         "restored": "Rapor paneli sürümü geri yüklendi",
-        "generated": "Rapor paneli yapay zekâyla üretildi"
+        "generated": "Rapor paneli yapay zekâyla üretildi",
+        "exported": "Rapor dışa aktarıldı",
+        "viewed": "Pano görüntülendi",
+        "snapshot": "Pano görüntüsü alındı",
+        "repaired": "Pano onarıldı",
+        "schedule_created": "Rapor zamanlaması oluşturuldu",
+        "schedule_changed": "Rapor zamanlaması değiştirildi",
+        "schedule_deleted": "Rapor zamanlaması silindi",
+        "schedule_opted_out": "Zamanlanmış rapordan çıkıldı",
+        "schedule_opted_in": "Zamanlanmış rapora yeniden abone olundu",
+        "schedule_sent": "Zamanlanmış rapor gönderildi"
       },
       "work": {
         "created": "İş oluşturuldu",
@@ -124,7 +158,15 @@
         "submitted": "İş onaya gönderildi",
         "responded": "İşe cevap verildi",
         "cancelled": "İş iptal edildi",
-        "minutes_saved": "Toplantı tutanağı kaydedildi"
+        "minutes_saved": "Toplantı tutanağı kaydedildi",
+        "deleted": "İş kaydı silindi",
+        "mailed": "İş kaydı e-posta ile gönderildi",
+        "letter_updated": "Yazı güncellendi",
+        "people_changed": "İş kaydının kişileri değiştirildi",
+        "revised": "İş kaydı revize edildi",
+        "archived": "İş kaydı arşivlendi",
+        "reopened": "İş kaydı yeniden açıldı",
+        "minutes_published": "Toplantı tutanağı yayımlandı"
       },
       "work_type": {
         "created": "İş tipi eklendi",
@@ -144,7 +186,70 @@
         "deleted": "İş programı silindi",
         "link_added": "Faaliyete bağlantı eklendi",
         "link_removed": "Faaliyetten bağlantı kaldırıldı",
-        "summary": "İş programı özeti alındı"
+        "summary": "İş programı özeti alındı",
+        "created": "İş programı oluşturuldu",
+        "version_created": "İş programı versiyonu oluşturuldu",
+        "calculated": "İş programı hesaplandı",
+        "settings_saved": "İş programı ayarları kaydedildi",
+        "exported": "İş programı dışa aktarıldı",
+        "checks_exported": "İş programı denetimleri dışa aktarıldı",
+        "commencement_shifted": "Başlangıç tarihi kaydırıldı",
+        "activity_created": "Faaliyet eklendi",
+        "activity_updated": "Faaliyet güncellendi",
+        "activity_deleted": "Faaliyet silindi",
+        "activity_codes_saved": "Faaliyet kodları kaydedildi",
+        "dependency_added": "Bağımlılık eklendi",
+        "dependency_removed": "Bağımlılık kaldırıldı",
+        "link_rule_added": "Bağlantı kuralı eklendi",
+        "link_rule_updated": "Bağlantı kuralı güncellendi",
+        "link_rule_removed": "Bağlantı kuralı kaldırıldı",
+        "link_rules_applied": "Bağlantı kuralları uygulandı",
+        "link_rules_reapplied": "Bağlantı kuralları yeniden uygulandı",
+        "print_template_created": "Yazdırma şablonu oluşturuldu",
+        "print_template_updated": "Yazdırma şablonu güncellendi",
+        "print_template_deleted": "Yazdırma şablonu silindi",
+        "delay_created": "Gecikme kaydedildi",
+        "delay_updated": "Gecikme güncellendi",
+        "delay_deleted": "Gecikme silindi",
+        "report_created": "İş programı raporu oluşturuldu",
+        "report_updated": "İş programı raporu güncellendi",
+        "report_deleted": "İş programı raporu silindi",
+        "report_issued": "İş programı raporu yayımlandı",
+        "report_reopened": "İş programı raporu yeniden açıldı",
+        "report_exported": "İş programı raporu dışa aktarıldı",
+        "report_narrative_ai": "Rapor anlatımı yapay zekâ ile yazıldı",
+        "locations_saved": "Konumlar kaydedildi",
+        "locations_deleted": "Konumlar silindi",
+        "locations_imported": "Konumlar içe aktarıldı",
+        "duration_basis_saved": "Süre dayanağı kaydedildi",
+        "duration_basis_imported": "Süre dayanağı içe aktarıldı",
+        "progress_added": "İlerleme kaydedildi",
+        "progress_deleted": "İlerleme silindi",
+        "progress_rolled_up": "İlerleme üst düzeye toplandı",
+        "progress_imported": "İlerleme içe aktarıldı",
+        "progress_import_deleted": "İlerleme içe aktarımı silindi",
+        "progress_synced": "İlerleme formlardan eşitlendi",
+        "resource_created": "Kaynak eklendi",
+        "resource_updated": "Kaynak güncellendi",
+        "resource_deleted": "Kaynak silindi",
+        "assignments_saved": "Kaynak atamaları kaydedildi",
+        "translations_saved": "Çeviriler kaydedildi",
+        "translations_imported": "Çeviriler içe aktarıldı",
+        "translations_ai": "İş programı yapay zekâ ile çevrildi",
+        "code_type_created": "Kod türü eklendi",
+        "code_type_updated": "Kod türü güncellendi",
+        "code_type_deleted": "Kod türü silindi",
+        "code_value_created": "Kod değeri eklendi",
+        "code_value_updated": "Kod değeri güncellendi",
+        "code_value_deleted": "Kod değeri silindi",
+        "payment_item_created": "Hakediş kalemi eklendi",
+        "payment_item_updated": "Hakediş kalemi güncellendi",
+        "payment_item_deleted": "Hakediş kalemi silindi",
+        "payment_item_mapped": "Hakediş kalemi faaliyetlerle eşlendi",
+        "payment_items_imported": "Hakediş kalemleri içe aktarıldı",
+        "payment_items_from_codes": "Hakediş kalemleri faaliyet kodlarından oluşturuldu",
+        "payment_cashflow_exported": "Hakediş nakit akışı dışa aktarıldı",
+        "payment_traceability_exported": "Hakediş izlenebilirliği dışa aktarıldı"
       },
       "model_set": {
         "created": "Model seti eklendi",
@@ -175,13 +280,27 @@
         "closed": "Form kapatıldı",
         "deleted": "Form silindi",
         "pdf": "Form PDF'i alındı",
-        "attachment_added": "Forma ek eklendi"
+        "attachment_added": "Forma ek eklendi",
+        "scheduled": "Form zamanlandı",
+        "progress_synced": "Form ilerlemesi iş programına işlendi",
+        "progress_failed": "Form ilerlemesi iş programına işlenemedi",
+        "assigned": "Form atandı",
+        "template_schedule": "Form şablonunun zamanlaması değiştirildi",
+        "template_progress": "Form şablonunun ilerleme ayarları değiştirildi",
+        "viewed": "Form görüntülendi",
+        "attachment_downloaded": "Form eki indirildi",
+        "step_values": "Form adımı değerleri değiştirildi",
+        "pdf_bulk": "Form PDF'leri toplu alındı",
+        "approval_revoked": "Form onayı geri alındı",
+        "weather_settings": "Formların hava durumu ayarları değiştirildi"
       },
       "form_template": {
         "created": "Form şablonu eklendi",
         "updated": "Form şablonu güncellendi",
         "archived": "Form şablonu arşivlendi",
-        "merged": "Form şablonları birleştirildi"
+        "merged": "Form şablonları birleştirildi",
+        "flow_saved": "Form şablonunun akışı kaydedildi",
+        "flow_removed": "Form şablonunun akışı kaldırıldı"
       },
       "location": {
         "created": "Konum eklendi",
@@ -199,7 +318,19 @@
       "ai": {
         "ask": "Sor asistanı kullanıldı",
         "clash_summary": "Çakışma özeti (yapay zekâ)",
-        "form_template_generated": "Form şablonu yapay zekâyla üretildi"
+        "form_template_generated": "Form şablonu yapay zekâyla üretildi",
+        "compare_summary": "Belge karşılaştırmasının yapay zekâ özeti alındı",
+        "model_query": "Model hakkında yapay zekâya soru soruldu",
+        "provider_created": "Yapay zekâ sağlayıcısı eklendi",
+        "provider_updated": "Yapay zekâ sağlayıcısı değiştirildi",
+        "provider_deleted": "Yapay zekâ sağlayıcısı silindi",
+        "provider_tested": "Yapay zekâ sağlayıcısı denendi",
+        "personal_credential_updated": "Kişisel yapay zekâ anahtarı değiştirildi",
+        "personal_credential_tested": "Kişisel yapay zekâ anahtarı denendi",
+        "param_change_plan": "Parametre değişikliği için yapay zekâ planı hazırlandı",
+        "poz_suggest": "Yapay zekâ poz önerileri alındı",
+        "form_fields_named": "Yapay zekâ form alanlarını adlandırdı",
+        "form_flow_generated": "Yapay zekâ form akışı oluşturdu"
       },
       "cde": {
         "settings_updated": "CDE ayarları değişti",
@@ -225,7 +356,10 @@
       "sheet": {
         "updated": "Pafta bilgileri düzenlendi",
         "settings_updated": "Pafta ayarları değişti",
-        "rescanned": "Paftalar yeniden okundu"
+        "rescanned": "Paftalar yeniden okundu",
+        "confirmed": "Pafta onaylandı",
+        "merge_requested": "Pafta birleştirme istendi",
+        "merge_downloaded": "Birleştirilmiş paftalar indirildi"
       },
       "sheet_set": {
         "created": "Pafta seti oluşturuldu",
@@ -293,13 +427,16 @@
         "anonymised": "Kullanıcı silindi ve takma adlandırıldı",
         "email_changed": "E-posta adresi düzeltildi",
         "data_exported": "Kişisel veri dışa aktarımı hazırlandı",
-        "data_export_downloaded": "Kişisel veri dışa aktarımı indirildi"
+        "data_export_downloaded": "Kişisel veri dışa aktarımı indirildi",
+        "profile_updated": "Profil güncellendi"
       },
       "privacy": {
         "kill_switch_on": "Tüm dış bağlantılar kapatıldı",
         "kill_switch_off": "Dış bağlantılar yeniden açıldı",
         "connection_updated": "Dış bağlantı değişti",
-        "disposals_exported": "İmha kaydı dışa aktarıldı"
+        "disposals_exported": "İmha kaydı dışa aktarıldı",
+        "notice_accepted": "Gizlilik bildirimi kabul edildi",
+        "notice_updated": "Gizlilik bildirimi değiştirildi"
       },
       "security": {
         "alert_raised": "Güvenlik uyarısı verildi",
@@ -313,7 +450,9 @@
         "office_updated": "Ofis ayarları değişti",
         "office_tested": "Ofis bağlantısı denendi",
         "sheets_ocr_updated": "Pafta metin tanıma ayarları değişti",
-        "offline_updated": "Çevrimdışı mod değişti"
+        "offline_updated": "Çevrimdışı mod değişti",
+        "ai_updated": "Yapay zekâ ayarları değiştirildi",
+        "ask_updated": "Sor ayarları değiştirildi"
       },
       "oauth": {
         "authorize": "OAuth yetkilendirmesi istendi",
@@ -321,12 +460,16 @@
         "consent_denied": "OAuth erişimi reddedildi",
         "revoked": "OAuth erişimi geri alındı",
         "client_created": "OAuth uygulaması eklendi",
+        "client_registered": "OAuth uygulaması kendini kaydetti (MCP)",
         "client_deleted": "OAuth uygulaması kaldırıldı",
         "client_secret_rotated": "OAuth uygulama sırrı yenilendi",
         "code_reused": "OAuth kodu yeniden kullanıldı",
         "refresh_reused": "OAuth yenileme anahtarı yeniden kullanıldı",
         "token_issued": "OAuth anahtarı verildi",
-        "token_refreshed": "OAuth anahtarı yenilendi"
+        "token_refreshed": "OAuth anahtarı yenilendi",
+        "register_failed": "OAuth uygulaması kaydı başarısız oldu",
+        "token_failed": "OAuth erişim anahtarı isteği başarısız oldu",
+        "revoke_failed": "OAuth iptali başarısız oldu"
       },
       "license": {
         "installed": "Lisans yüklendi",
@@ -351,10 +494,228 @@
         "deleted": "Otomatik inceleme kuralı silindi"
       },
       "share": {
-        "refused": "Paylaşım bağlantısı güvenlik sınıfı nedeniyle verilmedi"
+        "refused": "Paylaşım bağlantısı güvenlik sınıfı nedeniyle verilmedi",
+        "settings_updated": "Paylaşım ayarları değiştirildi",
+        "created": "Paylaşım bağlantısı oluşturuldu",
+        "revoked": "Paylaşım bağlantısı iptal edildi",
+        "opened": "Paylaşım bağlantısı açıldı",
+        "downloaded": "Paylaşım bağlantısından indirildi",
+        "viewed": "Paylaşım bağlantısından tarayıcıda görüntülendi"
       },
       "documents": {
         "exported": "Doküman listesi Excel'e aktarıldı"
+      },
+      "capacity": {
+        "run": "Kapasite testi çalıştırıldı"
+      },
+      "jobs": {
+        "failed_retried": "Başarısız arka plan işleri yeniden denendi",
+        "failed_cleared": "Başarısız arka plan işleri temizlendi"
+      },
+      "company": {
+        "created": "Firma eklendi",
+        "updated": "Firma güncellendi"
+      },
+      "asset": {
+        "created": "Varlık eklendi",
+        "updated": "Varlık güncellendi",
+        "deleted": "Varlık silindi",
+        "exported": "Varlıklar dışa aktarıldı"
+      },
+      "bridge": {
+        "created": "Projeler arası köprü oluşturuldu",
+        "revoked": "Projeler arası köprü iptal edildi"
+      },
+      "model_markup": {
+        "created": "Model işareti oluşturuldu",
+        "closed": "Model işareti kapatıldı",
+        "reopened": "Model işareti yeniden açıldı",
+        "updated": "Model işareti güncellendi",
+        "deleted": "Model işareti silindi",
+        "commented": "Model işaretine yorum eklendi",
+        "carried_over": "Model işareti yeni versiyona taşındı",
+        "issue_created": "Model işaretinden sorun oluşturuldu"
+      },
+      "photo": {
+        "tags_changed": "Fotoğraf etiketleri değiştirildi"
+      },
+      "viewer_view": {
+        "created": "Kayıtlı görünüm oluşturuldu",
+        "updated": "Kayıtlı görünüm güncellendi",
+        "deleted": "Kayıtlı görünüm silindi"
+      },
+      "viewer_selection_set": {
+        "created": "Seçim kümesi oluşturuldu",
+        "updated": "Seçim kümesi güncellendi",
+        "deleted": "Seçim kümesi silindi"
+      },
+      "dev": {
+        "tool": "Geliştirici aracı kullanıldı"
+      },
+      "feedback": {
+        "created": "Geri bildirim gönderildi",
+        "exported": "Geri bildirimler dışa aktarıldı",
+        "updated": "Geri bildirim güncellendi",
+        "deleted": "Geri bildirim silindi"
+      },
+      "admin": {
+        "smtp": {
+          "updated": "Posta sunucusu ayarları değiştirildi",
+          "tested": "Posta sunucusu denendi"
+        }
+      },
+      "saved_search": {
+        "shared": "Kayıtlı arama paylaşıldı"
+      },
+      "search": {
+        "ocr_backfill": "Mevcut dosyalar için metin tanıma başlatıldı"
+      },
+      "odata": {
+        "read": "OData ile veri okundu"
+      },
+      "opencde": {
+        "upload_refused": "OpenCDE yüklemesi reddedildi (doğrulama)",
+        "upload_prepared": "OpenCDE yüklemesi hazırlandı",
+        "documents_selected": "OpenCDE ile belgeler seçildi",
+        "upload_cancelled": "OpenCDE yüklemesi iptal edildi",
+        "select_cancelled": "OpenCDE seçimi iptal edildi",
+        "upload_started": "OpenCDE yüklemesi başlatıldı",
+        "select_started": "OpenCDE seçimi başlatıldı",
+        "upload_instructions": "OpenCDE yükleme talimatları istendi",
+        "selection_read": "OpenCDE seçimi okundu",
+        "upload_completed": "OpenCDE yüklemesi tamamlandı"
+      },
+      "project_template": {
+        "created": "Proje şablonu oluşturuldu",
+        "updated": "Proje şablonu güncellendi",
+        "deleted": "Proje şablonu silindi"
+      },
+      "updates": {
+        "enabled": "Güncelleme denetimi açıldı",
+        "disabled": "Güncelleme denetimi kapatıldı"
+      },
+      "works": {
+        "exported": "İş kayıtları dışa aktarıldı"
+      },
+      "ai_task": {
+        "created": "Yapay zekâ görevi oluşturuldu",
+        "cancelled": "Yapay zekâ görevi iptal edildi",
+        "failed": "Yapay zekâ görevi başarısız oldu",
+        "claimed": "Yapay zekâ görevi üstlenildi",
+        "rejected": "Yapay zekâ görevi reddedildi",
+        "completed": "Yapay zekâ görevi tamamlandı"
+      },
+      "autodesk": {
+        "push_skipped": "ACC'ye gönderilmedi (güvenlik sınıfı)",
+        "settings_updated": "Autodesk ayarları değiştirildi",
+        "settings_cleared": "Autodesk ayarları kaldırıldı",
+        "settings_tested": "Autodesk bağlantısı denendi",
+        "reconnect_started": "Autodesk yeniden bağlantısı başlatıldı",
+        "connected_from_setup": "Autodesk kurulumdan bağlandı",
+        "outbound_enabled": "Autodesk'e dosya gönderimi açıldı",
+        "outbound_disabled": "Autodesk'e dosya gönderimi kapatıldı",
+        "mirror_saved": "Autodesk yansıtma ayarları kaydedildi",
+        "two_way_updated": "Autodesk çift yönlü eşitleme ayarları değiştirildi",
+        "mapping_saved": "Autodesk klasör eşlemesi kaydedildi",
+        "mapping_removed": "Autodesk klasör eşlemesi kaldırıldı",
+        "conflict_resolved": "Autodesk eşitleme çakışması çözüldü"
+      },
+      "office": {
+        "session_started": "Office düzenleme oturumu başlatıldı",
+        "lock_cleared": "Office düzenleme kilidi kaldırıldı"
+      },
+      "param_change": {
+        "settings_updated": "Parametre değişikliği ayarları değiştirildi",
+        "created": "Parametre değişikliği oluşturuldu",
+        "updated": "Parametre değişikliği güncellendi",
+        "submitted": "Parametre değişikliği onaya gönderildi",
+        "pending": "Parametre değişikliği onay bekliyor",
+        "approved": "Parametre değişikliği onaylandı",
+        "rejected": "Parametre değişikliği reddedildi",
+        "cancelled": "Parametre değişikliği iptal edildi",
+        "rebased": "Parametre değişikliği en son model versiyonuna uyarlandı",
+        "authoring": "Parametre değişikliği yazım aracına verildi",
+        "apply_started": "Parametre değişikliğinin uygulanması başladı",
+        "applied": "Parametre değişikliği uygulandı",
+        "apply_failed": "Parametre değişikliği uygulanamadı",
+        "apply_verified": "Parametre değişikliğinin uygulanması doğrulandı",
+        "verify": "Parametre değişikliği denetimi başlatıldı",
+        "verified": "Parametre değişikliği doğrulandı",
+        "values_lost": "Parametre değerleri yeni model versiyonunda kayboldu",
+        "values_restored": "Parametre değerleri geri yüklendi"
+      },
+      "contract": {
+        "created": "Sözleşme oluşturuldu",
+        "updated": "Sözleşme güncellendi",
+        "deleted": "Sözleşme silindi",
+        "forecast_updated": "Sözleşme tahmini güncellendi",
+        "item_created": "Sözleşme pozu eklendi",
+        "item_updated": "Sözleşme pozu güncellendi",
+        "item_deleted": "Sözleşme pozu silindi",
+        "items_imported_5d": "Sözleşme pozları 5B modelden içe aktarıldı",
+        "variation_created": "Zeyilname / değişiklik oluşturuldu",
+        "variation_approved": "Zeyilname / değişiklik onaylandı",
+        "variation_rejected": "Zeyilname / değişiklik reddedildi",
+        "variation_linked": "Zeyilname / değişiklik bağlandı",
+        "payment_created": "Hakediş oluşturuldu",
+        "payment_updated": "Hakediş güncellendi",
+        "payment_filled_from_quantities": "Hakediş onaylı metrajdan dolduruldu",
+        "payment_submitted": "Hakediş onaya gönderildi",
+        "payment_approved": "Hakediş onaylandı",
+        "payment_rejected": "Hakediş reddedildi",
+        "payment_answered": "Hakediş yanıtlandı",
+        "payment_revised": "Hakediş revize edildi",
+        "quantity_bindings_updated": "Metraj bağları değiştirildi"
+      },
+      "cost": {
+        "item_added": "Maliyet kalemi eklendi",
+        "item_updated": "Maliyet kalemi güncellendi",
+        "item_removed": "Maliyet kalemi kaldırıldı",
+        "items_imported": "Maliyet kalemleri içe aktarıldı",
+        "rule_added": "Maliyet kuralı eklendi",
+        "rule_updated": "Maliyet kuralı güncellendi",
+        "rule_removed": "Maliyet kuralı kaldırıldı",
+        "poz_suggestions_accepted": "Önerilen pozlar kabul edildi",
+        "poz_mapping_removed": "Poz eşlemesi kaldırıldı"
+      },
+      "quantity": {
+        "approved": "Metraj onaylandı",
+        "approval_revoked": "Metraj onayı geri alındı"
+      },
+      "takeoff": {
+        "type_added": "Metraj türü eklendi",
+        "type_updated": "Metraj türü güncellendi",
+        "type_removed": "Metraj türü kaldırıldı",
+        "package_added": "Metraj paketi eklendi",
+        "package_updated": "Metraj paketi güncellendi",
+        "package_removed": "Metraj paketi kaldırıldı",
+        "package_refreshed": "Metraj paketi yenilendi",
+        "model_line_added": "Metraja model satırı eklendi",
+        "model_line_updated": "Metraj model satırı güncellendi",
+        "model_line_removed": "Metrajdan model satırı kaldırıldı",
+        "scale_set": "Çizim ölçeği belirlendi",
+        "scale_removed": "Çizim ölçeği kaldırıldı",
+        "item_added": "Ölçüm eklendi",
+        "item_removed": "Ölçüm kaldırıldı"
+      },
+      "form_pdf": {
+        "analysed": "Form PDF'i çözümlendi"
+      },
+      "delegation": {
+        "created": "Onay vekâleti oluşturuldu",
+        "ended": "Onay vekâleti sona erdi"
+      },
+      "notify": {
+        "prefs_changed": "Bildirim tercihleri değiştirildi",
+        "channel_created": "Bildirim kanalı eklendi",
+        "channel_changed": "Bildirim kanalı değiştirildi",
+        "channel_deleted": "Bildirim kanalı silindi",
+        "channel_tested": "Bildirim kanalı denendi",
+        "rule_created": "Bildirim kuralı eklendi",
+        "rule_changed": "Bildirim kuralı değiştirildi",
+        "rule_deleted": "Bildirim kuralı silindi",
+        "template_saved": "Bildirim şablonu kaydedildi",
+        "template_reset": "Bildirim şablonu sıfırlandı"
       }
     },
     "columns": {

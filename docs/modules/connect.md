@@ -27,7 +27,7 @@ Feature documents: [Forma Sync](../features/FORMA_SYNC.md).
 |---|---|
 | Repository | [sitekeephq/sitekeep-connect](https://github.com/sitekeephq/sitekeep-connect) (private); local clone `~/Desktop/7dimensions/sitekeep-connect` |
 | Package | `@sitekeephq/sitekeep-ee-connect` (GitHub Packages) |
-| Version in this repository | `0.13.1` (`apps/server/package.json`, `apps/web/package.json`) |
+| Version in this repository | `0.15.0` (`apps/server/package.json`, `apps/web/package.json`) |
 | SDK used | `@sitekeephq/sitekeep-sdk` `>=0.23.0 <1.0.0` (0.7.0: wizard step, retryable jobs, `cdeStateOf`, `issueComments`) |
 | ID | `connect` (`SITEKEEP_MODULES`) |
 
@@ -137,6 +137,8 @@ End-to-end test with the real program: `e2e/specs/revit-model.spec.ts` (`RVT_SAM
 | Privacy Centre: `autodesk-push` (SiteKeep → ACC) | `registerPrivacyConnection` (0.7.0) |
 | New-project wizard: Connect to ACC / Forma | `ServerModule.projectSetup`, `WebModule.projectSetupSteps` (SDK 0.23.0) |
 | Two-way jobs | `register(kind, handler, { lane, retryable: true })` (SDK 0.23.0) |
+| Immediate push of new versions | `onVersionAdded` (SDK 0.39.0, Connect 0.16.0): an outbound-only mapping scan about 15 s later, coalesced per connection |
+| Security classes | `tree.fileClass(file).restrictOutbound` before every ACC push (skipped, `security_class` conflict, audit `autodesk.push_skipped`); WOPI: `hideFromOthers` → 404, `restrictDownload` → `DisableExport` / `DisablePrint` (Connect 0.16.0) |
 
 ## Tests
 

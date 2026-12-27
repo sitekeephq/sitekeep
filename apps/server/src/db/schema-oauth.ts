@@ -11,7 +11,10 @@ import { users } from "./schema.js";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
-/** Applications registered by a system administrator (Yönetim → OAuth Uygulamaları). */
+/**
+ * Applications registered by a system administrator (Yönetim → OAuth Uygulamaları), or by the client
+ * itself through dynamic client registration (RFC 7591; public MCP clients such as Claude, `dynamic`).
+ */
 export const oauthClients = pgTable("oauth_clients", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   /** Public identifier the application sends as client_id. */
@@ -27,6 +30,10 @@ export const oauthClients = pgTable("oauth_clients", {
   /** Scopes the client may ask for. */
   scopes: text("scopes").array().$type<OAuthScope[]>().notNull(),
   enabled: boolean("enabled").notNull().default(true),
+  /** Registered by the client itself (POST /oauth2/register), not by an administrator. */
+  dynamic: boolean("dynamic").notNull().default(false),
+  /** Present on every install (AEC Pilot, migration 0089): an administrator may disable it, not edit or delete it. */
+  builtin: boolean("builtin").notNull().default(false),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
@@ -67,6 +74,8 @@ export const oauthCodes = pgTable(
     scopes: text("scopes").array().$type<OAuthScope[]>().notNull(),
     codeChallenge: text("code_challenge"),
     codeChallengeMethod: text("code_challenge_method").$type<"S256">(),
+    /** RFC 8707 resource the tokens are for (the MCP endpoint or the whole server); null = not asked. */
+    resource: text("resource"),
     /** Token family the exchange creates; a reused code revokes it. */
     familyId: uuid("family_id").notNull(),
     createdAt: ts("created_at").notNull().defaultNow(),
@@ -93,6 +102,8 @@ export const oauthRefreshTokens = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     scopes: text("scopes").array().$type<OAuthScope[]>().notNull(),
+    /** RFC 8707 resource of the grant; refreshed access tokens stay bound to it. */
+    resource: text("resource"),
     createdAt: ts("created_at").notNull().defaultNow(),
     expiresAt: ts("expires_at").notNull(),
     /** Rotated (exchanged for a new token). */

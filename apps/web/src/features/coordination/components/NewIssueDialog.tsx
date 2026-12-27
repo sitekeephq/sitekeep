@@ -15,6 +15,7 @@ import { FilePickerDialog } from "../../works/components/WorkDialogs";
 import { LocationSelect } from "../../../shared/ui/LocationSelect";
 import { FieldLabel, hintId } from "../../../shared/ui/FieldLabel";
 import { AssignedParty, CustomFieldInputs, PhotoButton, WatcherPicker, type CustomValues } from "./IssueFields";
+import { DateInput } from "../../../shared/ui/DateInput";
 
 /** Issue type values as stored on the issue (Turkish, like existing data); labels: `newIssue.types.<key>`. */
 export const ISSUE_TYPES: { value: string; key: "coordination" | "design" | "site" | "quality" | "ohs" | "other" }[] = [
@@ -186,7 +187,7 @@ export function NewIssueDialog({
           </div>
           <div style={{ flex: "1 1 160px", minWidth: 0 }}>
             <FieldLabel htmlFor="new-issue-due" text={t("common:fields.dueDate")} hint={t("issues.hints.due")} />
-            <input id="new-issue-due" aria-describedby={hintId("new-issue-due")} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <DateInput id="new-issue-due" aria-describedby={hintId("new-issue-due")} value={dueDate} onChange={(v) => setDueDate(v)} />
           </div>
         </div>
         <AssignedParty companies={companies} roles={roles} companyId={companyId} roleId={roleId} onCompany={setCompanyId} onRole={setRoleId} />

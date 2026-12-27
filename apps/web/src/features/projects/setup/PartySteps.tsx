@@ -7,6 +7,7 @@ import { useLabel } from "../../../i18n";
 import { NEW_COMPANY, templateTaskTeams, type SetupPerson } from "./draft";
 import type { StepProps } from "./ProjectSetupWizard";
 import { PeopleImport } from "./PeopleImport";
+import { useAuth } from "../../../app/context/auth";
 
 /** "Client technical unit" → "client-technical-unit" (unique among `taken`). */
 function partyKey(label: string, taken: ReadonlySet<string>): string {
@@ -27,6 +28,8 @@ function partyKey(label: string, taken: ReadonlySet<string>): string {
 export function PartiesStep({ draft, update, base, template, companies, setCompanies }: StepProps) {
   const { t } = useTranslation(["projects", "common"]);
   const label = useLabel();
+  // Adding a company to the directory is a system administrator's: a project creator picks among the companies they see.
+  const mayAddCompany = !!useAuth().user?.isAdmin;
   const [newCompany, setNewCompany] = useState<Record<string, { name: string; code: string }>>({});
   const [party, setParty] = useState<{ label: string; party: Party; code: string }>({ label: "", party: "other", code: "" });
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +125,7 @@ export function PartiesStep({ draft, update, base, template, companies, setCompa
                         {c.name}
                       </option>
                     ))}
-                    <option value={NEW_COMPANY}>{t("wizard.companies.options.newCompany")}</option>
+                    {mayAddCompany && <option value={NEW_COMPANY}>{t("wizard.companies.options.newCompany")}</option>}
                   </select>
                   {companyId === NEW_COMPANY && (
                     <div className="row wrap setup-inline-form">

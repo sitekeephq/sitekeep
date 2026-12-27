@@ -64,6 +64,8 @@ export { canDownloadFile, fileVisibleTo, loadFile, requireDownload } from "../mo
 /** Security classes (ISO 19650-5, #279): modules check them before content leaves through their connections. */
 export { aiBlockedText, classAllows, logClassAccess, requireClassAllows, viaOutsideConnection } from "../core/security/security-classes.js";
 export { addVersion, afterVersionAdded, newVersionBlocker } from "../files/new-version.js";
+/** SDK 0.39.0: modules learn about every stored version (uploads, OpenCDE, review copies …) right after it is committed. */
+export { onVersionAdded, type VersionAddedEvent, type VersionAddedListener } from "../files/version-events.js";
 
 // Workflow engine and notifications
 export { assigneeMatches, combineStepOutcomes, finalOutcome, isAssignee, isStepComplete, stepDueDate, type StepSubmission } from "../workflow/engine.js";
@@ -144,7 +146,7 @@ export { viewerStateFields } from "../bcf/viewpoint-schema.js";
 export { wasmDir, type JobKindOptions, type JobLane, type JobQueue, type JobRow } from "../jobs/queue.js";
 
 // Model formats a module converts to IFC (ServerModule.modelFormats)
-export type { IndexedElement, ModelFormat, ModelSourceInfo } from "../files/model-formats.js";
+export type { IndexedElement, ModelFormat, ModelSourceInfo, ModelViewsInfo } from "../files/model-formats.js";
 export type { ParamWorkerItem, ParamWorkerOutcome } from "../jobs/param-change-worker.js";
 // Texts stored with job results, shown in the reader's language (SDK 0.29.0, #289)
 export { renderStoredText, storableJobError, storedText, type StoredTextParams } from "../jobs/job-text.js";
@@ -200,6 +202,9 @@ export { isExternalUrl } from "../ai/hosts.js";
 export { adminSettingsDto } from "../admin/settings.js";
 export { AnswerProvider, CANDIDATE_INVALID, CaptureProvider, MeteredProvider, PROMPT_CAPTURED, overrideProvider, withProvider } from "../ai/override.js";
 export { bridgedCall, bridgedRaw, type RawCall } from "../core/platform/inprocess.js";
+// Hosted MCP endpoint and OAuth (SDK 0.36.0): API tokens and OAuth tokens with mcp:read / mcp:write, 401/403 challenges
+// with resource_metadata; OAuth calls go in-process through deps.askBridge.openMcp().
+export { mcpAuthorize, type McpAuthorization } from "../oauth/mcp-auth.js";
 export { decryptSecret, encryptSecret } from "../core/platform/secrets.js";
 export { OutboundBlockedError } from "../privacy/outbound.js";
 // Privacy Centre: a module declares each outbound connection it makes (listed with its own on/off

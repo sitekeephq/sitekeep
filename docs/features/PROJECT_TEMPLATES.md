@@ -184,8 +184,8 @@ it could not apply.
 | GET | `/api/v1/templates?language=` | Built-in templates: id, name, description, `language`, `family`, `parts`, slots, dimensions, counts |
 | GET | `/api/v1/templates/:id?language=` | The template JSON, per-language values resolved |
 | POST | `/api/v1/templates/preview` | `{ templateId \| template, code?, slotCompanies, slotCodes, dimensions, language?, setup? }` → errors, warnings, counts, folder tree, `parts` |
-| POST | `/api/v1/projects/setup/preview` | The set-up wizard's dry run (system administrators): the preview plus the project code and the people's accounts ([wizard](PROJECT_SETUP_WIZARD.md#server)) |
-| POST | `/api/v1/projects/from-template` | The same plus `code`, `name`, `description`, and the wizard's `setup`, `details`, `people` (system administrators) → the project, `warnings`, `counts`, `parts`, `people` |
+| POST | `/api/v1/projects/setup/preview` | The set-up wizard's dry run (system administrators, [project creators](PROJECT_CREATORS.md)): the preview plus the project code and the people's accounts ([wizard](PROJECT_SETUP_WIZARD.md#server)) |
+| POST | `/api/v1/projects/from-template` | The same plus `code`, `name`, `description`, and the wizard's `setup`, `details`, `people` (system administrators, project creators) → the project, `warnings`, `counts`, `parts`, `people` |
 | GET | `/api/v1/projects/:pid/export-template` | The project as a template: folders, grants by slot, naming, attributes, workflows (project-role steps as `{ projectRole }`), `roles`, `modules`, `cde` (with `containerStandard`) |
 
 ## Authoring with the generator
@@ -236,6 +236,6 @@ passes `checkProjectTemplate` and previews without errors.
 Administration → Projects (system administrators) keeps the company's own project templates next to the built-in ones.
 
 - **Save a project as a template:** pick a project you administer and give the template a name. The template is the project's structure exported in format v2: folders, naming, roles and their folder permissions, CDE settings, work types and settings. Files, records (issues, works, forms…), history and people are not part of it.
-- **Use it:** the new-project screen lists library templates (marked as company templates) for administrators; previews and slot mapping work as for the built-in ones.
-- **Copy from an existing project:** "Projeyi Kopyala" on the new-project screen creates a project from the structure of a project you administer, optionally with its members (firms and roles kept). Nothing else is copied.
+- **Use it:** the new-project screen lists library templates (marked as company templates) for system administrators and [project creators](PROJECT_CREATORS.md); previews and slot mapping work as for the built-in ones.
+- **Copy from an existing project:** "Projeyi Kopyala" on the new-project screen creates a project from the structure of a project you administer (system administrators and project creators), optionally with its members (firms and roles kept). Nothing else is copied.
 - **Archive:** an archived project is read-only (403 `project_archived` on every write except un-archiving) and leaves the project lists; nothing is deleted. Administration → Projects lists active, archived or all projects and archives / un-archives them after a confirmation. Every action is written to the audit log.

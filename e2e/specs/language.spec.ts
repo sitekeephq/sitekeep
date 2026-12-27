@@ -85,3 +85,25 @@ test("English by default, switches to Turkish from the top bar and remembers it"
     .poll(async () => (await page.evaluate(async () => (await fetch("/api/v1/me/prefs")).json())).language)
     .toBe("tr");
 });
+
+test("a first visit follows the browser's language; a choice from the menu wins over it", async ({ browser }) => {
+  const share = "/share#sitekeep_share_not-a-real-token";
+  const turkish = await browser.newContext({ locale: "tr-TR", storageState: { cookies: [], origins: [] } });
+  const tr = await turkish.newPage();
+  await tr.goto("/login");
+  await expect(tr.locator("html")).toHaveAttribute("lang", "tr");
+  await tr.goto(share);
+  await expect(tr.locator("html")).toHaveAttribute("lang", "tr");
+  await expect(tr.getByRole("button", { name: /^Dil: Türkçe$/ })).toBeVisible();
+  await tr.getByRole("button", { name: /^Dil: Türkçe$/ }).click();
+  await tr.getByRole("menuitemradio", { name: /English/ }).click();
+  await tr.reload();
+  await expect(tr.locator("html")).toHaveAttribute("lang", "en");
+  await turkish.close();
+
+  const german = await browser.newContext({ locale: "de-DE", storageState: { cookies: [], origins: [] } });
+  const de = await german.newPage();
+  await de.goto(share);
+  await expect(de.locator("html")).toHaveAttribute("lang", "en");
+  await german.close();
+});

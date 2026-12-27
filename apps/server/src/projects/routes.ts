@@ -29,6 +29,7 @@ import { projectArchivedError } from "../closeout/closed.js";
 import { assertProjectCodeFree } from "./project-templates.js";
 import { ensureDefaultProjectRoles, ensureProjectAdminsHoldAdminRole } from "../core/security/default-roles.js";
 import { gettingStartedRoutes } from "./getting-started.js";
+import { requireProjectCreator } from "../core/security/system-roles.js";
 
 /** ISO 19650 container states as top-level folders (folder names are data, written once in the creator's language). */
 const ISO_TEMPLATE: { key: "wip" | "shared" | "published" | "archived"; state: FolderState }[] = [
@@ -56,7 +57,7 @@ export async function projectRoutes(api: FastifyInstance, { db }: AppDeps) {
   });
 
   api.post("/projects", async (req) => {
-    if (!req.user!.isAdmin) throw forbidden(msg("projects:errors.createAdminOnly"));
+    requireProjectCreator(req);
     const body = z
       .object({
         code: z.string().trim().min(1).max(40),

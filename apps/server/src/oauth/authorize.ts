@@ -4,8 +4,12 @@
  * all other problems go back to the registered redirect URI with error and state.
  */
 import { normalizeOAuthScopes, parseOAuthScopes, type OAuthScope } from "@sitekeep/shared";
+import type { FastifyRequest } from "fastify";
 import type { Db } from "../db/index.js";
+import { getMcpSettings } from "../ai/settings.js";
+import { publicBaseUrl, type ResolvedOAuthOptions } from "./config.js";
 import { matchRegisteredRedirect, withParams } from "./redirect.js";
+import { checkResource, scopesForResource } from "./resource.js";
 import { findClient, PKCE_VALUE, type OAuthClientRow } from "./service.js";
 import { msg, type Msg } from "../i18n/index.js";
 
@@ -16,6 +20,15 @@ export interface AuthorizeRequest {
   state: string | null;
   codeChallenge: string | null;
   prompt: string | null;
+  /** RFC 8707 resource the tokens will be bound to (canonical form); null = not asked. */
+  resource: string | null;
+}
+
+/** What the check needs besides the database: the public origin and whether MCP write access is allowed. */
+export interface AuthorizeContext {
+  base: string;
+  /** integrations.mcp.allowWriteTokens: otherwise mcp:write is narrowed to mcp:read. */
+  allowMcpWrite: boolean;
 }
 
 export type AuthorizeCheck =
@@ -35,9 +48,14 @@ const PARAMS = [
   "code_challenge",
   "code_challenge_method",
   "prompt",
+  "resource",
 ] as const;
 
-export async function checkAuthorizeRequest(db: Db, raw: Record<string, unknown>): Promise<AuthorizeCheck> {
+export async function authorizeContext(db: Db, opts: ResolvedOAuthOptions, req: FastifyRequest): Promise<AuthorizeContext> {
+  return { base: publicBaseUrl(opts, req), allowMcpWrite: (await getMcpSettings(db)).allowWriteTokens };
+}
+
+export async function checkAuthorizeRequest(db: Db, raw: Record<string, unknown>, ctx: AuthorizeContext): Promise<AuthorizeCheck> {
   const one = (k: string) => {
     const v = raw[k];
     return typeof v === "string" ? v : undefined;
@@ -77,12 +95,20 @@ export async function checkAuthorizeRequest(db: Db, raw: Record<string, unknown>
   if (state !== null && (state.length > 2048 || /[\u0000-\u001f]/.test(state))) return back("invalid_request", "Invalid state parameter.");
   if (one("response_type") !== "code") return back("unsupported_response_type", "Only response_type=code is supported.");
 
-  const requested = normalizeOAuthScopes(parseOAuthScopes(one("scope")));
+  const target = checkResource(one("resource"), ctx.base);
+  if (!target.ok) return back("invalid_target", target.description);
+
+  let requested = normalizeOAuthScopes(parseOAuthScopes(one("scope")));
   const denied = requested.filter((s) => !client.scopes.includes(s));
-  if (denied.length) return back("invalid_scope", `Scope not allowed for this client: ${denied.join(" ")}.`);
-  // No (known) scope asked: everything the client is registered for.
-  const scopes = requested.length ? requested : normalizeOAuthScopes(client.scopes);
-  if (!scopes.length) return back("invalid_scope", "The client has no scopes.");
+  // Self-registered MCP clients may ask for what a metadata document lists (e.g. every scope of the
+  // server): they get the part they are registered for. Administrator-registered clients stay strict.
+  if (denied.length && client.dynamic) requested = requested.filter((s) => client.scopes.includes(s));
+  else if (denied.length) return back("invalid_scope", `Scope not allowed for this client: ${denied.join(" ")}.`);
+  // No (known) scope asked: everything the client is registered for. For the MCP resource only
+  // the MCP scopes, and mcp:write only while the administrator allows write access.
+  const scopes = scopesForResource(requested.length ? requested : normalizeOAuthScopes(client.scopes), target.mcp, ctx.allowMcpWrite);
+  if (!scopes.length)
+    return back("invalid_scope", target.mcp ? "The MCP resource needs the mcp:read or mcp:write scope." : "The client has no scopes.");
 
   const challenge = one("code_challenge") ?? null;
   const method = one("code_challenge_method");
@@ -97,7 +123,7 @@ export async function checkAuthorizeRequest(db: Db, raw: Record<string, unknown>
   }
 
   const prompt = one("prompt") ?? null;
-  return { ok: true, request: { client, redirectUri, scopes, state, codeChallenge: challenge, prompt } };
+  return { ok: true, request: { client, redirectUri, scopes, state, codeChallenge: challenge, prompt, resource: target.resource } };
 }
 
 /** Normalised parameters for the consent page (checked again when the user decides). */
@@ -113,5 +139,6 @@ export function consentParams(r: AuthorizeRequest): Record<string, string> {
     p.code_challenge = r.codeChallenge;
     p.code_challenge_method = "S256";
   }
+  if (r.resource) p.resource = r.resource;
   return p;
 }

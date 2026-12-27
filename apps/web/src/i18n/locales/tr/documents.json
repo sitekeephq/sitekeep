@@ -133,6 +133,10 @@
     }
   },
   "drawer": {
+    "thumbnail": {
+      "model": "{{name}} modelinin resmi",
+      "drawing": "{{name}} çiziminin resmi"
+    },
     "actions": {
       "download": "⬇ İndir (V{{version}})",
       "open": "👁 Aç",
@@ -1397,10 +1401,36 @@
       "open": "Aç",
       "from": "{{sender}}, {{project}} projesinden belgeleri sizinle paylaştı.",
       "expires": "Bu bağlantı {{date}} tarihine kadar çalışır.",
-      "password": "Parola"
+      "password": "Parola",
+      "view": "Görüntüle",
+      "viewPreparing": "Önizleme hazırlanıyor. Bir dakika sonra yeniden deneyin.",
+      "viewNone": "Bu dosyanın önizlemesi yok, lütfen indirin.",
+      "viewError": "Önizleme gösterilemedi. Lütfen dosyayı indirin.",
+      "viewPages": "İlk {{count}} sayfa gösteriliyor. Tamamı için dosyayı indirin.",
+      "retry": "Yeniden dene",
+      "viewWatermark": "Bu dosyanın güvenlik sınıfı filigran istiyor; model ve çizim görünümüne filigran eklenemez. Lütfen dosyayı indirin.",
+      "fit": "Sığdır",
+      "modelTree": "Model Ağacı",
+      "revitView": "Revit Görünümü",
+      "allElements": "Tüm Elemanlar",
+      "modelStage": {
+        "downloading": "Model indiriliyor",
+        "reading": "Model okunuyor",
+        "drawing": "Model çiziliyor",
+        "ready": "Hazır"
+      },
+      "modelSpaceOnly": "Yalnız Model Alanı",
+      "lightBackground": "Açık Arka Plan",
+      "darkBackground": "Koyu Arka Plan",
+      "drawingLoading": "Çizim yükleniyor…"
     },
     "noRecord": "— Kayda bağlama —",
-    "recordHint": "Dış gönderim bu kaydın altında görünür; alıcı bazında görüldü / indirildi bilgisi kayıtta da izlenir."
+    "recordHint": "Dış gönderim bu kaydın altında görünür; alıcı bazında görüldü / indirildi bilgisi kayıtta da izlenir.",
+    "preview": {
+      "label": "Bağlantıdaki dosyalar",
+      "preparing": "Önizleme hazırlanıyor",
+      "more": "+{{count}}"
+    }
   },
   "undo": {
     "fileDeleted": "\"{{name}}\" silindi.",

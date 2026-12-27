@@ -15,7 +15,9 @@ import { openDb, type DbHandle } from "../../src/db/index.js";
 import { auditLog, files, fileVersions, jobs, opencdeDocSessions, users } from "../../src/db/schema.js";
 import { JobQueue } from "../../src/jobs/queue.js";
 import { LocalStorage } from "../../src/core/platform/storage.js";
-import { AECPILOT_OAUTH_PRESET } from "@sitekeep/shared";
+import { AECPILOT_BUILTIN_CLIENT_ID, AECPILOT_BUILTIN_REDIRECT_URIS, AECPILOT_OAUTH_PRESET } from "@sitekeep/shared";
+import { onVersionAdded, type VersionAddedEvent } from "../../src/files/version-events.js";
+import { setKillSwitch } from "../../src/privacy/settings.js";
 
 let handle: DbHandle;
 let app: FastifyInstance;
@@ -553,7 +555,7 @@ describe("OpenCDE Documents API 1.0", () => {
   it("meets the AEC Pilot Send to CDE contract (two-part upload, cancel paths, errors)", async () => {
     const preset = await web(adminCookie).post("/admin/oauth-clients", AECPILOT_OAUTH_PRESET);
     expect(preset.status, JSON.stringify(preset.body)).toBe(200);
-    expect(preset.body.client).toMatchObject({ type: "public", scopes: ["documents"], redirectUris: ["http://127.0.0.1/aecpilot/opencde/oauth"] });
+    expect(preset.body.client).toMatchObject({ type: "public", scopes: ["documents", "read"], redirectUris: ["http://127.0.0.1/aecpilot/opencde/oauth"] });
     expect(preset.body.client.clientId).toMatch(/^cde-/);
     // OAuth: any loopback port, exact path, PKCE, scope "documents".
     const token = await oauthToken(aliceCookie, preset.body.client.clientId, "documents", "http://127.0.0.1:61234/aecpilot/opencde/oauth");
@@ -673,6 +675,360 @@ describe("OpenCDE Documents API 1.0", () => {
     const noAuth = await call("POST", `${docs}/upload-documents`, { auth: false, json: {} });
     expect(noAuth.status).toBe(401);
     expect(typeof noAuth.json().message).toBe("string");
+  });
+
+  // ---- AEC Pilot delivery: built-in client, headless upload, metadata (OPENCDE.md §3b) -----------------
+
+  it("has the built-in AEC Pilot client: listed, PKCE, any loopback port on 127.0.0.1 / localhost / [::1], fixed registration", async () => {
+    const admin = web(adminCookie);
+    const list = await admin.get("/admin/oauth-clients");
+    const builtin = list.body.clients.find((c: { clientId: string }) => c.clientId === AECPILOT_BUILTIN_CLIENT_ID);
+    expect(builtin).toMatchObject({ name: "AEC Pilot", type: "public", builtin: true, enabled: true, scopes: ["documents", "read"], redirectUris: [...AECPILOT_BUILTIN_REDIRECT_URIS] });
+    expect(list.body.clients[0].clientId).toBe(AECPILOT_BUILTIN_CLIENT_ID);
+    // Only enabled / disabled; never edited or deleted.
+    expect((await admin.patch(`/admin/oauth-clients/${builtin.id}`, { name: "Other" })).status).toBe(400);
+    expect((await admin.patch(`/admin/oauth-clients/${builtin.id}`, { scopes: ["write"] })).status).toBe(400);
+    expect((await app.inject({ method: "DELETE", url: `/api/v1/admin/oauth-clients/${builtin.id}`, headers: { cookie: adminCookie } })).statusCode).toBe(400);
+
+    for (const host of ["127.0.0.1", "localhost", "[::1]"]) {
+      const token = await oauthToken(aliceCookie, AECPILOT_BUILTIN_CLIENT_ID, "documents read", `http://${host}:${50000 + host.length}/aecpilot/opencde/oauth`);
+      expect(token).toMatch(/^sitekeep_oauth_/);
+    }
+    const q = (extra: Record<string, string>) =>
+      new URLSearchParams({ response_type: "code", client_id: AECPILOT_BUILTIN_CLIENT_ID, scope: "documents read", state: "s", ...extra });
+    // Wrong path: a page, never a redirect.
+    const wrong = await app.inject({ url: `/oauth2/authorize?${q({ redirect_uri: "http://127.0.0.1:5000/other", code_challenge: "a".repeat(43), code_challenge_method: "S256" })}`, headers: { cookie: aliceCookie } });
+    expect(wrong.statusCode).toBe(400);
+    // PKCE is required (public client): the error goes back to the loopback address.
+    const noPkce = await app.inject({ url: `/oauth2/authorize?${q({ redirect_uri: "http://127.0.0.1:5000/aecpilot/opencde/oauth" })}`, headers: { cookie: aliceCookie } });
+    expect(noPkce.statusCode).toBe(302);
+    expect(new URL(noPkce.headers.location as string).searchParams.get("error")).toBe("invalid_request");
+    // A scope it is not registered for.
+    const bad = await app.inject({ url: `/oauth2/authorize?${q({ scope: "write", redirect_uri: "http://127.0.0.1:5000/aecpilot/opencde/oauth", code_challenge: "a".repeat(43), code_challenge_method: "S256" })}`, headers: { cookie: aliceCookie } });
+    expect(new URL(bad.headers.location as string).searchParams.get("error")).toBe("invalid_scope");
+  });
+
+  it("a system administrator can disable the built-in client: authorize, refresh and its tokens stop until enabled again", async () => {
+    const admin = web(adminCookie);
+    const builtin = (await admin.get("/admin/oauth-clients")).body.clients.find((c: { clientId: string }) => c.clientId === AECPILOT_BUILTIN_CLIENT_ID);
+    const redirectUri = "http://127.0.0.1:53999/aecpilot/opencde/oauth";
+    const verifier = randomBytes(32).toString("base64url");
+    const challenge = createHash("sha256").update(verifier).digest("base64url");
+    const params = new URLSearchParams({ response_type: "code", client_id: AECPILOT_BUILTIN_CLIENT_ID, redirect_uri: redirectUri, scope: "documents read", state: "z", code_challenge: challenge, code_challenge_method: "S256" });
+    const a = await app.inject({ url: `/oauth2/authorize?${params}`, headers: { cookie: aliceCookie } });
+    let location = a.headers.location as string;
+    if (location.startsWith("/oauth/consent?"))
+      location = (await web(aliceCookie).post("/oauth/consent", { params: Object.fromEntries(new URL(location, BASE).searchParams), approve: true })).body.redirectTo;
+    const code = new URL(location).searchParams.get("code")!;
+    const form = (p: Record<string, string>) => app.inject({ method: "POST", url: "/oauth2/token", headers: { "content-type": "application/x-www-form-urlencoded" }, payload: new URLSearchParams(p).toString() });
+    const t = (await form({ grant_type: "authorization_code", code, client_id: AECPILOT_BUILTIN_CLIENT_ID, code_verifier: verifier, redirect_uri: redirectUri })).json();
+    expect(t).toMatchObject({ token_type: "Bearer", expires_in: 3600, scope: "documents read" });
+
+    expect((await admin.patch(`/admin/oauth-clients/${builtin.id}`, { enabled: false })).body.enabled).toBe(false);
+    const page = await app.inject({ url: `/oauth2/authorize?${params}`, headers: { cookie: aliceCookie } });
+    expect(page.statusCode).toBe(400);
+    expect(page.body).toContain("devre dışı");
+    const refresh = await form({ grant_type: "refresh_token", refresh_token: t.refresh_token, client_id: AECPILOT_BUILTIN_CLIENT_ID });
+    expect(refresh.json().error).toBe("invalid_client");
+    expect((await client(t.access_token, "POST", "/upload-documents", { callback: { url: CB, expires_in: 60 }, files: [{ file_name: "a.ifc", session_file_id: "1" }] })).status).toBe(401);
+
+    expect((await admin.patch(`/admin/oauth-clients/${builtin.id}`, { enabled: true })).body.enabled).toBe(true);
+    const again = await form({ grant_type: "refresh_token", refresh_token: t.refresh_token, client_id: AECPILOT_BUILTIN_CLIENT_ID });
+    expect(again.statusCode, again.body).toBe(200);
+    const actions = (await handle.db.select().from(auditLog).where(eq(auditLog.targetId, builtin.id))).map((r) => r.action);
+    expect(actions).toEqual(expect.arrayContaining(["oauth.client_disabled", "oauth.client_enabled"]));
+  });
+
+  it("a `documents read` OAuth token reads the /api/v1 lookups a headless upload needs; `documents` alone does not", async () => {
+    const token = await oauthToken(aliceCookie, AECPILOT_BUILTIN_CLIENT_ID, "documents read", "http://127.0.0.1:50001/aecpilot/opencde/oauth");
+    const get = (url: string, t = token) => app.inject({ url: `/api/v1${url}`, headers: { authorization: `Bearer ${t}` } });
+    const projects = await get("/projects");
+    expect(projects.statusCode, projects.body).toBe(200);
+    expect(projects.json().map((p: { id: string }) => p.id)).toContain(projectId);
+    const root = (await get(`/projects/${projectId}`)).json().rootFolderId as string;
+    expect((await get(`/projects/${projectId}/folders/${root}/contents`)).statusCode).toBe(200);
+    expect((await get(`/projects/${projectId}/folders/${designId}/contents`)).statusCode).toBe(200);
+    expect((await get(`/projects/${projectId}/folders/${designId}/cde/codes`)).statusCode).toBe(200);
+    expect((await get(`/projects/${projectId}/folders/${designId}/attribute-definitions`)).statusCode).toBe(200);
+    const plan = await get(`/projects/${projectId}/delivery-plan`);
+    expect(plan.statusCode, plan.body).toBe(200);
+    const naming = await app.inject({
+      method: "POST",
+      url: `/api/v1/projects/${projectId}/naming/validate`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { folderId: designId, names: ["DOCS-A-0300.ifc", "bad.ifc"] },
+    });
+    expect(naming.statusCode, naming.body).toBe(200);
+    expect(naming.json().results.map((r: { ok: boolean }) => r.ok)).toEqual([true, false]);
+    // Read only: no writes through /api/v1.
+    const write = await app.inject({ method: "POST", url: `/api/v1/projects/${projectId}/folders`, headers: { authorization: `Bearer ${token}` }, payload: { parentId: designId, name: "X" } });
+    expect(write.statusCode).toBe(403);
+    // The documents scope alone has no /api/v1 access.
+    const docsOnly = await oauthToken(aliceCookie, AECPILOT_BUILTIN_CLIENT_ID, "documents", "http://127.0.0.1:50001/aecpilot/opencde/oauth");
+    expect((await get("/projects", docsOnly)).statusCode).toBe(403);
+  });
+
+  it("refuses headless uploads it cannot accept: scope, callback, folder right, naming, required attributes, enforced codes (422 per file, user's language)", async () => {
+    const token = await oauthToken(aliceCookie, AECPILOT_BUILTIN_CLIENT_ID, "documents read", "http://127.0.0.1:50002/aecpilot/opencde/oauth");
+    const readOnly = await oauthToken(aliceCookie, AECPILOT_BUILTIN_CLIENT_ID, "read", "http://127.0.0.1:50002/aecpilot/opencde/oauth");
+    const target = { project_id: projectId, folder_id: designId };
+    const one = (file_name: string, metadata?: unknown) => [{ file_name, session_file_id: "h1", ...(metadata ? { "sitekeep:metadata": metadata } : {}) }];
+    const up = (t: string, body: unknown, headers: Record<string, string> = {}) => client(t, "POST", "/upload-documents", body, headers);
+
+    expect((await up(readOnly, { "sitekeep:target": target, files: one("DOCS-A-0400.ifc") })).status).toBe(403);
+    expect((await up(readToken, { "sitekeep:target": target, files: one("DOCS-A-0400.ifc") })).status).toBe(403);
+    // Neither a callback nor a target.
+    expect((await up(token, { files: one("DOCS-A-0400.ifc") })).status).toBe(400);
+    // A callback, if sent, follows the usual rules.
+    expect((await up(token, { "sitekeep:target": target, callback: { url: "https://evil.example.com/", expires_in: 60 }, files: one("DOCS-A-0400.ifc") })).status).toBe(400);
+    // No upload right on the folder (Alice only views Shared); an unknown folder.
+    expect((await up(token, { "sitekeep:target": { project_id: projectId, folder_id: sharedId }, files: one("DOCS-A-0400.ifc") })).status).toBe(403);
+    expect((await up(token, { "sitekeep:target": { project_id: projectId, folder_id: "bf546064-6b97-4730-a094-c21ab929c91a" }, files: one("DOCS-A-0400.ifc") })).status).toBe(404);
+
+    // Naming standard: 422 with the problems of each file, Turkish by default, English on request.
+    const files = [
+      { file_name: "model.ifc", session_file_id: "bad-name" },
+      { file_name: "DOCS-A-0401.ifc", session_file_id: "good" },
+      { file_name: "DOCS-A-0401.ifc", session_file_id: "dup" },
+    ];
+    const tr = await up(token, { "sitekeep:target": target, files });
+    expect(tr.status, JSON.stringify(tr.body)).toBe(422);
+    expect(tr.body.error).toBe("validation_failed");
+    expect(tr.body.files.map((f: { session_file_id: string }) => f.session_file_id)).toEqual(["bad-name", "dup"]);
+    expect(tr.body.files[0].problems[0]).toMatchObject({ code: "naming", message: expect.stringMatching(/İsimlendirme standardına uymuyor/) });
+    expect(tr.body.files[1].problems[0].code).toBe("duplicate_name");
+    const en = await up(token, { "sitekeep:target": target, files: files.slice(0, 1) }, { "accept-language": "en" });
+    expect(en.status).toBe(422);
+    expect(en.body.files[0].problems[0].message).toMatch(/naming standard/i);
+    // Nothing was created.
+    const sessions = await handle.db.select().from(opencdeDocSessions).where(eq(opencdeDocSessions.headless, true));
+    expect(sessions).toHaveLength(0);
+    const refused = await handle.db.select().from(auditLog).where(eq(auditLog.action, "opencde.upload_refused"));
+    expect(refused.at(-1)!.details).toMatchObject({ headless: true });
+
+    // A required attribute of the folder, and a list value it does not allow.
+    const admin = web(adminCookie);
+    const def = await admin.post(`/projects/${projectId}/attribute-definitions`, { name: "Disiplin", type: "list", options: ["Mimari", "Statik"], required: true });
+    expect(def.status, JSON.stringify(def.body)).toBe(200);
+    expect((await admin.put(`/projects/${projectId}/folders/${designId}/attribute-bindings`, { definitionIds: [def.body.id] })).status).toBe(200);
+    const missing = await up(token, { "sitekeep:target": target, files: one("DOCS-A-0402.ifc") });
+    expect(missing.status).toBe(422);
+    expect(missing.body.files[0].problems.map((p: { code: string }) => p.code)).toContain("attribute");
+    const wrongValue = await up(token, { "sitekeep:target": target, files: one("DOCS-A-0402.ifc", { attributes: { Disiplin: "Elektrik" } }) });
+    expect(wrongValue.status).toBe(422);
+
+    // ISO 19650 codes that do not fit the folder: refused when the project enforces the rules, a warning otherwise.
+    const settingsUrl = `/projects/${projectId}/cde/settings`;
+    expect((await admin.put(settingsUrl, { enforceTransitions: true })).status).toBe(200);
+    const codes = await up(token, { "sitekeep:target": target, files: one("DOCS-A-0402.ifc", { suitability: "S2", attributes: { Disiplin: "Mimari" } }) });
+    expect(codes.status, JSON.stringify(codes.body)).toBe(422);
+    expect(codes.body.files[0].problems[0]).toMatchObject({ code: "codes", message: expect.stringMatching(/S2 uygunluk kodu/) });
+    expect((await admin.put(settingsUrl, { enforceTransitions: false })).status).toBe(200);
+    const warned = await up(token, { "sitekeep:target": target, files: one("DOCS-A-0402.ifc", { suitability: "S2", attributes: { Disiplin: "Mimari" } }) });
+    expect(warned.status, JSON.stringify(warned.body)).toBe(200);
+    expect(warned.body["sitekeep:warnings"][0]).toMatchObject({ session_file_id: "h1", value: "S2", state: "wip" });
+  });
+
+  /**
+   * The AEC Pilot delivery from inside Revit / Civil 3D without a browser page, replayed as the C# client does
+   * it: discovery (extension detection) → built-in client, PKCE → token → /api/v1 lookups → headless
+   * upload-documents with metadata → sizes → parts → completion → the version carries the metadata, IFC
+   * conversion queued; then a new version of the same document, and the version-added event modules get.
+   */
+  it("meets the AEC Pilot headless delivery contract (built-in client, sitekeep:target, sitekeep:metadata)", async () => {
+    const events: VersionAddedEvent[] = [];
+    const off = onVersionAdded((e) => void events.push(e));
+    try {
+      // 1. Discovery.
+      const versions = (await app.inject({ url: "/foundation/versions" })).json();
+      expect(versions["sitekeep:extensions"]).toEqual(["headless-upload", "upload-metadata"]);
+      const docs = versions.versions.find((v: { api_id: string }) => v.api_id === "documents").api_base_url as string;
+      const auth = (await app.inject({ url: "/foundation/1.1/auth" })).json();
+
+      // 2. Authorize with PKCE on a free loopback port, consent, code → token (scope "documents read").
+      const redirectUri = "http://127.0.0.1:61876/aecpilot/opencde/oauth";
+      const verifier = randomBytes(48).toString("base64url");
+      const challenge = createHash("sha256").update(verifier).digest("base64url");
+      const authorizeUrl = new URL(auth.oauth2_auth_url);
+      authorizeUrl.search = new URLSearchParams({ response_type: "code", client_id: AECPILOT_BUILTIN_CLIENT_ID, redirect_uri: redirectUri, scope: "documents read", state: "st-1", code_challenge: challenge, code_challenge_method: "S256" }).toString();
+      const a = await app.inject({ url: authorizeUrl.pathname + authorizeUrl.search, headers: { cookie: aliceCookie } });
+      expect(a.statusCode).toBe(302);
+      let back = a.headers.location as string;
+      if (back.startsWith("/oauth/consent?")) {
+        const info = await web(aliceCookie).get(`/oauth/authorize-info?${new URL(back, BASE).searchParams}`);
+        expect(info.body.client).toMatchObject({ clientId: AECPILOT_BUILTIN_CLIENT_ID, name: "AEC Pilot" });
+        back = (await web(aliceCookie).post("/oauth/consent", { params: Object.fromEntries(new URL(back, BASE).searchParams), approve: true })).body.redirectTo;
+      }
+      const cb = new URL(back);
+      expect(`${cb.origin}${cb.pathname}`).toBe(redirectUri);
+      expect(cb.searchParams.get("state")).toBe("st-1");
+      const tokenRes = await app.inject({
+        method: "POST",
+        url: new URL(auth.oauth2_token_url).pathname,
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        payload: new URLSearchParams({ grant_type: "authorization_code", code: cb.searchParams.get("code")!, client_id: AECPILOT_BUILTIN_CLIENT_ID, code_verifier: verifier, redirect_uri: redirectUri }).toString(),
+      });
+      expect(tokenRes.statusCode, tokenRes.body).toBe(200);
+      const { access_token: token, scope } = tokenRes.json();
+      expect(scope).toBe("documents read");
+      const me = await app.inject({ url: "/foundation/1.1/current-user", headers: { authorization: `Bearer ${token}` } });
+      expect(me.json().id).toBe("alice@7d.test");
+
+      const call = async (method: string, url: string, opts: { json?: unknown; body?: Buffer; headers?: Record<string, string> } = {}) => {
+        const u = new URL(url, docs);
+        const res = await app.inject({
+          method: method as "POST",
+          url: u.pathname + u.search,
+          headers: { authorization: `Bearer ${token}`, ...(opts.json !== undefined && { "content-type": "application/json" }), ...opts.headers },
+          payload: opts.json !== undefined ? JSON.stringify(opts.json) : opts.body,
+        });
+        return { status: res.statusCode, text: res.body, json: () => res.json() };
+      };
+
+      // 3. Lookups with the read scope: the folder's attributes, the name check.
+      const defs = (await call("GET", `${BASE}/api/v1/projects/${projectId}/folders/${designId}/attribute-definitions`)).json();
+      expect(defs.map((d: { name: string }) => d.name)).toContain("Disiplin");
+      const check = (await call("POST", `${BASE}/api/v1/projects/${projectId}/naming/validate`, { json: { folderId: designId, names: ["DOCS-S-0500.ifc"] } })).json();
+      expect(check.results[0].ok).toBe(true);
+
+      // 4. Headless upload-documents: no callback, no page.
+      const data = Buffer.from("ISO-10303-21;\nHEADER;ENDSEC;\nDATA;ENDSEC;\nEND-ISO-10303-21;\n");
+      const pdf = Buffer.from("%PDF-1.4 headless");
+      const init = await call("POST", `${docs}/upload-documents`, {
+        json: {
+          "sitekeep:target": { project_id: projectId, folder_id: designId },
+          files: [
+            { file_name: "DOCS-S-0500.ifc", session_file_id: "ifc-1", "sitekeep:metadata": { revision: "P01", suitability: "S0", description: "Revit'ten teslim", attributes: { Disiplin: "Statik" } } },
+            { file_name: "DOCS-S-0501.pdf", session_file_id: "pdf-1", "sitekeep:metadata": { attributes: { Disiplin: "Mimari" }, description: "Pafta" } },
+          ],
+        },
+      });
+      expect(init.status, init.text).toBe(200);
+      const initBody = init.json();
+      expect(initBody).toMatchObject({ "sitekeep:headless": true, max_size_in_bytes: 1000 });
+      expect(initBody.upload_ui_url).toBeUndefined();
+      const sid = initBody.upload_documents_url.split("/").at(-1);
+      expect(initBody.upload_documents_url).toBe(`${DOCS}/upload-sessions/${sid}`);
+
+      // 5. Sizes → instructions (unchanged protocol).
+      const instr = await call("POST", initBody.upload_documents_url, {
+        json: { files: [{ session_file_id: "ifc-1", size_in_bytes: data.length }, { session_file_id: "pdf-1", size_in_bytes: pdf.length }] },
+      });
+      expect(instr.status, instr.text).toBe(200);
+      const plans = instr.json().documents_to_upload as { session_file_id: string; upload_file_parts: { url: string; http_method: string; content_range_start: number; content_range_end: number }[]; upload_completion: { url: string } }[];
+      const done: Record<string, { document_id: string; version_index: number }> = {};
+      for (const plan of plans) {
+        const bytes = plan.session_file_id === "ifc-1" ? data : pdf;
+        // Parts in parallel.
+        const results = await Promise.all(
+          plan.upload_file_parts.map((p) => call(p.http_method, p.url, { body: bytes.subarray(p.content_range_start, p.content_range_end + 1), headers: { "content-type": "application/octet-stream" } })),
+        );
+        expect(results.every((r) => r.status === 200)).toBe(true);
+        // 6. Completion.
+        const c = await call("POST", plan.upload_completion.url);
+        expect(c.status, c.text).toBe(200);
+        done[plan.session_file_id] = c.json();
+      }
+      expect(done["ifc-1"]).toMatchObject({ version_index: 1, title: "DOCS-S-0500" });
+
+      // 7. The versions carry their own metadata; IFC conversion queued; audited as headless.
+      const [ifcFile] = await handle.db.select().from(files).where(eq(files.id, done["ifc-1"]!.document_id));
+      expect(ifcFile).toMatchObject({ folderId: designId, name: "DOCS-S-0500.ifc", attributes: { Disiplin: "Statik", Revizyon: "P01", Uygunluk: "S0" } });
+      const [ifcVersion] = await handle.db.select().from(fileVersions).where(eq(fileVersions.fileId, ifcFile!.id));
+      expect(ifcVersion).toMatchObject({ revisionCode: "P01", suitabilityCode: "S0", comment: "Revit'ten teslim", size: data.length });
+      const [pdfFile] = await handle.db.select().from(files).where(eq(files.id, done["pdf-1"]!.document_id));
+      expect(pdfFile!.attributes).toEqual({ Disiplin: "Mimari" });
+      const [pdfVersion] = await handle.db.select().from(fileVersions).where(eq(fileVersions.fileId, pdfFile!.id));
+      expect(pdfVersion).toMatchObject({ comment: "Pafta", revisionCode: null, suitabilityCode: null });
+      const queued = await handle.db.select().from(jobs).where(eq(jobs.kind, "ifc_to_frag"));
+      expect(queued.some((j) => j.payload.versionId === ifcVersion!.id)).toBe(true);
+      const [uploaded] = await handle.db.select().from(auditLog).where(and(eq(auditLog.action, "file.uploaded"), eq(auditLog.targetId, ifcFile!.id)));
+      expect(uploaded!.details).toMatchObject({ via: "opencde-documents", headless: true, client: "AEC Pilot", revisionCode: "P01" });
+      const sessionActions = (await handle.db.select().from(auditLog).where(eq(auditLog.targetId, sid))).map((r) => r.action);
+      expect(sessionActions).toEqual(expect.arrayContaining(["opencde.upload_started", "opencde.upload_prepared", "opencde.upload_instructions", "opencde.upload_completed"]));
+      const [closed] = await handle.db.select().from(opencdeDocSessions).where(eq(opencdeDocSessions.id, sid));
+      expect(closed).toMatchObject({ status: "completed", headless: true });
+
+      // 8. Next delivery: a new version of the same document (document_id), headless again.
+      const v2data = Buffer.from("ISO-10303-21; v2 headless");
+      const init2 = (await call("POST", `${docs}/upload-documents`, {
+        json: {
+          server_context: initBody.server_context,
+          "sitekeep:target": { project_id: projectId, folder_id: designId },
+          files: [{ file_name: "Model.ifc", session_file_id: "ifc-2", document_id: ifcFile!.id, "sitekeep:metadata": { revision: "P02", description: "İkinci teslim" } }],
+        },
+      })).json();
+      expect(init2["sitekeep:headless"]).toBe(true);
+      const plan2 = (await call("POST", init2.upload_documents_url, { json: { files: [{ session_file_id: "ifc-2", size_in_bytes: v2data.length }] } })).json().documents_to_upload[0];
+      for (const p of plan2.upload_file_parts) await call(p.http_method, p.url, { body: v2data.subarray(p.content_range_start, p.content_range_end + 1) });
+      const v2 = (await call("POST", plan2.upload_completion.url)).json();
+      expect(v2).toMatchObject({ document_id: ifcFile!.id, version_index: 2, file_description: { name: "DOCS-S-0500.ifc", size_in_bytes: v2data.length } });
+      const second = (await handle.db.select().from(fileVersions).where(eq(fileVersions.fileId, ifcFile!.id))).find((v) => v.version === 2);
+      expect(second).toMatchObject({ revisionCode: "P02", comment: "İkinci teslim" });
+
+      // Modules were told about each version (Connect: immediate push to Autodesk).
+      await new Promise((r) => setTimeout(r, 10));
+      expect(events.filter((e) => e.via === "opencde-documents").map((e) => [e.name, e.version])).toEqual(
+        expect.arrayContaining([
+          ["DOCS-S-0500.ifc", 1],
+          ["DOCS-S-0501.pdf", 1],
+          ["DOCS-S-0500.ifc", 2],
+        ]),
+      );
+      expect(events.find((e) => e.versionId === ifcVersion!.id)).toMatchObject({ projectId, folderId: designId, fileId: ifcFile!.id });
+    } finally {
+      off();
+    }
+  });
+
+  it("browser mode: sitekeep:metadata pre-fills the upload page; the values chosen on the page are stored", async () => {
+    const token = await oauthToken(aliceCookie, AECPILOT_BUILTIN_CLIENT_ID, "documents read", "http://127.0.0.1:50003/aecpilot/opencde/oauth");
+    const meta = { revision: "P03", suitability: "S0", description: "Ön dolu", attributes: { Disiplin: "Statik" } };
+    const start = await client(token, "POST", "/upload-documents", {
+      callback: { url: "http://127.0.0.1:50004/cb/", expires_in: 600 },
+      files: [{ file_name: "DOCS-A-0600.ifc", session_file_id: "b1", "sitekeep:metadata": meta }],
+    });
+    expect(start.status, JSON.stringify(start.body)).toBe(200);
+    expect(start.body["sitekeep:headless"]).toBeUndefined();
+    const key = pageKey(start.body.upload_ui_url);
+    const s = await web(aliceCookie).get(`/opencde/sessions/${key}`);
+    expect(s.body.files[0].metadata).toEqual(meta);
+    // The user changes the revision on the page: the page wins.
+    const ok = await web(aliceCookie).post(`/opencde/sessions/${key}/upload`, {
+      projectId,
+      folderId: designId,
+      revision: "P04",
+      suitability: "S0",
+      comment: "Ön dolu",
+      attributes: { Disiplin: "Mimari" },
+      names: { [s.body.files[0].id]: "DOCS-A-0600.ifc" },
+    });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    const url = new URL(ok.body.redirectTo).searchParams.get("upload_documents_url")!;
+    const data = Buffer.from("ISO-10303-21; page");
+    const plan = (await client(token, "POST", url, { files: [{ size_in_bytes: data.length, session_file_id: "b1" }] })).body.documents_to_upload[0];
+    for (const p of plan.upload_file_parts) await client(token, "PUT", p.url, data.subarray(p.content_range_start, p.content_range_end + 1));
+    const done = await client(token, "POST", plan.upload_completion.url);
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    const [v] = await handle.db.select().from(fileVersions).where(eq(fileVersions.fileId, done.body.document_id));
+    expect(v).toMatchObject({ revisionCode: "P04", comment: "Ön dolu" });
+    const [f] = await handle.db.select().from(files).where(eq(files.id, done.body.document_id));
+    expect(f!.attributes).toMatchObject({ Disiplin: "Mimari" });
+  });
+
+  it("respects the Privacy Centre switch: headless uploads are refused while all outside connections are off", async () => {
+    const token = await oauthToken(aliceCookie, AECPILOT_BUILTIN_CLIENT_ID, "documents read", "http://127.0.0.1:50005/aecpilot/opencde/oauth");
+    const [admin] = await handle.db.select().from(users).where(eq(users.email, "admin@7d.test"));
+    await setKillSwitch(handle.db, true, admin!.id);
+    try {
+      const r = await client(token, "POST", "/upload-documents", { "sitekeep:target": { project_id: projectId, folder_id: designId }, files: [{ file_name: "DOCS-A-0700.ifc", session_file_id: "k" }] });
+      expect(r.status).toBe(403);
+      expect(r.body.error).toBe("access_suspended");
+    } finally {
+      await setKillSwitch(handle.db, false, admin!.id);
+    }
+    const ok = await client(token, "POST", "/upload-documents", { "sitekeep:target": { project_id: projectId, folder_id: designId }, files: [{ file_name: "DOCS-A-0700.ifc", session_file_id: "k", "sitekeep:metadata": { attributes: { Disiplin: "Mimari" } } }] });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
   });
 
   it("keeps page keys out of the request log", () => {

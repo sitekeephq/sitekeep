@@ -1,7 +1,7 @@
 /**
  * OpenCDE Foundation API 1.1 and the built-in OAuth2 authorization server (docs/features/OPENCDE.md).
  */
-import { hasAi } from "../helpers/modules.js"; // the MCP endpoint is the AI module's
+import { hasAi, moduleAtLeast } from "../helpers/modules.js"; // the MCP endpoint is the AI module's
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -352,7 +352,7 @@ describe("Yönetim → OAuth Uygulamaları", () => {
       description: "Firma portalı",
       type: "confidential",
       redirectUris: [PORTAL_CB, PORTAL_CB],
-      scopes: ["read", "documents"],
+      scopes: ["documents", "read"],
     });
     expect(conf.status).toBe(200);
     expect(conf.body.clientSecret).toMatch(/^sitekeep_secret_/);
@@ -361,7 +361,9 @@ describe("Yönetim → OAuth Uygulamaları", () => {
 
     const list = await admin.get("/admin/oauth-clients");
     expect(list.status).toBe(200);
-    expect(list.body.clients.map((c: { name: string }) => c.name)).toEqual(["Portal", "Solibri Office"]);
+    // The built-in AEC Pilot client is listed first.
+    expect(list.body.clients.map((c: { name: string }) => c.name)).toEqual(["AEC Pilot", "Portal", "Solibri Office"]);
+    expect(list.body.clients[0]).toMatchObject({ clientId: "sitekeep-aecpilot", builtin: true, type: "public", scopes: ["documents", "read"] });
     expect(JSON.stringify(list.body)).not.toContain(portal.secret);
     expect(JSON.stringify(list.body)).not.toMatch(/secretHash|secret_hash/);
     expect(list.body.endpoints).toMatchObject({
@@ -477,9 +479,9 @@ describe("Authorization code + PKCE", () => {
     expect((await viaOAuth.post("/auth/tokens", { name: "kaçak" })).status).toBe(403);
     expect((await viaOAuth.get("/oauth/authorize-info?client_id=x")).status).toBe(403);
     expect((await viaOAuth.post("/oauth/consent", { params: {}, approve: true })).status).toBe(403);
-    // MCP stays for personal API tokens.
+    // MCP takes personal API tokens and OAuth tokens with an MCP scope (AI 0.7.0, mcp-oauth.test.ts): this one has none.
     const mcp = await app.inject({ method: "POST", url: "/mcp", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" }, payload: {} });
-    expect(mcp.statusCode).toBe(hasAi ? 401 : 404); // the MCP endpoint is the AI module's
+    expect(mcp.statusCode).toBe(hasAi ? (moduleAtLeast("ai", "0.7.0") ? 403 : 401) : 404); // the MCP endpoint is the AI module's
   });
 
   it("keeps OAuth and API tokens working when two-factor becomes required (#280)", async () => {

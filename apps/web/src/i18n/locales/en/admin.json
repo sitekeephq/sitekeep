@@ -45,6 +45,8 @@
       "resetTwoFactor": "Reset Two-Factor",
       "makeAuditor": "Make Auditor",
       "revokeAuditor": "Remove Auditor Rights",
+      "makeProjectCreator": "Allow Project Creation",
+      "revokeProjectCreator": "Remove Project Creation",
       "exportCsv": "Export CSV",
       "importCsv": "Import CSV"
     },
@@ -93,6 +95,8 @@
     "resetTwoFactorConfirm": "Two-factor authentication of {{name}} is removed and their sessions end. Where it is required, they set it up again at their next sign-in. This is recorded in the audit log.",
     "auditorBadge": "Auditor",
     "auditorHelp": "Read-only auditor: security log, Privacy Centre and every project's audit log; no changes, no files.",
+    "projectCreatorBadge": "Project Creator",
+    "projectCreatorHelp": "Can create projects and becomes the administrator of each new one; no access to Administration.",
     "search": "Search name or e-mail",
     "neverSignedIn": "Never",
     "filter": {
@@ -101,6 +105,7 @@
       "all": "Everyone",
       "admin": "Administrators",
       "auditor": "Auditors",
+      "projectCreator": "Project creators",
       "pending": "Invited",
       "twoFactor": "Two-factor on",
       "neverSignedIn": "Never signed in"
@@ -165,7 +170,8 @@
       "fullName": "Full Name",
       "initialPassword": "Initial Password (at least 10 characters — the user changes it under My Account)",
       "systemAdmin": "System Administrator",
-      "auditor": "Auditor (read-only: security log, Privacy Centre, audit logs)"
+      "auditor": "Auditor (read-only: security log, Privacy Centre, audit logs)",
+      "projectCreator": "Can Create Projects (becomes administrator of the projects they create; no Administration access)"
     }
   },
   "capacity": {
@@ -861,7 +867,9 @@
         "usage": "Usage"
       },
       "badges": {
-        "disabled": "Disabled"
+        "disabled": "Disabled",
+        "dynamic": "Self-Registered",
+        "builtin": "Built-in"
       },
       "users_one": "{{count}} user",
       "users_other": "{{count}} users",
@@ -871,7 +879,8 @@
       "rotateConfirm": "Generate a new secret for \"{{name}}\"? The old secret stops working immediately.",
       "deleteTitle": "Delete Application",
       "deleteConfirm": "Delete \"{{name}}\"? All users' consents and access tokens are deleted too.",
-      "empty": "No registered applications."
+      "empty": "No registered applications.",
+      "builtinHint": "The AEC Pilot application every install comes with (client_id: sitekeep-aecpilot). It cannot be edited or deleted; it can be disabled."
     },
     "info": {
       "title": "{{name}}: Connection Details",
@@ -898,6 +907,13 @@
     },
     "tokens": {
       "title": "API access tokens"
+    },
+    "mcp": {
+      "title": "MCP Connectors (Claude)",
+      "description": "Claude (claude.ai, the mobile apps, Claude Desktop) and other MCP clients connect to the address below. The client registers itself, then the user signs in to SiteKeep and approves the access; the tools work with the user's own permissions. Self-registered clients appear in the list below and can be disabled or deleted.",
+      "serverUrl": "MCP Server Address",
+      "allowRegistration": "MCP clients may register themselves (dynamic client registration)",
+      "registrationOff": "Off: only applications added here can connect with OAuth; access tokens still work."
     }
   },
   "forma": {
